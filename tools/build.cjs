@@ -11,7 +11,7 @@ for (const key of Object.keys(ordinary)) {
   if (fs.existsSync(path.join(root, file))) ordinary[key] = data(file);
 }
 let html = read('src/ui/index.html');
-const css = read('src/ui/style.css').replace('__HVS_STAGE_BG__', data('assets/generated/stage-cave.webp'));
+const css = read('src/ui/style.css').replaceAll('__HVS_STAGE_BG__', data('assets/generated/stage-cave.webp'));
 const js = read('src/ui/app.js');
 const portrait = data('assets/placeholders/monster-portrait-pixel-tall.svg');
 const silhouette = data('assets/placeholders/monster-shadow-walk-2f.svg');

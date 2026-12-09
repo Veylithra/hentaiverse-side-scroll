@@ -163,8 +163,21 @@ function applyState(state) {
   resolveAssets(state);
   app.classList.toggle('player-turn', Boolean(state.playerTurn));
   setText($('#battle-type'), state.battleType || 'HentaiVerse');
-  setText($('#turn-label'), state.playerTurn ? '우리 턴' : state.battleActive ? '진행 중' : '대기');
   setText($('#round-label'), state.round ? `라운드 ${state.round}${state.total ? ` / ${state.total}` : ''}` : (state.battleActive ? '전투 중' : '전투 대기'));
+  // 가운데 위: 랜덤 인카운터 남은 시간 / 가운데 아래: 스태미나
+  const enc = state.encounter || '';
+  setText($('#encounter-time'), enc ? enc.replace(/^ready/i, '준비 완료') : '—');
+  $('#encounter').classList.toggle('ready', /^ready/i.test(enc));
+  setText($('#stamina'), state.stamina || '—');
+  app.style.setProperty('--dock', `${Number(state.dock) || 0}px`);
+  app.classList.toggle('menu-open', Boolean(state.menuOpen));
+  for (const cmd of state.commands || []) {
+    const button = document.querySelector(`.act[data-cmd="${cmd.key}"]`);
+    if (!button) continue;
+    button.disabled = !cmd.available;
+    button.classList.toggle('is-active', Boolean(cmd.active));
+  }
+  renderQuickbar(state.quick || []);
   if (state.player?.name) { setText($('#hero-name'), state.player.name); setText(hero.querySelector('.nameplate'), state.player.name); }
   if (state.player?.art && heroArt.getAttribute('src') !== state.player.art) { heroArt.src = state.player.art; heroFace.src = state.player.art; }
   setVital('#vital-hp', state.player?.hp);
@@ -248,6 +261,72 @@ function bumpCombo() {
 }
 let lastAction = 'attack';
 
+// ── 역동적인 몬스터: 가끔 점프하고, 불법사에게 돌진해 부딪히면 튕겨 나간다 ──
+const busy = new WeakSet();
+function heroHurt() {
+  restart(hero, 'hurt', 420);
+}
+function hop(el, height = 34) {
+  if (busy.has(el)) return;
+  busy.add(el);
+  el.animate([
+    { transform: 'translate(0,0) scale(1,1)' }, { transform: 'translate(0,2px) scale(1.06,.92)', offset: .12 },
+    { transform: `translate(0,-${height}px) scale(.96,1.06)`, offset: .5 }, { transform: 'translate(0,0) scale(1.05,.94)', offset: .88 },
+    { transform: 'translate(0,0) scale(1,1)' },
+  ], { duration: 560, easing: 'ease-in-out' }).onfinish = () => busy.delete(el);
+}
+function charge(el, onContact) {
+  if (busy.has(el) || el.classList.contains('dead') || el.classList.contains('entering')) { onContact?.(); return; }
+  busy.add(el);
+  const e = el.getBoundingClientRect(), h = heroArt.getBoundingClientRect();
+  const dx = Math.min(0, (h.left + h.width * .72) - (e.left + e.width * .2));
+  const z = el.style.zIndex; el.style.zIndex = '400';
+  el.animate([
+    { transform: 'translate(0,0)' }, { transform: `translate(${dx * .35}px,-34px)`, offset: .3 },
+    { transform: `translate(${dx * .7}px,0)`, offset: .62 }, { transform: `translate(${dx * .88}px,-14px)`, offset: .82 },
+    { transform: `translate(${dx}px,0)` },
+  ], { duration: 560, easing: 'cubic-bezier(.5,0,.75,.4)', fill: 'forwards' }).onfinish = () => {
+    // 부딪힘: 불법사는 붉게 번쩍이며 밀리고, 몬스터는 튕겨서 제자리로 돌아간다
+    heroHurt();
+    const c = centerOf(heroArt, .7, .5);
+    impact(c.x, c.y, 'hit', false);
+    onContact?.();
+    el.animate([
+      { transform: `translate(${dx}px,0) scale(1.08,.9)` }, { transform: `translate(${dx * .55}px,-46px) rotate(8deg)`, offset: .45 },
+      { transform: 'translate(0,0) scale(1.06,.93)', offset: .9 }, { transform: 'translate(0,0)' },
+    ], { duration: 620, easing: 'ease-out' }).onfinish = () => { busy.delete(el); el.style.zIndex = z; };
+  };
+}
+function aliveEnemies() {
+  return [...enemies.values()].filter(el => !el.classList.contains('dead') && !el.classList.contains('entering') && el._entered)
+    .sort((a, b) => Number(b.style.zIndex) - Number(a.style.zIndex));
+}
+setInterval(() => {
+  if (document.hidden) return;
+  const list = aliveEnemies();
+  list.forEach((el, rank) => {
+    const r = Math.random();
+    if (rank < 3 && r < .05) charge(el);          // 앞쪽 몬스터가 가끔 돌진
+    else if (r < .16) hop(el, 20 + Math.random() * 30);  // 아무나 가끔 점프
+  });
+}, 900);
+
+let quickSignature = '';
+function renderQuickbar(list) {
+  const sig = JSON.stringify(list);
+  if (sig === quickSignature) return;
+  quickSignature = sig;
+  const bar = $('#quickbar');
+  bar.replaceChildren(...list.map((q, index) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'quick'; b.title = q.title || `단축 ${index + 1}`;
+    const img = document.createElement('img'); img.alt = q.title || ''; img.src = q.src; img.referrerPolicy = 'no-referrer';
+    b.append(img);
+    b.addEventListener('click', () => parent.postMessage({ type:'hv-side-scroll:quick', index }, '*'));
+    return b;
+  }));
+}
+
 function onEvent(event) {
   if (event.kind === 'player-action') {
     lastAction = event.action;
@@ -258,10 +337,10 @@ function onEvent(event) {
     return;
   }
   if (event.kind === 'player-hit') {
-    restart(hero, 'hit', 340);
-    const c = centerOf(heroArt, .5, .45);
-    impact(c.x, c.y, 'hit', event.critical);
-    damageAt(heroArt, event.amount, event.critical, 'taken');
+    // 공격한 몬스터(모르면 맨 앞 몬스터)가 돌진해 부딪히는 순간 피해를 보여 준다
+    const attacker = enemies.get(event.attackerId) || aliveEnemies()[0];
+    const land = () => { damageAt(heroArt, event.amount, event.critical, 'taken'); if (event.critical) shake(8); };
+    if (attacker) charge(attacker, land); else { heroHurt(); land(); }
     setText(logLine, `피격 · ${fmt(event.amount)} 피해`);
     return;
   }
@@ -281,6 +360,13 @@ function onEvent(event) {
   }
 }
 
+// 행동 버튼과 몬스터 클릭은 핸버스의 원래 버튼·몬스터 카드를 누른다
+document.querySelectorAll('.act[data-cmd]').forEach(button => button.addEventListener('click', () => parent.postMessage({ type:'hv-side-scroll:command', key:button.dataset.cmd }, '*')));
+enemiesEl.addEventListener('click', event => {
+  const el = event.target.closest('.enemy');
+  const id = [...enemies].find(([, node]) => node === el)?.[0];
+  if (id && !el.classList.contains('dead')) parent.postMessage({ type:'hv-side-scroll:target', id }, '*');
+});
 $('#sound-toggle').addEventListener('click', () => parent.postMessage({ type:'hv-side-scroll:sound-toggle' }, '*'));
 $('#close-button').addEventListener('click', () => parent.postMessage({ type:'hv-side-scroll-test:close' }, '*'));
 // 결과창 버튼은 핸버스의 원래 '계속' 버튼을 눌러 다음 라운드나 메인으로 넘어간다

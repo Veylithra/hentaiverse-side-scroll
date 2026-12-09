@@ -8,27 +8,6 @@
 </head>
 <body>
   <main id="app" class="app">
-    <header class="topbar">
-      <div class="who">
-        <div class="who-face"><img id="hero-face" alt=""></div>
-        <div class="who-text">
-          <b id="hero-name">불법사</b>
-          <span id="battle-type">HentaiVerse</span>
-        </div>
-      </div>
-      <div class="vitals">
-        <div class="vital vital--hp" id="vital-hp"><i>❤</i><span class="vital-bar"><span class="vital-fill"></span></span><b>—</b></div>
-        <div class="vital vital--mp" id="vital-mp"><i>◆</i><span class="vital-bar"><span class="vital-fill"></span></span><b>—</b></div>
-        <div class="vital vital--sp" id="vital-sp"><i>✦</i><span class="vital-bar"><span class="vital-fill"></span></span><b>—</b></div>
-      </div>
-      <div class="status">
-        <span class="round" id="round-label">전투 대기</span>
-        <span class="turn" id="turn-label">—</span>
-        <button class="icon-button" id="sound-toggle" type="button" title="효과음 켜기/끄기" aria-label="효과음 켜기/끄기">🔊</button>
-        <button class="icon-button" id="close-button" type="button" title="이번 페이지에서 닫기 (Esc)" aria-label="닫기">✕</button>
-      </div>
-    </header>
-
     <section class="stage" id="stage">
       <div class="backdrop" aria-hidden="true">
         <div class="cave-glow"></div>
@@ -49,7 +28,41 @@
       <div class="fx-layer" id="fx-layer" aria-hidden="true"></div>
 
       <div class="banner" id="banner" aria-live="polite"></div>
-      <div class="log-line" id="log-line">전투를 기다리는 중</div>
+
+      <!-- 모바일 게임식 HUD -->
+      <div class="hud hud-tl">
+        <div class="profile">
+          <div class="who-face"><img id="hero-face" alt=""></div>
+          <div class="profile-body">
+            <div class="profile-name"><b id="hero-name">불법사</b><span id="battle-type">HentaiVerse</span></div>
+            <div class="vital vital--hp" id="vital-hp"><span class="vital-bar"><span class="vital-fill"></span></span><b>—</b></div>
+            <div class="vital vital--mp" id="vital-mp"><span class="vital-bar"><span class="vital-fill"></span></span><b>—</b></div>
+            <div class="vital vital--sp" id="vital-sp"><span class="vital-bar"><span class="vital-fill"></span></span><b>—</b></div>
+          </div>
+        </div>
+      </div>
+      <div class="hud hud-tc">
+        <div class="pill encounter" id="encounter"><span class="pill-label">랜덤 인카운터</span><b id="encounter-time">—</b></div>
+      </div>
+      <div class="hud hud-tr">
+        <button class="icon-button" id="sound-toggle" type="button" title="효과음 켜기/끄기" aria-label="효과음 켜기/끄기">🔊</button>
+        <button class="icon-button" id="close-button" type="button" title="이번 페이지에서 닫기 (Esc)" aria-label="닫기">✕</button>
+      </div>
+      <div class="hud hud-bc">
+        <div class="pill status-pill"><span>⚡ 스태미나 <b id="stamina">—</b></span><i></i><span><b id="round-label">전투 대기</b></span></div>
+      </div>
+      <div class="hud hud-bl">
+        <div class="log-line" id="log-line">전투를 기다리는 중</div>
+        <div class="quickbar" id="quickbar"></div>
+      </div>
+      <div class="hud hud-br" id="actions">
+        <button class="act act--main" data-cmd="attack" type="button"><span>공격</span></button>
+        <button class="act" data-cmd="skill" type="button"><span>스킬</span></button>
+        <button class="act" data-cmd="items" type="button"><span>아이템</span></button>
+        <button class="act" data-cmd="spirit" type="button"><span>스피릿</span></button>
+        <button class="act" data-cmd="defend" type="button"><span>방어</span></button>
+        <button class="act" data-cmd="focus" type="button"><span>집중</span></button>
+      </div>
 
       <div class="result" id="result" hidden>
         <div class="result-card">

@@ -1,4 +1,4 @@
-:root{
+:root{--stage-bg:url("__HVS_STAGE_BG__");
   --ink:#f4efe4;--muted:#b9b2a4;--panel:#151821e6;--line:#ffffff1f;
   --hp:#e5484d;--hp2:#9b1c2a;--mp:#3e8bff;--mp2:#1d3f8f;--sp:#e0a63c;--sp2:#8a5a12;
   --gold:#ffd36a;
@@ -6,36 +6,10 @@
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;background:#0b0d12;color:var(--ink);font:500 14px/1.3 "Pretendard","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
 button{font:inherit;color:inherit;cursor:pointer}
-.app{height:100vh;height:100dvh;display:grid;grid-template-rows:56px minmax(0,1fr)}
-
-/* 상단 바 (슬레이 더 스파이어 느낌) */
-.topbar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:18px;padding:0 14px;background:linear-gradient(#1b1f2b,#12151d);border-bottom:1px solid #000;box-shadow:0 2px 0 #ffffff0d inset,0 4px 14px #0008;z-index:5}
-.who{display:flex;align-items:center;gap:10px;min-width:0}
-.who-face{width:40px;height:40px;border-radius:50%;overflow:hidden;background:#2a2230;border:2px solid #c9934a;box-shadow:0 0 0 2px #0008}
-.who-face img{width:100%;height:220%;object-fit:cover;object-position:50% 8%}
-.who-text{display:grid;line-height:1.15}
-.who-text b{font-size:15px}
-.who-text span{font-size:11px;color:var(--muted)}
-.vitals{display:flex;gap:14px;justify-content:center;min-width:0}
-.vital{display:grid;grid-template-columns:auto minmax(60px,150px) auto;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
-.vital i{font-style:normal;font-size:14px}
-.vital--hp i{color:var(--hp)}.vital--mp i{color:var(--mp)}.vital--sp i{color:var(--sp)}
-.vital-bar{height:9px;border-radius:5px;background:#000a;box-shadow:inset 0 1px 2px #000;overflow:hidden}
-.vital-fill{display:block;height:100%;width:calc(var(--r,0)*100%);border-radius:5px;transition:width .35s ease}
-.vital--hp .vital-fill{background:linear-gradient(var(--hp),var(--hp2))}
-.vital--mp .vital-fill{background:linear-gradient(var(--mp),var(--mp2))}
-.vital--sp .vital-fill{background:linear-gradient(var(--sp),var(--sp2))}
-.vital b{font-size:13px;min-width:62px}
-.status{display:flex;align-items:center;gap:10px}
-.round{font-weight:800;color:var(--gold);letter-spacing:.02em}
-.turn{padding:3px 9px;border-radius:999px;background:#ffffff14;font-size:12px;color:var(--muted)}
-.app.player-turn .turn{background:#2f9e6a;color:#fff}
-.icon-button{width:34px;height:34px;border-radius:9px;border:1px solid #ffffff26;background:#ffffff0d}
-.icon-button:hover{background:#ffffff1f}
-.icon-button.is-off{opacity:.45}
-
+.app{height:100vh;height:100dvh;position:relative}
+.stage{height:100%}
 /* 무대 (메이플 동굴 느낌, CSS만 사용) */
-.stage{position:relative;overflow:hidden;--floor:13%;background:#1d150f url("__HVS_STAGE_BG__") center bottom/cover no-repeat}
+.stage{position:relative;overflow:hidden;--floor:13%;background:#1d150f var(--stage-bg) center bottom/cover no-repeat}
 .stage::before{content:"";position:absolute;inset:0;background:linear-gradient(#0000 55%,#0006),radial-gradient(ellipse at 50% 40%,transparent 50%,#0008);pointer-events:none}
 .backdrop{position:absolute;inset:0;pointer-events:none}
 .cave-glow{position:absolute;inset:0;background:radial-gradient(circle at 18% 70%,#ff9b4a14,transparent 35%),radial-gradient(circle at 80% 30%,#7d5cff12,transparent 40%)}
@@ -44,7 +18,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .floor{display:none}
 
 /* 플레이어 */
-.hero{position:absolute;left:12%;bottom:var(--floor,17%);width:clamp(140px,19vw,250px);height:clamp(220px,52%,440px);z-index:3;transform-origin:50% 100%}
+.hero{position:absolute;left:10%;bottom:var(--floor,17%);width:clamp(140px,19vw,250px);height:clamp(220px,52%,440px);z-index:3;transform-origin:50% 100%}
 .hero-art{position:absolute;inset:0 0 18px;width:100%;height:calc(100% - 18px);object-fit:contain;object-position:center bottom;filter:drop-shadow(0 4px 0 #0006) drop-shadow(0 0 14px #ff8a3a22)}
 .hero-art:not([src]){visibility:hidden}
 .hero-shadow{position:absolute;left:12%;right:12%;bottom:8px;height:18px;border-radius:50%;background:#0009;filter:blur(3px)}
@@ -66,7 +40,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .nameplate{position:absolute;left:50%;bottom:-50px;transform:translateX(-50%);padding:2px 10px;border-radius:4px;background:#000000b3;font-size:12px;font-weight:700;white-space:nowrap}
 
 /* 몬스터 */
-.enemies{position:absolute;left:38%;right:2%;bottom:var(--floor,17%);top:12%;z-index:2}
+.enemies{position:absolute;left:34%;right:calc(1% + 250px);bottom:var(--floor,17%);top:16%;z-index:2}
+.enemy{cursor:pointer}
+.enemy:hover .enemy-art{filter:drop-shadow(0 3px 0 #0007) drop-shadow(0 0 10px #9fd0ff)}
 .enemy{position:absolute;bottom:0;width:var(--w,150px);height:var(--h,150px);transition:left 1.2s cubic-bezier(.35,.1,.3,1),opacity .4s,filter .4s}
 .enemy.entering{visibility:hidden;transition:none}
 .enemy.walking .enemy-sprite{animation:walk .32s ease-in-out infinite}
@@ -111,7 +87,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 .banner{position:absolute;left:50%;top:9%;transform:translateX(-50%);padding:8px 34px 8px 24px;font-weight:900;font-size:20px;color:#fff;background:linear-gradient(90deg,#1c49b8,#2d6df0 70%,transparent);clip-path:polygon(0 0,92% 0,100% 50%,92% 100%,0 100%);text-shadow:0 2px 0 #0b1e55;opacity:0;pointer-events:none;z-index:7}
 .banner.show{animation:banner 1.3s ease-out}
 @keyframes banner{0%{opacity:0;transform:translate(-60%,0)}15%{opacity:1;transform:translate(-50%,0)}80%{opacity:1}100%{opacity:0}}
-.log-line{position:absolute;left:16px;bottom:12px;max-width:80%;padding:5px 14px;border-radius:999px;background:#000000a6;font-size:12px;color:#e7e1d4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:6}
 
 /* 결과창 */
 .result{position:absolute;inset:0;display:grid;place-items:center;background:#000a;z-index:9}
@@ -120,17 +95,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 .result-card h2{font-size:28px;color:var(--gold);margin-bottom:10px}
 .result-card p{color:#ddd6c8;font-size:13px;line-height:1.5;margin-bottom:18px;white-space:pre-line}
 .result-card button{padding:9px 28px;border-radius:9px;border:0;background:linear-gradient(#f2b84b,#c98320);color:#2a1700;font-weight:900}
-
-/* 좁은 화면(모바일) */
-@media (max-width:760px){
-  .app{grid-template-rows:auto minmax(0,1fr)}
-  .topbar{grid-template-columns:1fr auto;grid-template-areas:"who status" "vitals vitals";gap:6px 10px;padding:6px 10px}
-  .who{grid-area:who}.status{grid-area:status}.vitals{grid-area:vitals;justify-content:space-between;gap:8px}
-  .vital{grid-template-columns:auto auto;gap:4px;flex:1;justify-content:center}.vital .vital-bar{display:none}.vital b{min-width:0;font-size:11px}
-  .hero{left:4%;width:30vw}
-  .enemies{left:34%;right:1%}
-  .turn{display:none}
-}
 
 /* ── 타격 이펙트 ── */
 .impact{position:absolute;width:0;height:0}
@@ -159,3 +123,74 @@ button{font:inherit;color:inherit;cursor:pointer}
 @keyframes comboPop{0%{opacity:0;transform:translate(-50%,8px) scale(1.6)}15%{opacity:1;transform:translate(-50%,0) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-14px)}}
 .enemy.dead .enemy-sprite{animation:sink .9s .2s ease-in forwards}
 @keyframes sink{to{transform:translateY(18px) scaleY(.85)}}
+
+/* ── 모바일 게임식 HUD ── */
+.hud{position:absolute;z-index:8;pointer-events:none}
+.hud>*{pointer-events:auto}
+.hud-tl{left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top))}
+.profile{display:flex;gap:10px;align-items:center;padding:8px 14px 8px 8px;border-radius:16px;background:linear-gradient(135deg,#1b2130ee,#10131bdd);border:1px solid #ffffff22;box-shadow:0 8px 22px #0009}
+.who-face{width:54px;height:54px;flex:none;border-radius:50%;overflow:hidden;background:#2a2230;border:2px solid #f0b35a;box-shadow:0 0 0 3px #0007}
+.who-face img{width:100%;height:220%;object-fit:cover;object-position:50% 8%}
+.profile-body{display:grid;gap:3px;min-width:180px}
+.profile-name{display:flex;align-items:baseline;gap:8px}
+.profile-name b{font-size:15px}.profile-name span{font-size:11px;color:var(--muted)}
+.vital{display:grid;grid-template-columns:minmax(110px,170px) auto;align-items:center;gap:7px;font-variant-numeric:tabular-nums}
+.vital-bar{height:9px;border-radius:5px;background:#000a;box-shadow:inset 0 1px 2px #000;overflow:hidden}
+.vital-fill{display:block;height:100%;width:calc(var(--r,0)*100%);border-radius:5px;transition:width .35s ease}
+.vital--hp .vital-fill{background:linear-gradient(var(--hp),var(--hp2))}
+.vital--mp .vital-fill{background:linear-gradient(var(--mp),var(--mp2))}
+.vital--sp .vital-fill{background:linear-gradient(var(--sp),var(--sp2))}
+.vital b{font-size:11px;font-weight:700;color:#e9e3d6}
+.hud-tc{left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%)}
+.pill{display:flex;align-items:center;gap:10px;padding:7px 16px;border-radius:999px;background:#10131bdd;border:1px solid #ffffff26;box-shadow:0 6px 18px #0009;white-space:nowrap}
+.encounter .pill-label{font-size:11px;color:var(--muted);letter-spacing:.04em}
+.encounter b{font:800 20px/1 "Pretendard",system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#fff}
+.encounter.ready{border-color:#3ddc84aa;box-shadow:0 0 18px #3ddc8455}.encounter.ready b{color:#7dffb4}
+.hud-tr{right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;gap:8px}
+.icon-button{width:40px;height:40px;border-radius:12px;border:1px solid #ffffff2e;background:#10131bcc;box-shadow:0 4px 12px #0008}
+.icon-button:hover{background:#232a3a}.icon-button.is-off{opacity:.5}
+.hud-bc{left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%)}
+.status-pill{font-size:13px;color:#e9e3d6}.status-pill b{color:var(--gold);font-weight:800}
+.status-pill i{width:1px;height:16px;background:#ffffff33}
+.hud-bl{left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));display:grid;gap:8px;justify-items:start;max-width:38vw}
+.log-line{max-width:100%;padding:5px 14px;border-radius:999px;background:#000000a6;font-size:12px;color:#e7e1d4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.quickbar{display:flex;flex-wrap:wrap;gap:6px}
+.quickbar:empty{display:none}
+.quick{width:44px;height:44px;padding:3px;border-radius:12px;border:1px solid #ffffff33;background:#10131bdd;box-shadow:0 4px 10px #0008}
+.quick img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+.quick:active,.act:active{transform:scale(.93)}
+/* 오른쪽 아래 행동 버튼 (큰 공격 버튼 + 둘러싼 버튼) */
+.hud-br{right:max(14px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + var(--dock,0px));width:230px;height:200px}
+.act{position:absolute;width:58px;height:58px;border-radius:50%;border:2px solid #ffffff3a;background:radial-gradient(circle at 35% 30%,#3a4560,#171c29);color:#fff;font-weight:800;font-size:12px;box-shadow:0 6px 14px #000a,inset 0 2px 0 #ffffff22;transition:transform .08s}
+.act[data-cmd=skill]{right:122px;bottom:6px}
+.act[data-cmd=items]{right:112px;bottom:72px}
+.act[data-cmd=spirit]{right:66px;bottom:126px}
+.act[data-cmd=defend]{right:2px;bottom:140px;width:50px;height:50px;font-size:11px}
+.act[data-cmd=focus]{right:170px;bottom:120px;width:50px;height:50px;font-size:11px}
+.act--main{right:0;bottom:0;width:108px;height:108px;font-size:20px;border:3px solid #ffd36acc;background:radial-gradient(circle at 35% 30%,#ff9a3c,#c2410c 60%,#7c1d06);box-shadow:0 8px 22px #000b,0 0 24px #ff7a1a66,inset 0 3px 0 #fff4}
+.act[data-cmd=skill]{background:radial-gradient(circle at 35% 30%,#7b5cff,#3a1f9e)}
+.act[data-cmd=items]{background:radial-gradient(circle at 35% 30%,#33c27a,#146b3f)}
+.act[data-cmd=spirit]{background:radial-gradient(circle at 35% 30%,#f1b43c,#8a5a12)}
+.act.is-active{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 22px #fff8}
+.act[disabled]{opacity:.35;filter:grayscale(1)}
+.app.menu-open .act:not(.is-active){opacity:.6}
+@media (max-width:760px), (max-aspect-ratio:1/1){
+  /* 세로 화면: 위는 전투, 아래는 조작 영역 (모바일 게임식) */
+  .stage{--floor:34%;background:#0c0e14 var(--stage-bg) center 6%/auto 60% no-repeat}
+  .stage::before{background:linear-gradient(#0000 60%,#0c0e14 66%,#0c0e14),radial-gradient(ellipse at 50% 30%,transparent 50%,#0008)}
+  .profile{padding:6px 10px 6px 6px;gap:8px}.who-face{width:40px;height:40px}
+  .profile-body{min-width:0}.vital{grid-template-columns:70px auto;gap:5px}.vital b{font-size:10px}
+  .hud-tc{top:calc(max(10px,env(safe-area-inset-top)) + 86px)}
+  .hud-bc{top:calc(max(10px,env(safe-area-inset-top)) + 124px);bottom:auto}
+  .encounter b{font-size:15px}.pill{padding:5px 12px;gap:7px}.status-pill{font-size:11px}
+  .hud-br{transform:scale(.7);transform-origin:100% 100%}
+  .hud-bl{max-width:40vw}.log-line{display:none}
+  .hero{left:3%;width:30vw;height:clamp(180px,30%,320px)}
+  .enemies{left:30%;right:1%;top:auto;height:30%}
+}
+}
+
+/* 몬스터와 부딪힐 때 불법사 붉은 오버레이 + 밀림 */
+.hero.hurt{animation:heroHit .42s ease-out}
+.hero.hurt .hero-art{filter:drop-shadow(0 4px 0 #0006) sepia(1) saturate(9) hue-rotate(-38deg) brightness(.95) drop-shadow(0 0 16px #ff1a1a)}
+.hero .hero-art{transition:filter .18s ease-out}

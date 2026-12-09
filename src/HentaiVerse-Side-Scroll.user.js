@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.5.1
+// @version      0.6.0
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -217,6 +217,93 @@
     // 버튼을 못 찾으면 핸버스 메인으로 이동
     location.href=location.origin+(/^\/isekai(?:\/|$)/i.test(location.pathname)?'/isekai/':'/');
   }
+  // ── 원래 핸버스 조작 연결 ──
+  const COMMANDS=[['attack',['attack']],['skill',['skillbook','spellbook','magic','spell','skills','skill']],['items',['items','item']],['spirit',['spirit']],['defend',['defend','defense']],['focus',['focus']]];
+  function findCommand(aliases){
+    const candidates=[...document.querySelectorAll('[id^="ckey_"],#battle_left [onclick] img')];
+    return candidates.find(el=>{
+      const id=el.id.toLowerCase().replace(/^ckey_/,'');
+      const pic=el.matches('img')?el:el.querySelector('img');
+      const file=pic?.getAttribute('src')?.split('/').pop()||'';
+      const caption=[el.title,pic?.alt,el.textContent].filter(Boolean).join(' ').trim();
+      return aliases.some(a=>id===a||new RegExp(`^${a}(?:[_-][a-z]+)?\\.png$`,'i').test(file)||new RegExp(`^${a}$`,'i').test(caption));
+    });
+  }
+  function readCommands(){
+    return COMMANDS.map(([key,aliases])=>{
+      const el=findCommand(aliases);
+      const pic=el&&(el.matches('img')?el:el.querySelector('img'));
+      return {key,available:Boolean(el),active:/[_-]a\.png(?:$|\?)/i.test(pic?.src||'')||el?.getAttribute('aria-pressed')==='true'};
+    });
+  }
+  function quickSlots(){
+    const pane=document.querySelector('#pane_quickbar, #quickbar');
+    const slots=[...(pane||document).querySelectorAll('.btqs')];
+    return slots.filter(slot=>!slot.matches('[hidden],[disabled],[aria-disabled="true"]')&&slot.style.display!=='none').map(slot=>{
+      const pic=slot.querySelector('img.btqi')||slot.querySelector('img:not(.btqb)');
+      const src=pic?.src||'';
+      return {slot,src:/\/(?:b|blank|empty|transparent|spacer|clear)(?:[._-]|$)/i.test('/'+(pic?.getAttribute('src')||''))?'':src,title:slot.title||pic?.title||pic?.alt||''};
+    }).filter(q=>q.src);
+  }
+  function clickNative(el){ if(!el?.isConnected) return; el.click(); scheduleSync(); }
+  function runCommand(key){ const entry=COMMANDS.find(([k])=>k===key); if(entry) clickNative(findCommand(entry[1])); }
+  // 스킬·아이템 목록 같은 원래 메뉴는 횡스크롤 화면 위로 띄운다
+  const MENU_SELECTOR='#table_magic,#table_item,#table_items,#table_skills,#pane_skill,#pane_magic,#pane_item,#pane_items,#itempane,[id^="ikey_"]';
+  const raisedMenus=new Set();
+  function raiseMenus(){
+    const menus=new Set();
+    for(const node of document.querySelectorAll(MENU_SELECTOR)){
+      const menu=node.id.startsWith('ikey_')?(node.closest('#table_item,#table_items,#pane_item,#pane_items,#itempane,table')||node.parentElement):node;
+      if(menu&&menu!==document.body&&menu.getClientRects().length&&getComputedStyle(menu).visibility!=='hidden') menus.add(menu);
+    }
+    for(const menu of [...menus]) if([...menus].some(other=>other!==menu&&other.contains(menu))) menus.delete(menu);
+    for(const menu of raisedMenus) if(!menus.has(menu)){ menu.classList.remove('hvss-raised-menu'); raisedMenus.delete(menu); }
+    for(const menu of menus) if(!raisedMenus.has(menu)){ menu.classList.add('hvss-raised-menu'); raisedMenus.add(menu); }
+    return menus.size>0;
+  }
+  function releaseMenus(){ for(const menu of raisedMenus) menu.classList.remove('hvss-raised-menu'); raisedMenus.clear(); }
+  function ensureMenuStyle(){
+    if(document.getElementById('hvss-menu-style')) return;
+    const st=document.createElement('style'); st.id='hvss-menu-style';
+    st.textContent=`.hvss-raised-menu{position:fixed!important;left:50%!important;top:auto!important;right:auto!important;bottom:calc(var(--hvss-dock,0px) + 96px)!important;transform:translateX(-50%)!important;z-index:2147483647!important;width:auto!important;min-width:min(340px,92vw);max-width:min(720px,94vw)!important;max-height:min(52vh,520px)!important;overflow:auto!important;margin:0!important;padding:10px!important;border-radius:14px!important;background:#141823f5!important;border:1px solid #ffd36a66!important;box-shadow:0 18px 50px #000d!important;color:#f4efe4!important}
+.hvss-raised-menu *{color:inherit}`;
+    document.head.append(st);
+  }
+  // 스태미나: 페이지의 stamina 표시를 읽는다
+  function readStamina(){
+    const pattern=/^[ \t]*(?:stamina|스태미나)[ \t]*[:：]?[ \t]*(\d+(?:\.\d+)?)(?:[ \t]*\/[ \t]*\d+(?:\.\d+)?)?[ \t]*$/im;
+    for(const el of document.querySelectorAll('[id*="stamina" i],[title*="stamina" i],[aria-label*="stamina" i],[title*="스태미나"]')){
+      if(el.closest('#hvss-overlay')) continue;
+      const m=[el.getAttribute('title'),el.getAttribute('aria-label'),el.textContent].map(v=>pattern.exec(v||'')).find(Boolean);
+      if(m) return m[1];
+      const v=el.textContent.trim(); if(/^(?:player_)?stamina(?:_display|_value)?$/i.test(el.id)&&/^\d+(?:\.\d+)?$/.test(v)) return v;
+    }
+    return '';
+  }
+  // 랜덤 인카운터 남은 시간: 화면 위쪽 가운데의 "12:34 [5]" 또는 "Ready [5]" 표시를 찾는다
+  const CLOCK=/^(?:ready(?:\s*\[\d{1,3}\])?|\d{1,2}:\d{2}(?::\d{2})?\s*\[\d{1,3}\])$/i;
+  let clockSource;
+  function readEncounterClock(){
+    if(clockSource?.isConnected&&CLOCK.test(clockSource.textContent.trim().replace(/\s+/g,' '))) return clockSource.textContent.trim().replace(/\s+/g,' ');
+    const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+    let node,best,bestScore=Infinity;
+    while((node=walker.nextNode())){
+      const value=(node.nodeValue||'').trim().replace(/\s+/g,' ');
+      if(!CLOCK.test(value)) continue;
+      const el=node.parentElement; if(!el||el.childElementCount||el.closest('#hvss-overlay')) continue;
+      // 화면 위쪽 가운데에 가까운 표시를 고른다
+      const r=el.getBoundingClientRect();
+      const score=Math.abs(r.left+r.width/2-innerWidth/2)+Math.max(0,r.top)*2;
+      if(score<bestScore){ best=el; bestScore=score; }
+    }
+    clockSource=best;
+    return best?best.textContent.trim().replace(/\s+/g,' '):'';
+  }
+  function dockHeight(){
+    const h=jpxBar&&activeWidget?78:0;  // 둥근 JPX 버튼 높이만큼 행동 버튼을 위로 올린다
+    document.documentElement.style.setProperty('--hvss-dock',`${h}px`);
+    return h;
+  }
   function readBattleState(rows) {
     const cards = gameCards();
     const spawned = parseSpawnedMonsters(rows);
@@ -236,10 +323,12 @@
       .find(Boolean) || '';
     const completion = document.querySelector('#pane_completion');
     return {
-      type:'hv-side-scroll:state', battleActive:cards.length > 0, playerTurn:/^ready\b/i.test(clock), clock,
+      type:'hv-side-scroll:state', battleActive:cards.length > 0, playerTurn:false, clock,
       ...readRound(rows), player:{name:'불법사',artKey:'player',...readVitals()}, monsters,
       completion:completion?.getClientRects().length ? completion.innerText.trim().replace(/\s+/g,' ').slice(0,240) || '전투 종료' : '',
       completionAction:completionControl()?.kind || '',
+      encounter:readEncounterClock(), stamina:readStamina(), commands:readCommands(),
+      quick:quickSlots().map(q=>({src:q.src,title:q.title})), menuOpen:raiseMenus(), dock:dockHeight(),
       battleType:/isekai/i.test(location.pathname) ? 'Isekai' : 'HentaiVerse', soundEnabled:settings.sound,
     };
   }
@@ -322,7 +411,9 @@
       const clause=line.slice(0,amount.index).trim();
       const verb=amount[0].split(/\s/,1)[0].toLowerCase();
       if(incomingHit.test(clause)||incomingHit.test(`${clause} ${verb}`)){
-        post('events',{events:[{kind:'player-hit',amount:amount[1],critical:/\b(?:crit\w*|blasts)\b/i.test(clause)}]});
+        const attacker=/^(.+?)\s(?:attacks|hits|crits|critically hits|blasts|glances|strikes|slams|explodes)/i.exec(clause)?.[1];
+        const from=attacker&&!/^you$/i.test(attacker)?findTargetCard(attacker):null;
+        post('events',{events:[{kind:'player-hit',amount:amount[1],critical:/\b(?:crit\w*|blasts)\b/i.test(clause),attackerId:from?.id||''}]});
         playCombatTone('incoming',amount[2]||'incoming'); continue;
       }
       const active=outgoingHit.exec(clause);
@@ -343,6 +434,8 @@
   }
   function dockJpx() {
     const widget=findJpxWidget();
+    if(jpxDock) jpxDock.style.display=widget?'flex':'none';
+    if(widget) syncJpxModes(widget);
     if(!widget||!jpxBar) return;
     if(widget===activeWidget&&widget.parentElement===jpxBar) return;
     if(widget!==activeWidget){restoreJpx();activeWidget=widget;widgetHome={parent:widget.parentElement,next:widget.nextSibling,styles:Object.fromEntries(gameStyleProperties.map(p=>[p,{value:widget.style.getPropertyValue(p),priority:widget.style.getPropertyPriority(p)}]))};}
@@ -357,7 +450,44 @@
     for(const [key,entry] of Object.entries(styles)){if(entry.value) activeWidget.style.setProperty(key,entry.value,entry.priority);else activeWidget.style.removeProperty(key);}
     activeWidget=undefined;widgetHome=undefined;
   }
-  let dismissedForPage=false, pageOverflow='';
+  let dismissedForPage=false, pageOverflow='', jpxDock, jpxModes, jpxToggle;
+  function buildJpxDock(){
+    const root=document.createElement('div'); root.id='hvss-jpx-dock';
+    Object.assign(root.style,{position:'absolute',right:'max(14px, env(safe-area-inset-right))',bottom:'max(14px, env(safe-area-inset-bottom))',zIndex:'3',display:'flex',alignItems:'flex-end',gap:'10px',flexDirection:'row-reverse'});
+    const toggle=document.createElement('button'); toggle.type='button'; toggle.textContent='JPX'; toggle.title='JPX 창 열기/닫기'; jpxToggle=toggle;
+    Object.assign(toggle.style,{width:'64px',height:'64px',flex:'none',borderRadius:'50%',border:'3px solid #ffd36a',background:'radial-gradient(circle at 35% 30%,#3b4a74,#141a2c)',color:'#ffe9b0',font:'900 16px/1 system-ui,sans-serif',boxShadow:'0 8px 20px #000c, 0 0 16px #ffd36a55',cursor:'pointer'});
+    const modes=document.createElement('div'); jpxModes=modes;
+    Object.assign(modes.style,{display:'flex',padding:'4px',gap:'4px',borderRadius:'999px',background:'#10131bee',border:'1px solid #ffffff33',boxShadow:'0 6px 16px #000b',marginBottom:'12px'});
+    const panel=document.createElement('div');
+    Object.assign(panel.style,{position:'absolute',right:'0',bottom:'76px',width:'min(560px, calc(100vw - 28px))',maxHeight:'min(56vh, 480px)',overflow:'auto',padding:'8px',borderRadius:'14px',background:'#10131bf2',border:'1px solid #ffd36a55',boxShadow:'0 14px 36px #000d',display:'none'});
+    toggle.addEventListener('click',()=>{ const open=panel.style.display==='none'; panel.style.display=open?'':'none'; toggle.style.background=open?'radial-gradient(circle at 35% 30%,#ffb54a,#a3530c)':'radial-gradient(circle at 35% 30%,#3b4a74,#141a2c)'; });
+    root.append(toggle,modes,panel);
+    return {root,panel};
+  }
+  // JPX 안의 수동/자동(Manual/Auto) 버튼을 찾아 크게 보여 주고, 누르면 원래 버튼을 누른다
+  function jpxModeButtons(widget){
+    return [...widget.querySelectorAll('button,input[type="button"],input[type="submit"],[onclick],a,label,span,div')]
+      .filter(el=>!el.children.length||el.matches('button,input,label'))
+      .map(el=>({el,text:(el.value||el.textContent||el.title||'').trim()}))
+      .filter(({text})=>/^(?:manual|auto|수동|자동|메뉴얼|오토)(?:\s*mode)?$/i.test(text));
+  }
+  let modeSignature='';
+  function syncJpxModes(widget){
+    if(!jpxModes) return;
+    const found=jpxModeButtons(widget);
+    const isActive=el=>{ const node=el.closest('button,label,[onclick]')||el; return node.matches?.('[aria-pressed="true"],.active,.selected,.on,.checked,[class*="active" i],[class*="selected" i]')||node.querySelector?.('input:checked')!==null||(el.matches('input')&&el.checked); };
+    const sig=JSON.stringify(found.map(({text,el})=>[text,isActive(el)]));
+    if(sig===modeSignature) return; modeSignature=sig;
+    jpxModes.style.display=found.length?'flex':'none';
+    jpxModes.replaceChildren(...found.map(({el,text})=>{
+      const auto=/auto|자동|오토/i.test(text), on=isActive(el);
+      const narrow=innerWidth<560;
+      const b=document.createElement('button'); b.type='button'; b.textContent=narrow?(auto?'자동':'수동'):(auto?'자동 AUTO':'수동 MANUAL');
+      Object.assign(b.style,{padding:narrow?'8px 12px':'9px 14px',borderRadius:'999px',border:'0',cursor:'pointer',font:'900 13px/1 system-ui,sans-serif',color:on?'#1b1200':'#e9e3d6',background:on?(auto?'linear-gradient(#7dffb4,#22b866)':'linear-gradient(#ffe08a,#f0a020)'):'#ffffff14',boxShadow:on?'0 0 14px '+(auto?'#3ddc84aa':'#ffc14daa'):'none'});
+      b.addEventListener('click',()=>{ (el.closest('button,label,[onclick],a')||el).click(); modeSignature=''; scheduleSync(); });
+      return b;
+    }));
+  }
   function closeOverlay() {
     dismissedForPage=true;
     if(timer) clearInterval(timer); timer=undefined;
@@ -365,7 +495,7 @@
     sentAssets=new Set(); lastPostedSignature=''; lastHp=new Map(); hpDrop=new Map();
     if(frame) frame.removeEventListener('load',onFrameLoad);
     window.removeEventListener('message',onMessage);
-    restoreJpx(); if(overlay) document.documentElement.style.overflow=pageOverflow||''; overlay?.remove(); overlay=undefined; frame=undefined; jpxBar=undefined;
+    modeSignature=''; releaseMenus(); restoreJpx(); if(overlay) document.documentElement.style.overflow=pageOverflow||''; overlay?.remove(); overlay=undefined; frame=undefined; jpxBar=undefined;
     if(audioContext?.state==='running') audioContext.suspend().catch(()=>{});
     button?.classList.remove('is-open');
   }
@@ -375,6 +505,9 @@
     if(event.data.type==='hv-side-scroll:ready') onFrameLoad();
     if(event.data.type==='hv-side-scroll-test:close') closeOverlay();
     if(event.data.type==='hv-side-scroll:continue') { continueBattle(); return; }
+    if(event.data.type==='hv-side-scroll:command') { runCommand(String(event.data.key)); return; }
+    if(event.data.type==='hv-side-scroll:quick') { clickNative(quickSlots()[Number(event.data.index)]?.slot); return; }
+    if(event.data.type==='hv-side-scroll:target') { const card=document.getElementById(String(event.data.id)); if(card&&/^mkey_\d+$/.test(card.id)) clickNative(card); return; }
     if(event.data.type==='hv-side-scroll:sound-toggle'){settings.sound=!settings.sound;saveSettings();sync();}
   }
   function openOverlay(){
@@ -382,13 +515,15 @@
     ensureAudio();
     const shell=document.createElement('div'); shell.id='hvss-overlay';
     Object.assign(shell.style,{position:'fixed',inset:'0',zIndex:'2147483646',display:'block',width:'100vw',height:'100vh',height:'100dvh',background:'#0b0d13',overflow:'hidden'});
-    // JPX 조작부는 화면 오른쪽 아래에 떠 있는 창으로, 전투 화면보다 위에 둔다
-    const bar=document.createElement('div'); bar.id='hvss-jpx-dock'; Object.assign(bar.style,{position:'absolute',right:'max(10px, env(safe-area-inset-right))',bottom:'max(10px, env(safe-area-inset-bottom))',zIndex:'2',width:'min(560px, calc(100vw - 20px))',maxHeight:'min(46vh, 420px)',overflow:'auto',padding:'8px',borderRadius:'12px',background:'#10131bee',border:'1px solid #ffd36a40',boxShadow:'0 10px 30px #000c',backdropFilter:'blur(4px)'});
+    // JPX: 오른쪽 아래 둥근 버튼. 누르면 원래 JPX 창이 펼쳐지고, 수동/자동 버튼은 항상 크게 보인다
+    const dock=buildJpxDock();
+    const bar=dock.panel;
     const close=document.createElement('button'); close.type='button'; close.textContent='×'; close.setAttribute('aria-label','횡스크롤 닫기'); Object.assign(close.style,{position:'absolute',top:'max(5px, env(safe-area-inset-top))',right:'max(8px, env(safe-area-inset-right))',zIndex:'2147483647',width:'38px',height:'38px',border:'1px solid #8e8a9d',borderRadius:'10px',background:'#171a27ed',color:'#f4f1e8',font:'28px/1 system-ui,sans-serif',cursor:'pointer'}); close.addEventListener('click',closeOverlay);
     const child=document.createElement('iframe'); child.title='핸버스 횡스크롤 전투'; child.setAttribute('sandbox','allow-scripts'); child.setAttribute('referrerpolicy','no-referrer'); Object.assign(child.style,{position:'absolute',inset:'0',display:'block',width:'100%',height:'100%',border:'0',zIndex:'1'}); child.srcdoc=UI_DOCUMENT;
-    shell.append(child,bar); document.documentElement.append(shell);
+    shell.append(child,dock.root); document.documentElement.append(shell);
+    ensureMenuStyle();
     pageOverflow=document.documentElement.style.overflow; document.documentElement.style.overflow='hidden';
-    overlay=shell;frame=child;jpxBar=bar;button?.classList.add('is-open');
+    overlay=shell;frame=child;jpxBar=bar;jpxDock=dock.root;button?.classList.add('is-open');
     window.addEventListener('message',onMessage); child.addEventListener('load',onFrameLoad);
     previousLogRows=readLogRows();
     dockJpx(); sync();
