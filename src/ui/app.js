@@ -239,7 +239,11 @@ function applyState(state) {
   // 큰 JPX 버튼: 수동/자동과 네트워크 지연(ms)
   const jpx = state.jpx;
   const jb = $('#jpx-main');
-  jb.hidden = !jpx; $('#jpx-panel').hidden = !jpx;
+  // 진짜 JPX 창이 오른쪽 아래에 떠 있으면 우리 큰 버튼은 숨기고 그 자리를 비워 둔다(직접 누르기)
+  const lifted = state.jpxPanel;
+  app.classList.toggle('jpx-lifted', Boolean(lifted));
+  if (lifted) { app.style.setProperty('--jpx-w', `${lifted.w}px`); app.style.setProperty('--jpx-h', `${lifted.h}px`); }
+  jb.hidden = !jpx || Boolean(lifted); $('#jpx-panel').hidden = true;
   if (jpx) {
     const mode = /AUTO/.test(jpx.mode) ? 'AUTO' : /MANUAL/.test(jpx.mode) ? 'MANUAL' : 'JPX';
     setText($('#jpx-mode'), mode);

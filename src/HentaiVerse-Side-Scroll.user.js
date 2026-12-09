@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.7.0
+// @version      0.7.2
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -230,7 +230,16 @@
       return {slot,src:/\/(?:b|blank|empty|transparent|spacer|clear)(?:[._-]|$)/i.test('/'+(pic?.getAttribute('src')||''))?'':src,title:slot.title||pic?.title||pic?.alt||''};
     }).filter(q=>q.src);
   }
-  function clickNative(el){ if(!el?.isConnected) return; el.click(); scheduleSync(); }
+  function clickNative(el){
+    if(!el?.isConnected) return;
+    const r=el.getBoundingClientRect(); const o={bubbles:true,cancelable:true,view:window,clientX:r.left+r.width/2,clientY:r.top+r.height/2,button:0};
+    try{ el.dispatchEvent(new PointerEvent('pointerdown',{...o,pointerType:'mouse',isPrimary:true})); }catch{}
+    el.dispatchEvent(new MouseEvent('mousedown',o));
+    try{ el.dispatchEvent(new PointerEvent('pointerup',{...o,pointerType:'mouse',isPrimary:true})); }catch{}
+    el.dispatchEvent(new MouseEvent('mouseup',o));
+    el.click();
+    scheduleSync();
+  }
   function runCommand(key){ const entry=COMMANDS.find(([k])=>k===key); if(entry) clickNative(findCommand(entry[1])); }
   // 스킬·아이템 목록 같은 원래 메뉴는 횡스크롤 화면 위로 띄운다
   const MENU_SELECTOR='#table_magic,#table_item,#table_items,#table_skills,#pane_skill,#pane_magic,#pane_item,#pane_items,#itempane,[id^="ikey_"]';
@@ -284,6 +293,10 @@
     clockSource=best;
     return best?best.textContent.trim().replace(/\s+/g,' '):'';
   }
+  function jpxPanelBox(){
+    const host=liftJpx(); if(!host) return null;
+    const r=host.getBoundingClientRect(); return {w:Math.round(r.width),h:Math.round(r.height)};
+  }
   function dockHeight(){
     const h=0;
     document.documentElement.style.setProperty('--hvss-dock',`${h}px`);
@@ -313,7 +326,7 @@
       completion:readCompletion(cards.length>0),
       completionAction:completionControl()?.kind || '',
       encounter:readEncounterClock(), stamina:readStamina(), commands:readCommands(),
-      quick:quickSlots().map(q=>({src:q.src,title:q.title})), menuOpen:raiseMenus(), dock:dockHeight(), jpx:jpxStatus(),
+      quick:quickSlots().map(q=>({src:q.src,title:q.title})), menuOpen:raiseMenus(), dock:dockHeight(), jpx:jpxStatus(), jpxPanel:jpxPanelBox(),
       battleType:REALM_LABEL, realm:REALM, soundEnabled:settings.sound,
     };
   }
@@ -419,6 +432,7 @@
     return pool.find(node=>node.id==='ctrl-widget') || pool.find(node=>!pool.some(other=>other!==node&&other.contains(node))) || pool[0] || null;
   }
   function dockJpx() {
+    return;  // JPX는 제자리에서 위로 띄운다(liftJpx)
     const widget=findJpxWidget();
     if(jpxDock) jpxDock.style.display=widget?'flex':'none';
     if(widget) syncJpxModes(widget);
@@ -472,15 +486,111 @@
   }
   // JPX 상태: 'Active: Auto/Manual' 와 'Network delay: 498' 을 읽는다. Active 옆 글자를 누르면 수동↔자동이 바뀐다.
   let jpxModeEl=null;
+  // JPX는 확장 프로그램이라 진짜 마우스 클릭만 받을 수 있다. 그래서 JPX 창 자체를 우리 화면 오른쪽 아래 맨 위로 올려 직접 누르게 한다.
+  function textRoots(){
+    const roots=[document.body];
+    for(const el of document.querySelectorAll('*')) if(el.shadowRoot) roots.push(el.shadowRoot);
+    return roots;
+  }
+  function findJpxText(){
+    for(const root of textRoots()){
+      const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+      let node;
+      while((node=walker.nextNode())){
+        const pe=node.parentElement;
+        if(!pe||/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|TEXTAREA)$/.test(pe.tagName)) continue;
+        if(/\bActive\s*:/i.test(node.nodeValue||'') && !pe.closest('#hvss-overlay')) return node;
+      }
+    }
+    return null;
+  }
+  // 문서에 붙어 있는 가장 바깥 요소(=JPX 창 전체). 섀도 DOM 안이면 그 호스트까지 올라간다.
+  function outerHost(el){
+    let cur=el;
+    for(;;){
+      while(cur.parentElement && cur.parentElement!==document.body && cur.parentElement!==document.documentElement){
+        const pos=getComputedStyle(cur).position;
+        if(pos==='fixed') return cur;
+        cur=cur.parentElement;
+      }
+      const root=cur.getRootNode();
+      if(root instanceof ShadowRoot){ cur=root.host; continue; }
+      return cur;
+    }
+  }
+  let jpxHost=null, jpxHostStyle=null;
+  function liftJpx(){
+    const node=findJpxText();
+    const host=node?outerHost(node.parentElement):null;
+    if(host!==jpxHost){ dropJpx(); }
+    if(!host||host.id==='csp'||host.closest?.('#csp')) return null;
+    if(host!==jpxHost){
+      jpxHost=host; jpxHostStyle=host.getAttribute('style');
+    }
+    const set=(k,v)=>{ if(host.style.getPropertyValue(k)!==v||host.style.getPropertyPriority(k)!=='important') host.style.setProperty(k,v,'important'); };
+    set('position','fixed'); set('right','calc(env(safe-area-inset-right) + 18px)'); set('bottom','calc(env(safe-area-inset-bottom) + 18px)');
+    set('left','auto'); set('top','auto'); set('z-index','2147483647'); set('margin','0');
+    set('border-radius','16px'); set('overflow','hidden'); set('box-shadow','0 0 0 3px #ffd36a, 0 12px 30px #000c');
+    return host;
+  }
+  function dropJpx(){
+    if(!jpxHost) return;
+    if(jpxHostStyle===null) jpxHost.removeAttribute('style'); else jpxHost.setAttribute('style',jpxHostStyle);
+    jpxHost=null; jpxHostStyle=null;
+  }
+  // JPX 상자를 'Active:' 글자로 찾는다 (선택자가 달라도 동작하도록). 우리 화면 안은 제외.
+  function findJpxBlock(){
+    const tn=findJpxText();
+    if(tn){ let box=tn.parentElement; for(let k=0;k<8&&box;k++){ if(/Network delay|Ready next|Battle style/i.test(box.textContent||'')) return box; box=box.parentElement; } return tn.parentElement; }
+    if(activeWidget?.isConnected && /Active:/i.test(activeWidget.textContent||'')) return activeWidget;
+    const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+    let node;
+    while((node=walker.nextNode())){
+      if(!/\bActive\s*:/i.test(node.nodeValue||'')) continue;
+      let el=node.parentElement;
+      if(el&&/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|TEXTAREA)$/.test(el.tagName)) continue;
+      if(!el||el.closest('#hvss-overlay')) continue;
+      // 'Network delay'·'Ready next' 까지 포함하는 가장 가까운 상위 요소가 JPX 상자
+      let box=el;
+      for(let k=0;k<8&&box&&box!==document.body;k++){
+        if(/Network delay|Ready next|Battle style/i.test(box.textContent||'')) return box;
+        box=box.parentElement;
+      }
+      return el.parentElement||el;
+    }
+    return null;
+  }
+  // 수동↔자동 전환: 먼저 click, 모드가 안 바뀌었으면 mousedown/pointerdown 순서로 다시 시도 (두 번 바뀌는 것 방지)
+  function toggleJpx(){
+    const before=jpxStatus()?.mode; const el=jpxModeEl;
+    if(!el) return;
+    el.click();
+    setTimeout(()=>{
+      if(jpxStatus()?.mode===before){
+        const r=el.getBoundingClientRect(); const o={bubbles:true,cancelable:true,view:window,clientX:r.left+r.width/2,clientY:r.top+r.height/2,button:0};
+        try{ el.dispatchEvent(new PointerEvent('pointerdown',{...o,pointerType:'mouse',isPrimary:true})); }catch{}
+        el.dispatchEvent(new MouseEvent('mousedown',o));
+        try{ el.dispatchEvent(new PointerEvent('pointerup',{...o,pointerType:'mouse',isPrimary:true})); }catch{}
+        el.dispatchEvent(new MouseEvent('mouseup',o));
+      }
+      scheduleSync();
+    },80);
+  }
   function jpxStatus(){
-    const widget=activeWidget;
-    if(!widget?.isConnected){ jpxModeEl=null; return null; }
-    const text=widget.innerText||widget.textContent||'';
-    const mode=/Active:\s*(Auto|Manual)/i.exec(text)?.[1]||'';
-    const delay=/Network delay:\s*(\d+)/i.exec(text)?.[1]||'';
-    const found=jpxModeButtons(widget);
-    jpxModeEl=found.length?(found[0].el.closest('button,label,[onclick],a')||found[0].el):null;
-    return {mode:mode?mode.toUpperCase():(found[0]?.text||'').toUpperCase(), delay};
+    const box=findJpxBlock();
+    if(!box){ jpxModeEl=null; return null; }
+    const text=(box.innerText||box.textContent||'').replace(/\s+/g,' ');
+    const mode=/Active\s*:\s*(Auto|Manual)/i.exec(text)?.[1]||'';
+    const delay=/Network delay\s*:\s*(\d+)/i.exec(text)?.[1]||'';
+    // 누를 곳: 'Auto'/'Manual' 글자만 가진 가장 안쪽 요소 → 없으면 'Active:' 줄 전체
+    let target=null, line=null;
+    for(const el of box.querySelectorAll('*')){
+      const own=(el.innerText||el.textContent||'').trim();
+      if(/^(Auto|Manual)$/i.test(own)) target=el;
+      if(!line && /^Active\s*:/i.test(own) && own.length<40) line=el;
+    }
+    jpxModeEl=target||line||box;
+    return {mode:mode.toUpperCase(), delay};
   }
   // (이전) JPX 수동 모드의 주 행동 버튼(가장 큰 버튼)을 찾는다.
   let jpxPrimaryEl=null;
@@ -524,7 +634,7 @@
     sentAssets=new Set(); lastPostedSignature=''; lastHp=new Map(); hpDrop=new Map();
     if(frame) frame.removeEventListener('load',onFrameLoad);
     window.removeEventListener('message',onMessage);
-    modeSignature=''; setViewport(false); releaseMenus(); restoreJpx(); if(overlay) document.documentElement.style.overflow=pageOverflow||''; overlay?.remove(); overlay=undefined; frame=undefined; jpxBar=undefined;
+    modeSignature=''; dropJpx(); setViewport(false); releaseMenus(); restoreJpx(); if(overlay) document.documentElement.style.overflow=pageOverflow||''; overlay?.remove(); overlay=undefined; frame=undefined; jpxBar=undefined;
     if(audioContext?.state==='running') audioContext.suspend().catch(()=>{});
     button?.classList.remove('is-open');
   }
@@ -535,7 +645,7 @@
     if(event.data.type==='hv-side-scroll-test:close') closeOverlay();
     if(event.data.type==='hv-side-scroll:continue') { continueBattle(); return; }
     if(event.data.type==='hv-side-scroll:command') { runCommand(String(event.data.key)); return; }
-    if(event.data.type==='hv-side-scroll:jpx-toggle') { if(jpxModeEl) clickNative(jpxModeEl); return; }
+    if(event.data.type==='hv-side-scroll:jpx-toggle') { toggleJpx(); return; }
     if(event.data.type==='hv-side-scroll:jpx-panel') { const panel=jpxBar; if(panel){ panel.style.display=panel.style.display==='none'?'':'none'; } return; }
     if(event.data.type==='hv-side-scroll:quick') { clickNative(quickSlots()[Number(event.data.index)]?.slot); return; }
     if(event.data.type==='hv-side-scroll:target') { const card=document.getElementById(String(event.data.id)); if(card&&/^mkey_\d+$/.test(card.id)) clickNative(card); return; }
@@ -568,8 +678,9 @@
   let button;
   // 전투 화면이면 바로 연다. 닫으면 이 페이지에서는 다시 열지 않고, 오른쪽 위 버튼으로 다시 열 수 있다.
   // 매크로 확인(포니 퀴즈)이 뜨면 화면을 비켜 준다
-  const riddleUp=()=>Boolean(document.getElementById('riddlemaster'));
+  const riddleUp=()=>{ const r=document.getElementById('riddlemaster'); if(!r) return false; const b=r.getBoundingClientRect(); return b.height>40 && b.width>100 && getComputedStyle(r).visibility!=='hidden' && Boolean(r.querySelector('img,input')); };
   function battlePresent(){ return gameCards().length>0 && !riddleUp(); }
+  setTimeout(()=>console.info('[핸버스 횡스크롤]', {version:'0.7.2', monsterCards:gameCards().length, riddle:riddleUp(), jpxFound:Boolean(findJpxText()), realm:REALM}), 2000);
   function autoOpen(){ if(!overlay && !dismissedForPage && battlePresent()) openOverlay(); if(host) host.style.display=battlePresent()?'':'none'; }
   let host;
   function addLauncher(){
