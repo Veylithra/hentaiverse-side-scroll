@@ -51,8 +51,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .enemy-art{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 3px 0 #0007);image-rendering:auto}
 .enemy-art.pixel{image-rendering:pixelated}
 .enemy-shadow{position:absolute;left:15%;right:15%;bottom:-4px;height:12px;border-radius:50%;background:#0008;filter:blur(2px)}
-.enemy .unit-hp{bottom:-22px;left:0;right:auto;width:var(--slot,92%)}
-.enemy .nameplate{bottom:-44px;left:calc(var(--slot,100%)/2);font-size:11px;max-width:var(--slot,150%);overflow:hidden;text-overflow:ellipsis;padding:2px 6px}
+.enemy .unit-hp{bottom:-22px;left:calc((var(--w,150px) - var(--slot,138px)) / 2);right:auto;width:var(--slot,92%)}
+.enemy .nameplate{bottom:-44px;left:50%;font-size:11px;max-width:var(--slot,150%);overflow:hidden;text-overflow:ellipsis;padding:2px 6px}
 .enemy--named .nameplate{color:var(--gold);border:1px solid #ffd36a66}
 .enemy--named{width:calc(var(--w,150px)*1.2);height:calc(var(--h,150px)*1.2)}
 .enemy--named .enemy-art{filter:drop-shadow(0 3px 0 #0007) drop-shadow(0 0 6px #ffd36a) drop-shadow(0 0 18px #ffb21a99)}
@@ -61,7 +61,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .enemy--crit .unit-hp-fill{background:linear-gradient(#ff4d5e,#8f1022)}
 .enemy.hit .enemy-sprite{animation:enemyHit .38s ease-out}
 .enemy.hit .enemy-art{filter:brightness(2.2) saturate(.2) drop-shadow(0 3px 0 #0007)}
-.enemy.dead{opacity:0;filter:grayscale(1);transition:left 1.2s ease,opacity .9s .5s,filter .3s}
+.enemy.dead{opacity:0;pointer-events:none;transition:left 1.2s ease,opacity .2s 1.4s}
 .enemy .nameplate,.enemy .unit-hp{transition:opacity .2s}
 .enemy:not(:hover) .unit-hp b{text-shadow:0 1px 2px #000}
 @keyframes idle{0%,100%{transform:translateY(0) scaleY(1)}50%{transform:translateY(-3px) scaleY(1.015)}}
@@ -121,7 +121,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 @keyframes circle{0%{opacity:0;transform:translate(-50%,-50%) scale(.3) rotate(0)}25%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.15) rotate(90deg)}}
 .combo{position:absolute;transform:translate(-50%,0);font:900 italic 26px/1 "Arial Black",sans-serif;color:#fff;-webkit-text-stroke:2px #1c3d9b;paint-order:stroke fill;text-shadow:0 0 10px #4f8bff;animation:comboPop .9s ease-out forwards}
 @keyframes comboPop{0%{opacity:0;transform:translate(-50%,8px) scale(1.6)}15%{opacity:1;transform:translate(-50%,0) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-14px)}}
-.enemy.dead .enemy-sprite{animation:sink .9s .2s ease-in forwards}
+.enemy.dead .enemy-sprite{animation:none}
+.enemy.dead .unit-hp,.enemy.dead .nameplate,.enemy.dead .enemy-shadow{opacity:0;transition:opacity .6s .3s}
 @keyframes sink{to{transform:translateY(18px) scaleY(.85)}}
 
 /* ── 모바일 게임식 HUD ── */
@@ -194,3 +195,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .hero.hurt{animation:heroHit .42s ease-out}
 .hero.hurt .hero-art{filter:drop-shadow(0 4px 0 #0006) sepia(1) saturate(9) hue-rotate(-38deg) brightness(.95) drop-shadow(0 0 16px #ff1a1a)}
 .hero .hero-art{transition:filter .18s ease-out}
+
+.act--main span{display:block;padding:0 8px;line-height:1.15;word-break:keep-all;overflow:hidden}
+.act--main.act--long{font-size:13px}
+.act--main[data-jpx="1"]{border-color:#7dd3ff;box-shadow:0 8px 22px #000b,0 0 24px #4fb4ff66,inset 0 3px 0 #fff4}

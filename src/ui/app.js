@@ -48,12 +48,19 @@ let entryQueue = 0;       // 하나씩 등장시키기 위한 대기 순번
 let entryClock = 0;
 const ENTRY_GAP = 650;    // 몬스터 사이 등장 간격(ms)
 
+const ENEMY_SCALE = 3;    // 몬스터 크기 배율 (요청: 높이 3배)
 function enemySize(count) {
   const area = enemiesEl.clientWidth || stage.clientWidth * .58;
-  const overlap = .55;    // 옆 몬스터와 겹치는 정도 (간격 = 너비의 55%)
-  const w = Math.max(64, Math.min(200, area / (1 + Math.max(0, count - 1) * overlap)));
-  const h = Math.max(70, Math.min(stage.clientHeight * .46, w * 1.1));
-  return { w, h, step: w * overlap };
+  const base = Math.max(64, Math.min(200, area / (1 + Math.max(0, count - 1) * .55)));
+  // 높이를 3배로 키우되 화면 높이의 75%를 넘지 않게 한다
+  let h = Math.min(stage.clientHeight * .75, Math.max(70, Math.min(stage.clientHeight * .46, base * 1.1)) * ENEMY_SCALE);
+  // 한 줄(최대 82% 겹침)이 영역 밖으로 나가지 않게 상한을 둔다
+  const fitW = area / (1 + Math.max(0, count - 1) * .18);
+  if (h / 1.1 > fitW) h = fitW * 1.1;
+  const w = h / 1.1;
+  // 커진 만큼 더 겹치게 해서 한 줄이 영역 안에 들어가도록 간격을 다시 계산
+  const step = count > 1 ? Math.max(w * .18, Math.min(w * .55, (area - w) / (count - 1))) : 0;
+  return { w, h, step };
 }
 
 function createEnemy(monster) {
@@ -110,6 +117,7 @@ function updateEnemy(el, monster, size, rank, total) {
   el.classList.toggle('enemy--crit', hp !== null && hp <= 30);
   const dead = isDead(monster);
   if (dead && !el.classList.contains('dead')) {
+    disintegrate(el);
     el.classList.add('dead');
     const box = el.getBoundingClientRect();
     const host = stage.getBoundingClientRect();
@@ -128,6 +136,54 @@ function renderMonsters(monsters) {
     const el = enemies.get(monster.id) || createEnemy(monster);
     updateEnemy(el, monster, size, rank, ordered.length);
   });
+}
+
+// 처치 연출: 스프라이트를 작은 조각으로 나눠 가루처럼 흩날리며 사라지게 한다
+function disintegrate(el) {
+  const img = el.querySelector('.enemy-art');
+  if (!img || !img.complete || !img.naturalWidth) return;
+  const box = img.getBoundingClientRect(), host = stage.getBoundingClientRect();
+  if (!box.width || !box.height) return;
+  const W = Math.round(box.width), H = Math.round(box.height);
+  const src = document.createElement('canvas'); src.width = W; src.height = H;
+  const sctx = src.getContext('2d');
+  // object-fit: contain 과 같은 위치로 그린다
+  const ratio = Math.min(W / img.naturalWidth, H / img.naturalHeight);
+  const dw = img.naturalWidth * ratio, dh = img.naturalHeight * ratio;
+  sctx.drawImage(img, (W - dw) / 2, H - dh, dw, dh);
+  let data;
+  try { data = sctx.getImageData(0, 0, W, H).data; } catch { return; }
+  const cell = Math.max(3, Math.round(Math.min(W, H) / 60));
+  const parts = [];
+  for (let y = 0; y < H; y += cell) for (let x = 0; x < W; x += cell) {
+    const i = ((y + (cell >> 1)) * W + (x + (cell >> 1))) * 4;
+    if (data[i + 3] > 90) parts.push({ x, y, c: `rgb(${data[i]},${data[i + 1]},${data[i + 2]})`,
+      vx: 30 + Math.random() * 90, vy: -(20 + Math.random() * 80), d: (1 - y / H) * .25 + (x / W) * .35 + Math.random() * .15 });
+  }
+  const cv = document.createElement('canvas');
+  const pad = 160;
+  cv.width = W + pad * 2; cv.height = H + pad * 2;
+  Object.assign(cv.style, { position: 'absolute', left: `${box.left - host.left - pad}px`, top: `${box.top - host.top - pad}px`, pointerEvents: 'none', zIndex: 7 });
+  fx.append(cv);
+  img.style.visibility = 'hidden';
+  const ctx = cv.getContext('2d');
+  const t0 = performance.now(), life = 1.3;
+  (function frame(now) {
+    const t = (now - t0) / 1000;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    let alive = false;
+    for (const p of parts) {
+      const k = Math.max(0, t - p.d);                 // 오른쪽 위부터 차례로 부서지기 시작
+      const a = k <= 0 ? 1 : Math.max(0, 1 - k / (life - p.d));
+      if (a <= 0) continue;
+      alive = true;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = k > .05 ? (Math.random() < .25 ? '#ffe9b0' : p.c) : p.c;
+      const sz = cell * (k > 0 ? Math.max(.35, a) : 1);
+      ctx.fillRect(pad + p.x + p.vx * k + Math.sin(k * 9 + p.y) * 4, pad + p.y + p.vy * k - 30 * k * k, sz, sz);
+    }
+    if (alive && t < life + .4) requestAnimationFrame(frame); else cv.remove();
+  })(t0);
 }
 
 function spawn(className, text, x, y, life) {
@@ -178,6 +234,13 @@ function applyState(state) {
     button.classList.toggle('is-active', Boolean(cmd.active));
   }
   renderQuickbar(state.quick || []);
+  // 큰 버튼: JPX 수동 행동이 있으면 그 글자를 그대로, 없으면 '공격'
+  const main = document.querySelector('.act--main');
+  const label = state.jpxAction?.label || '공격';
+  main.dataset.jpx = state.jpxAction ? '1' : '';
+  main.classList.toggle('act--long', label.length > 6);
+  setText(main.querySelector('span'), label);
+  main.title = state.jpxAction ? `JPX: ${label}` : '공격';
   if (state.player?.name) { setText($('#hero-name'), state.player.name); setText(hero.querySelector('.nameplate'), state.player.name); }
   if (state.player?.art && heroArt.getAttribute('src') !== state.player.art) { heroArt.src = state.player.art; heroFace.src = state.player.art; }
   setVital('#vital-hp', state.player?.hp);
@@ -361,7 +424,10 @@ function onEvent(event) {
 }
 
 // 행동 버튼과 몬스터 클릭은 핸버스의 원래 버튼·몬스터 카드를 누른다
-document.querySelectorAll('.act[data-cmd]').forEach(button => button.addEventListener('click', () => parent.postMessage({ type:'hv-side-scroll:command', key:button.dataset.cmd }, '*')));
+document.querySelectorAll('.act[data-cmd]').forEach(button => button.addEventListener('click', () => {
+  if (button.dataset.jpx === '1') parent.postMessage({ type:'hv-side-scroll:jpx-action' }, '*');
+  else parent.postMessage({ type:'hv-side-scroll:command', key:button.dataset.cmd }, '*');
+}));
 enemiesEl.addEventListener('click', event => {
   const el = event.target.closest('.enemy');
   const id = [...enemies].find(([, node]) => node === el)?.[0];

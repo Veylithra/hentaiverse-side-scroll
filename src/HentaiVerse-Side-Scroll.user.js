@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.6.0
+// @version      0.6.1
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -22,7 +22,10 @@
   const PLAYER_ART = __HVS_PLAYER_ART__;
   const MONSTER_PORTRAITS = __HVS_MONSTER_PORTRAITS__;
   const SYSTEM_MONSTER_PORTRAITS = __HVS_SYSTEM_MONSTER_PORTRAITS__;
-  const SETTINGS_KEY = 'hvss-settings-v1';
+  // 일반 서버와 이세계 서버를 따로 다룬다 (설정·표시 분리)
+  const REALM = /^\/isekai(?:\/|$)/i.test(location.pathname) ? 'isekai' : 'persistent';
+  const REALM_LABEL = REALM === 'isekai' ? '이세계 서버' : '일반 서버';
+  const SETTINGS_KEY = `hvss-settings-v1:${REALM}`;
   const gameStyleProperties = ['position','inset','top','right','bottom','left','float','grid-column','grid-row','order','width','height','min-height','max-height','max-width','margin','z-index','transform','overflow'];
   const settings = readSettings();
   let overlay, frame, jpxBar, timer, latestState, previousLogRows = [], activeWidget, widgetHome;
@@ -99,8 +102,11 @@
         tone('sine', 2093, 2093, t, .28, .09); tone('sine', 3136, 3136, t + .03, .24, .06); break;
       case 'hurt':    // 피격: 둔탁한 소리
         tone('sawtooth', 220, 70, t, .16, .14); hiss('lowpass', 900, 200, .5, t, .12, .2); break;
-      case 'kill':    // 처치: 톡 터지며 내려가는 소리 + 반짝
-        tone('sine', 900, 260, t, .22, .2); tone('triangle', 1568, 1568, t + .08, .18, .07); tone('triangle', 2093, 2093, t + .14, .2, .06); break;
+      case 'kill':    // 처치: 톡 터진 뒤 가루가 사르르 흩어지는 소리 + 반짝
+        tone('sine', 900, 260, t, .22, .2);
+        hiss('bandpass', 5200, 700, 1.4, t + .05, 1.1, .16);   // 사라락 흩어지는 소리
+        hiss('highpass', 7000, 3500, .7, t + .15, .8, .05);
+        [1568, 2093, 2637].forEach((f, k) => tone('triangle', f, f, t + .12 + k * .09, .25, .05)); break;
       case 'round':   // 라운드 시작: 짧은 팡파르
         [523, 659, 784, 1047].forEach((f, k) => tone('square', f, f, t + k * .07, .12, .05)); break;
     }
@@ -199,14 +205,23 @@
     return spawned;
   }
   // 전투 종료 창의 원래 '계속' 버튼(전투 마치기·다음 라운드)을 찾는다
+  // 전투 결과 상자: 핸버스 CSS 기준 #btcp (클릭하면 다음 라운드/전투 종료로 진행)
   function completionControl() {
-    const pane=document.getElementById('pane_completion');
-    if(!pane || !pane.getClientRects().length) return null;
-    const img=pane.querySelector('img[src*="finishbattle"],img[src*="nextround"],img[src*="continue"],img[src*="arenacontinue"]');
-    const target=img?.closest('[onclick],a[href],button') || img || pane.querySelector('[onclick],a[href],button,input[type="button"],input[type="submit"]');
-    if(!target) return null;
-    const src=img?.getAttribute('src')||'';
-    return { target, kind:/nextround|continue/i.test(src)?'next':'finish' };
+    const box=document.getElementById('btcp');
+    if(!box || !box.getClientRects().length) return null;
+    const src=[...box.querySelectorAll('img')].map(img=>img.getAttribute('src')||'').join(' ');
+    const text=box.innerText||'';
+    const next=/nextround|next round|continue|다음/i.test(src+' '+text) && !/finish|종료/i.test(src);
+    return { target:box.closest('[onclick]')||box, kind:next?'next':'finish' };
+  }
+  let battleSeen=false;
+  const RESULT_TEXT=/victorious|you win|you won|have won|defeated|you fled|battle (?:won|lost|victory|defeat)|승리|패배/i;
+  function readCompletion(cardsNow){
+    if(cardsNow) battleSeen=true;
+    const box=document.getElementById('btcp');
+    if(!battleSeen||!box||!box.getClientRects().length) return '';
+    const text=box.innerText.trim().replace(/\s+/g,' ').slice(0,240);
+    return text || (RESULT_TEXT.test(text) ? text : '전투 종료');
   }
   function continueBattle() {
     const control=completionControl();
@@ -214,8 +229,7 @@
     if(control?.kind==='next'){ control.target.click(); return; }
     closeOverlay();
     if(control){ control.target.click(); return; }
-    // 버튼을 못 찾으면 핸버스 메인으로 이동
-    location.href=location.origin+(/^\/isekai(?:\/|$)/i.test(location.pathname)?'/isekai/':'/');
+    // 원래 버튼을 못 찾으면 이동하지 않고 화면만 닫아 원래 핸버스 화면을 보여 준다
   }
   // ── 원래 핸버스 조작 연결 ──
   const COMMANDS=[['attack',['attack']],['skill',['skillbook','spellbook','magic','spell','skills','skill']],['items',['items','item']],['spirit',['spirit']],['defend',['defend','defense']],['focus',['focus']]];
@@ -325,11 +339,11 @@
     return {
       type:'hv-side-scroll:state', battleActive:cards.length > 0, playerTurn:false, clock,
       ...readRound(rows), player:{name:'불법사',artKey:'player',...readVitals()}, monsters,
-      completion:completion?.getClientRects().length ? completion.innerText.trim().replace(/\s+/g,' ').slice(0,240) || '전투 종료' : '',
+      completion:readCompletion(cards.length>0),
       completionAction:completionControl()?.kind || '',
       encounter:readEncounterClock(), stamina:readStamina(), commands:readCommands(),
-      quick:quickSlots().map(q=>({src:q.src,title:q.title})), menuOpen:raiseMenus(), dock:dockHeight(),
-      battleType:/isekai/i.test(location.pathname) ? 'Isekai' : 'HentaiVerse', soundEnabled:settings.sound,
+      quick:quickSlots().map(q=>({src:q.src,title:q.title})), menuOpen:raiseMenus(), dock:dockHeight(), jpxAction:jpxPrimary(),
+      battleType:REALM_LABEL, realm:REALM, soundEnabled:settings.sound,
     };
   }
   function post(type, payload = {}) {
@@ -337,6 +351,7 @@
   }
   function sync() {
     if (!overlay?.isConnected) return;
+    if (riddleUp()) { closeOverlay(); dismissedForPage=false; return; }
     const rows = readLogRows();
     latestState = readBattleState(rows);
     // 직전 상태와 비교해 체력이 줄어든 양을 기록한다. 같은 이름 몬스터 중 실제로 맞은 쪽을 고를 때 쓴다.
@@ -450,7 +465,20 @@
     for(const [key,entry] of Object.entries(styles)){if(entry.value) activeWidget.style.setProperty(key,entry.value,entry.priority);else activeWidget.style.removeProperty(key);}
     activeWidget=undefined;widgetHome=undefined;
   }
-  let dismissedForPage=false, pageOverflow='', jpxDock, jpxModes, jpxToggle;
+  let dismissedForPage=false, pageOverflow='', jpxDock, jpxModes, jpxToggle, addedViewport, savedViewport;
+  // 핸버스 페이지에는 viewport 설정이 없어 좁은 화면에서 페이지가 축소된다. 열려 있는 동안만 기기 폭으로 맞춘다.
+  function setViewport(on){
+    let meta=document.querySelector('meta[name="viewport"]');
+    if(on){
+      if(!meta){ meta=document.createElement('meta'); meta.name='viewport'; document.head.append(meta); addedViewport=meta; }
+      else if(savedViewport===undefined) savedViewport=meta.content;
+      meta.content='width=device-width, initial-scale=1, viewport-fit=cover';
+    } else {
+      if(addedViewport){ addedViewport.remove(); addedViewport=undefined; }
+      else if(meta&&savedViewport!==undefined){ meta.content=savedViewport; }
+      savedViewport=undefined;
+    }
+  }
   function buildJpxDock(){
     const root=document.createElement('div'); root.id='hvss-jpx-dock';
     Object.assign(root.style,{position:'absolute',right:'max(14px, env(safe-area-inset-right))',bottom:'max(14px, env(safe-area-inset-bottom))',zIndex:'3',display:'flex',alignItems:'flex-end',gap:'10px',flexDirection:'row-reverse'});
@@ -470,6 +498,24 @@
       .filter(el=>!el.children.length||el.matches('button,input,label'))
       .map(el=>({el,text:(el.value||el.textContent||el.title||'').trim()}))
       .filter(({text})=>/^(?:manual|auto|수동|자동|메뉴얼|오토)(?:\s*mode)?$/i.test(text));
+  }
+  // JPX 수동 모드의 주 행동 버튼(가장 큰 버튼)을 찾는다. 큰 공격 버튼에 그 글자를 그대로 보여 주고 누르면 그 버튼을 누른다.
+  let jpxPrimaryEl=null;
+  function jpxPrimary(){
+    const widget=activeWidget;
+    if(!widget?.isConnected){ jpxPrimaryEl=null; return null; }
+    const modes=new Set(jpxModeButtons(widget).map(({el})=>el.closest('button,label,[onclick],a')||el));
+    let best=null, bestArea=0;
+    for(const el of widget.querySelectorAll('button,input[type="button"],input[type="submit"],[onclick],[role="button"]')){
+      if(modes.has(el)||[...modes].some(m=>m.contains(el)||el.contains(m))) continue;
+      const text=(el.value||el.innerText||el.title||'').trim().replace(/\s+/g,' ');
+      if(!text) continue;
+      // 패널이 접혀 있어도 크기를 비교할 수 있게 스타일 크기를 함께 본다
+      const r=el.getBoundingClientRect(); const area=(r.width*r.height)||((el.offsetWidth||0)*(el.offsetHeight||0))||text.length;
+      if(area>bestArea){ best={el,text}; bestArea=area; }
+    }
+    jpxPrimaryEl=best?.el||null;
+    return best?{label:best.text.slice(0,40)}:null;
   }
   let modeSignature='';
   function syncJpxModes(widget){
@@ -495,7 +541,7 @@
     sentAssets=new Set(); lastPostedSignature=''; lastHp=new Map(); hpDrop=new Map();
     if(frame) frame.removeEventListener('load',onFrameLoad);
     window.removeEventListener('message',onMessage);
-    modeSignature=''; releaseMenus(); restoreJpx(); if(overlay) document.documentElement.style.overflow=pageOverflow||''; overlay?.remove(); overlay=undefined; frame=undefined; jpxBar=undefined;
+    modeSignature=''; setViewport(false); releaseMenus(); restoreJpx(); if(overlay) document.documentElement.style.overflow=pageOverflow||''; overlay?.remove(); overlay=undefined; frame=undefined; jpxBar=undefined;
     if(audioContext?.state==='running') audioContext.suspend().catch(()=>{});
     button?.classList.remove('is-open');
   }
@@ -506,6 +552,7 @@
     if(event.data.type==='hv-side-scroll-test:close') closeOverlay();
     if(event.data.type==='hv-side-scroll:continue') { continueBattle(); return; }
     if(event.data.type==='hv-side-scroll:command') { runCommand(String(event.data.key)); return; }
+    if(event.data.type==='hv-side-scroll:jpx-action') { if(jpxPrimaryEl) clickNative(jpxPrimaryEl); else runCommand('attack'); return; }
     if(event.data.type==='hv-side-scroll:quick') { clickNative(quickSlots()[Number(event.data.index)]?.slot); return; }
     if(event.data.type==='hv-side-scroll:target') { const card=document.getElementById(String(event.data.id)); if(card&&/^mkey_\d+$/.test(card.id)) clickNative(card); return; }
     if(event.data.type==='hv-side-scroll:sound-toggle'){settings.sound=!settings.sound;saveSettings();sync();}
@@ -514,14 +561,14 @@
     if(overlay) return;
     ensureAudio();
     const shell=document.createElement('div'); shell.id='hvss-overlay';
-    Object.assign(shell.style,{position:'fixed',inset:'0',zIndex:'2147483646',display:'block',width:'100vw',height:'100vh',height:'100dvh',background:'#0b0d13',overflow:'hidden'});
+    Object.assign(shell.style,{position:'fixed',inset:'0',margin:'0',maxWidth:'none',zIndex:'2147483646',display:'block',width:'100vw',height:'100vh',height:'100dvh',background:'#0b0d13',overflow:'hidden'});
     // JPX: 오른쪽 아래 둥근 버튼. 누르면 원래 JPX 창이 펼쳐지고, 수동/자동 버튼은 항상 크게 보인다
     const dock=buildJpxDock();
     const bar=dock.panel;
     const close=document.createElement('button'); close.type='button'; close.textContent='×'; close.setAttribute('aria-label','횡스크롤 닫기'); Object.assign(close.style,{position:'absolute',top:'max(5px, env(safe-area-inset-top))',right:'max(8px, env(safe-area-inset-right))',zIndex:'2147483647',width:'38px',height:'38px',border:'1px solid #8e8a9d',borderRadius:'10px',background:'#171a27ed',color:'#f4f1e8',font:'28px/1 system-ui,sans-serif',cursor:'pointer'}); close.addEventListener('click',closeOverlay);
     const child=document.createElement('iframe'); child.title='핸버스 횡스크롤 전투'; child.setAttribute('sandbox','allow-scripts'); child.setAttribute('referrerpolicy','no-referrer'); Object.assign(child.style,{position:'absolute',inset:'0',display:'block',width:'100%',height:'100%',border:'0',zIndex:'1'}); child.srcdoc=UI_DOCUMENT;
     shell.append(child,dock.root); document.documentElement.append(shell);
-    ensureMenuStyle();
+    ensureMenuStyle(); setViewport(true);
     pageOverflow=document.documentElement.style.overflow; document.documentElement.style.overflow='hidden';
     overlay=shell;frame=child;jpxBar=bar;jpxDock=dock.root;button?.classList.add('is-open');
     window.addEventListener('message',onMessage); child.addEventListener('load',onFrameLoad);
@@ -536,7 +583,9 @@
   }
   let button;
   // 전투 화면이면 바로 연다. 닫으면 이 페이지에서는 다시 열지 않고, 오른쪽 위 버튼으로 다시 열 수 있다.
-  function battlePresent(){ return gameCards().length>0 || Boolean(document.querySelector('#textlog')); }
+  // 매크로 확인(포니 퀴즈)이 뜨면 화면을 비켜 준다
+  const riddleUp=()=>Boolean(document.getElementById('riddlemaster'));
+  function battlePresent(){ return gameCards().length>0 && !riddleUp(); }
   function autoOpen(){ if(!overlay && !dismissedForPage && battlePresent()) openOverlay(); if(host) host.style.display=battlePresent()?'':'none'; }
   let host;
   function addLauncher(){
@@ -546,7 +595,9 @@
   function start(){
     addLauncher(); autoOpen();
     // 전투가 늦게 그려지는 경우를 위해 잠깐 동안만 확인한다
-    if(!overlay){ const watch=new MutationObserver(()=>{ autoOpen(); if(overlay) watch.disconnect(); }); watch.observe(document.body,{childList:true,subtree:true}); setTimeout(()=>watch.disconnect(),15000); }
+    // 전투가 늦게 그려지거나 퀴즈가 끝난 뒤 다시 열 수 있도록 페이지 변화를 가볍게 지켜본다
+    let pending=false; const watch=new MutationObserver(()=>{ if(overlay||pending) return; pending=true; setTimeout(()=>{ pending=false; autoOpen(); },300); });
+    watch.observe(document.body,{childList:true,subtree:true});
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true}); else start();
 })();
