@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.12.1
+// @version      0.13.0
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -230,7 +230,8 @@
     const pack = HERO_PACKS[style];
     let id = settings.heroChar !== 'auto' && pack[settings.heroChar] ? settings.heroChar : '';
     const job = jobForStyle(readJpxStyle()) || 'saint';
-    if (!id) id = style === 'subculture' ? (/mage|witch/.test(job) && job !== 'saint' ? 'witch' : 'saint') : (pack[job] ? job : Object.keys(pack)[0]);
+    // 서브컬처: 직업 그림이 있으면 그 직업, 없으면 마법사 계열은 불법사, 그 밖에는 성녀
+    if (!id) id = pack[job] ? job : style === 'subculture' ? (/mage|witch/.test(job) ? 'witch' : 'saint') : Object.keys(pack)[0];
     const count = pack[id].length;
     return { style, id, job, name: JOB_LABELS[id] || id, frames: Array.from({ length: count }, (_, i) => `hero:${style}:${id}:${i}`),
       options: HERO_STYLES.map(([k, label]) => ({ k, label, chars: Object.keys(HERO_PACKS[k] || {}).map(c => ({ id: c, label: JOB_LABELS[c] || c })) })) };
