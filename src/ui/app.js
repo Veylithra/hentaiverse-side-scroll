@@ -599,6 +599,13 @@ function renderHeroOptions(options, current) {
 $('#hero-style').addEventListener('change', e => parent.postMessage({ type:'hv-side-scroll:setting', key:'heroStyle', value:e.target.value }, '*'));
 $('#hero-char').addEventListener('change', e => parent.postMessage({ type:'hv-side-scroll:setting', key:'heroChar', value:e.target.value }, '*'));
 // 설정 패널
+// HUD 크기: 1280×760 기준으로 작은 화면에서는 줄인다
+function fitUi() {
+  const tall = innerHeight > innerWidth;
+  const s = tall ? Math.max(.6, Math.min(1, innerWidth / 600)) : Math.max(.5, Math.min(1, innerWidth / 1280, innerHeight / 760));
+  document.documentElement.style.setProperty('--ui', s.toFixed(3));
+}
+addEventListener('resize', fitUi); fitUi();
 let settingsDragging = false;
 // 프로필 아래 크기 조절(−/+): 설정 패널 슬라이더와 같은 값을 바꾼다
 document.querySelectorAll('.opt-step').forEach(box => box.addEventListener('click', e => {

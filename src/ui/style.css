@@ -192,7 +192,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .app.menu-open .act:not(.is-active):not(.act--jpx){opacity:.6}
 .sound-hint{position:absolute;left:50%;top:max(56px,calc(env(safe-area-inset-top) + 56px));transform:translateX(-50%);z-index:9;padding:8px 16px;border-radius:999px;border:1px solid #ffd36a88;background:#10131bee;color:#ffe9b0;font-weight:800;font-size:13px;box-shadow:0 6px 18px #000a;animation:hintPulse 1.4s ease-in-out infinite}
 @keyframes hintPulse{50%{box-shadow:0 0 20px #ffd36a88}}
-@media (max-width:760px), (max-aspect-ratio:1/1){
+@media (max-aspect-ratio:1/1){
   /* 세로 화면: 위는 전투, 아래는 조작 영역 (모바일 게임식) */
   .stage{--floor:30%;background:#0c0e14 var(--stage-bg) center 4%/auto 68% no-repeat}
   .stage::before{background:linear-gradient(#0000 66%,#0c0e14 72%,#0c0e14),radial-gradient(ellipse at 50% 30%,transparent 50%,#0008)}
@@ -201,7 +201,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   .hud-tc{top:calc(max(10px,env(safe-area-inset-top)) + 86px)}
   .hud-bc{top:calc(max(10px,env(safe-area-inset-top)) + 124px);bottom:auto}
   .encounter b{font-size:15px}.pill{padding:5px 12px;gap:7px}.status-pill{font-size:11px}
-  .hud-br{transform:scale(.66);transform-origin:100% 100%}
+  .hud-br{transform:none}
   .hud-bl{max-width:40vw}.log-line{display:none}
   .hero{left:2%;width:34vw;height:clamp(200px,40%,620px)}
   .enemies{left:30%;right:1%;top:auto;height:40%}
@@ -361,7 +361,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .roster-card.is-dead{cursor:default;border-color:#5a1f1f}.roster-card.is-dead img{filter:grayscale(1) brightness(.35)}.roster-card.is-dead .roster-hp{opacity:.3}
 .roster-card.is-dead::before{content:"✕";position:absolute;inset:0;z-index:2;display:grid;place-items:center;font-size:26px;color:#ff5a5a;text-shadow:0 0 8px #000}
 .enemies{right:calc(1% + 300px)}
-@media (max-width:760px), (max-aspect-ratio:1/1){
+@media (max-aspect-ratio:1/1){
   .hud-roster{grid-auto-columns:62px;top:auto;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 150px);gap:3px}
   .roster-card{width:62px;height:40px}
   .roster-card b{font-size:9px}
@@ -400,4 +400,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .opt-step button:hover{border-color:var(--brass);background:#2a2231}
 .opt-step b{text-align:center;font:600 11px/1 var(--num);color:#f0e4c8}
 .hud-tl .hud-buffs{position:static;top:auto;left:auto;padding:0}
-@media (max-width:760px), (max-aspect-ratio:1/1){ .hero-opts{grid-template-columns:1fr;max-width:220px} }
+@media (max-aspect-ratio:1/1){ .hero-opts{grid-template-columns:1fr;max-width:220px} }
+
+/* 작은 화면: HUD 전체를 화면 크기에 맞춰 줄인다 (--ui는 app.js가 계산) */
+.hud,.settings-panel,.sound-hint{zoom:var(--ui,1)}
+.hud-bl{top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 34px);transform:none}
+.quickbar{flex-wrap:wrap;max-height:calc(100vh / var(--ui,1) - 330px);align-content:flex-start}

@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.11.1
+// @version      0.11.2
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -762,6 +762,7 @@
     sentAssets=new Set(); lastPostedSignature=''; lastHp=new Map(); hpDrop=new Map();
     if(frame) frame.removeEventListener('load',onFrameLoad);
     window.removeEventListener('message',onMessage);
+    window.visualViewport?.removeEventListener('resize',fitOverlay); window.visualViewport?.removeEventListener('scroll',fitOverlay); window.removeEventListener('resize',fitOverlay);
     modeSignature=''; dropJpx(); setViewport(false); releaseMenus(); restoreJpx(); if(overlay) document.documentElement.style.overflow=pageOverflow||''; overlay?.remove(); overlay=undefined; frame=undefined; jpxBar=undefined;
     if(audioContext?.state==='running') audioContext.suspend().catch(()=>{});
     button?.classList.remove('is-open');
@@ -786,6 +787,13 @@
       saveSettings(); sync(); return; }
     if(event.data.type==='hv-side-scroll:sound-toggle'){settings.sound=!settings.sound;saveSettings();sync();}
   }
+  // 모바일(태블릿) 브라우저가 페이지를 축소해 보여 줄 때도 보이는 화면 전체를 덮는다
+  function fitOverlay(){
+    if(!overlay) return;
+    const vv=window.visualViewport;
+    if(!vv){ return; }
+    Object.assign(overlay.style,{inset:'auto',left:`${vv.offsetLeft}px`,top:`${vv.offsetTop}px`,width:`${vv.width}px`,height:`${vv.height}px`});
+  }
   function openOverlay(){
     if(overlay) return;
     ensureAudio();
@@ -800,6 +808,7 @@
     ensureMenuStyle(); setViewport(true);
     pageOverflow=document.documentElement.style.overflow; document.documentElement.style.overflow='hidden';
     overlay=shell;frame=child;jpxBar=bar;jpxDock=dock.root;button?.classList.add('is-open');
+    fitOverlay(); window.visualViewport?.addEventListener('resize',fitOverlay); window.visualViewport?.addEventListener('scroll',fitOverlay); window.addEventListener('resize',fitOverlay);
     window.addEventListener('message',onMessage); child.addEventListener('load',onFrameLoad);
     previousLogRows=readLogRows();
     dockJpx(); sync();
