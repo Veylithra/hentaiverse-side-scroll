@@ -40,7 +40,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .nameplate{position:absolute;left:50%;bottom:-50px;transform:translateX(-50%);padding:2px 10px;border-radius:4px;background:#000000b3;font-size:12px;font-weight:700;white-space:nowrap}
 
 /* 몬스터 */
-.enemies{position:absolute;left:34%;right:calc(1% + 250px);bottom:var(--floor,17%);top:16%;z-index:2}
+.enemies{position:absolute;left:34%;right:calc(1% + 300px);bottom:var(--floor,17%);top:16%;z-index:2}
 .enemy{cursor:pointer}
 .enemy:hover .enemy-art{filter:drop-shadow(0 3px 0 #0007) drop-shadow(0 0 10px #9fd0ff)}
 .enemy{position:absolute;bottom:0;width:var(--w,150px);height:var(--h,150px);transition:left 1.2s cubic-bezier(.35,.1,.3,1),opacity .4s,filter .4s}
@@ -160,21 +160,37 @@ button{font:inherit;color:inherit;cursor:pointer}
 .quick{width:44px;height:44px;padding:3px;border-radius:12px;border:1px solid #ffffff33;background:#10131bdd;box-shadow:0 4px 10px #0008}
 .quick img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
 .quick:active,.act:active{transform:scale(.93)}
-/* 오른쪽 아래 행동 버튼 (큰 공격 버튼 + 둘러싼 버튼) */
-.hud-br{right:max(14px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + var(--dock,0px));width:230px;height:200px}
-.act{position:absolute;width:58px;height:58px;border-radius:50%;border:2px solid #ffffff3a;background:radial-gradient(circle at 35% 30%,#3a4560,#171c29);color:#fff;font-weight:800;font-size:12px;box-shadow:0 6px 14px #000a,inset 0 2px 0 #ffffff22;transition:transform .08s}
-.act[data-cmd=skill]{right:122px;bottom:6px}
-.act[data-cmd=items]{right:112px;bottom:72px}
-.act[data-cmd=spirit]{right:66px;bottom:126px}
-.act[data-cmd=defend]{right:2px;bottom:140px;width:50px;height:50px;font-size:11px}
-.act[data-cmd=focus]{right:170px;bottom:120px;width:50px;height:50px;font-size:11px}
-.act--main{right:0;bottom:0;width:108px;height:108px;font-size:20px;border:3px solid #ffd36acc;background:radial-gradient(circle at 35% 30%,#ff9a3c,#c2410c 60%,#7c1d06);box-shadow:0 8px 22px #000b,0 0 24px #ff7a1a66,inset 0 3px 0 #fff4}
-.act[data-cmd=skill]{background:radial-gradient(circle at 35% 30%,#7b5cff,#3a1f9e)}
-.act[data-cmd=items]{background:radial-gradient(circle at 35% 30%,#33c27a,#146b3f)}
-.act[data-cmd=spirit]{background:radial-gradient(circle at 35% 30%,#f1b43c,#8a5a12)}
-.act.is-active{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 22px #fff8}
-.act[disabled]{opacity:.35;filter:grayscale(1)}
-.app.menu-open .act:not(.is-active){opacity:.6}
+/* 오른쪽 아래 행동 버튼: 큰 JPX(수동/자동) + 둘러싼 행동 버튼 */
+.hud-br{right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));width:290px;height:200px}
+.act{position:absolute;display:grid;place-items:center;align-content:center;gap:1px;border-radius:50%;color:#fff;cursor:pointer;
+  border:2px solid #ffffff55;font-weight:800;font-size:11px;letter-spacing:-.01em;text-shadow:0 1px 2px #0009;
+  background:radial-gradient(circle at 50% 18%,#ffffff55 0 18%,transparent 42%),radial-gradient(circle at 50% 120%,#0000 40%,#0006),var(--face,linear-gradient(#475575,#1b2234));
+  box-shadow:0 0 0 3px #0b0d14cc,0 8px 18px #000c,inset 0 -6px 12px #0006,inset 0 2px 0 #ffffff44;
+  transition:transform .08s ease,filter .15s,box-shadow .15s}
+.act i{font-style:normal;font-size:20px;line-height:1;filter:drop-shadow(0 1px 1px #0008)}
+.act span{line-height:1}
+.act:hover{filter:brightness(1.12)}
+.act:active{transform:scale(.92)}
+.act[disabled]{filter:grayscale(1) brightness(.6);cursor:default}
+.act.is-active{box-shadow:0 0 0 3px #fff,0 0 22px #ffffffaa,0 8px 18px #000c}
+.act--jpx{right:0;bottom:0;width:118px;height:118px;border:3px solid #ffd36a;--face:linear-gradient(#3d5a9e,#162244);
+  box-shadow:0 0 0 4px #0b0d14cc,0 10px 24px #000d,0 0 26px #4f8bff55,inset 0 -8px 16px #0007,inset 0 3px 0 #ffffff55}
+.act--jpx b{font:900 24px/1 "Arial Black","Pretendard",sans-serif;letter-spacing:.02em}
+.act--jpx small{margin-top:4px;padding:2px 8px;border-radius:999px;background:#0008;font:700 12px/1.2 system-ui,sans-serif;color:#cfe3ff;font-variant-numeric:tabular-nums}
+.act--jpx.mode-auto{--face:linear-gradient(#35d17f,#0f6b3a);border-color:#b6ffd4;box-shadow:0 0 0 4px #0b0d14cc,0 10px 24px #000d,0 0 30px #3ddc84aa,inset 0 -8px 16px #0007,inset 0 3px 0 #ffffff66;animation:autoPulse 1.6s ease-in-out infinite}
+.act--jpx.mode-manual{--face:linear-gradient(#ffb23f,#b45309);border-color:#ffe3a3}
+@keyframes autoPulse{50%{box-shadow:0 0 0 4px #0b0d14cc,0 10px 24px #000d,0 0 44px #3ddc84,inset 0 -8px 16px #0007,inset 0 3px 0 #ffffff66}}
+.act--attack{right:128px;bottom:6px;width:80px;height:80px;font-size:12px;--face:linear-gradient(#ff7a45,#a3260a)}
+.act--attack i{font-size:26px}
+.act--skill{right:124px;bottom:96px;width:62px;height:62px;--face:linear-gradient(#8b6cff,#3a1f9e)}
+.act--items{right:62px;bottom:128px;width:58px;height:58px;--face:linear-gradient(#3fd28a,#136a3e)}
+.act--defend{right:0;bottom:132px;width:54px;height:54px;--face:linear-gradient(#7d8fb3,#2d3a57)}
+.act--focus{right:218px;bottom:92px;width:56px;height:56px;--face:linear-gradient(#5ec8ff,#1b5c8e)}
+.act--spirit{right:220px;bottom:24px;width:56px;height:56px;--face:linear-gradient(#ffd25c,#9a6410)}
+.act--panel{right:0;bottom:192px;width:auto;height:26px;padding:0 10px;border-radius:999px;font-size:11px;--face:linear-gradient(#2a3348,#141a28)}
+.app.menu-open .act:not(.is-active):not(.act--jpx){opacity:.6}
+.sound-hint{position:absolute;left:50%;top:max(56px,calc(env(safe-area-inset-top) + 56px));transform:translateX(-50%);z-index:9;padding:8px 16px;border-radius:999px;border:1px solid #ffd36a88;background:#10131bee;color:#ffe9b0;font-weight:800;font-size:13px;box-shadow:0 6px 18px #000a;animation:hintPulse 1.4s ease-in-out infinite}
+@keyframes hintPulse{50%{box-shadow:0 0 20px #ffd36a88}}
 @media (max-width:760px), (max-aspect-ratio:1/1){
   /* 세로 화면: 위는 전투, 아래는 조작 영역 (모바일 게임식) */
   .stage{--floor:34%;background:#0c0e14 var(--stage-bg) center 6%/auto 60% no-repeat}
@@ -184,7 +200,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   .hud-tc{top:calc(max(10px,env(safe-area-inset-top)) + 86px)}
   .hud-bc{top:calc(max(10px,env(safe-area-inset-top)) + 124px);bottom:auto}
   .encounter b{font-size:15px}.pill{padding:5px 12px;gap:7px}.status-pill{font-size:11px}
-  .hud-br{transform:scale(.7);transform-origin:100% 100%}
+  .hud-br{transform:scale(.66);transform-origin:100% 100%}
   .hud-bl{max-width:40vw}.log-line{display:none}
   .hero{left:3%;width:30vw;height:clamp(180px,30%,320px)}
   .enemies{left:30%;right:1%;top:auto;height:30%}
@@ -196,6 +212,21 @@ button{font:inherit;color:inherit;cursor:pointer}
 .hero.hurt .hero-art{filter:drop-shadow(0 4px 0 #0006) sepia(1) saturate(9) hue-rotate(-38deg) brightness(.95) drop-shadow(0 0 16px #ff1a1a)}
 .hero .hero-art{transition:filter .18s ease-out}
 
-.act--main span{display:block;padding:0 8px;line-height:1.15;word-break:keep-all;overflow:hidden}
-.act--main.act--long{font-size:13px}
-.act--main[data-jpx="1"]{border-color:#7dd3ff;box-shadow:0 8px 22px #000b,0 0 24px #4fb4ff66,inset 0 3px 0 #fff4}
+
+/* ── ComfyUI 이미지 이펙트 (검은 배경을 screen 합성으로 지움) ── */
+.fx-img{position:absolute;left:0;top:0;max-width:none;pointer-events:none;mix-blend-mode:screen;transform:translate(-50%,-50%);
+  -webkit-mask:radial-gradient(circle,#000 38%,transparent 70%);mask:radial-gradient(circle,#000 38%,transparent 70%)}
+.fx-burst{animation:fxBurst .55s cubic-bezier(.2,.8,.3,1) both}
+.fx-slash{animation:fxSlash .42s ease-out both}
+.fx-dust{animation:fxDust 1.3s ease-out both}
+.fx-orb{animation:fxSpin .35s linear infinite}
+.fx-circle{transform:translate(-50%,-50%) scaleY(.32);animation:fxCircle .9s ease-out both}
+@keyframes fxBurst{0%{opacity:0;transform:translate(-50%,-50%) rotate(var(--rot)) scale(.25)}18%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) rotate(calc(var(--rot) + 25deg)) scale(1.25)}}
+@keyframes fxSlash{0%{opacity:0;transform:translate(-50%,-50%) rotate(-35deg) scale(.6)}25%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) rotate(25deg) scale(1.15)}}
+@keyframes fxDust{0%{opacity:0;transform:translate(-50%,-50%) scale(.5)}20%{opacity:1}100%{opacity:0;transform:translate(-40%,-70%) scale(1.4)}}
+@keyframes fxSpin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+@keyframes fxCircle{0%{opacity:0;transform:translate(-50%,-50%) scaleY(.32) rotate(0) scale(.4)}25%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scaleY(.32) rotate(120deg) scale(1.1)}}
+.bolt.has-img{background:none;filter:none;width:0;height:0}
+.bolt.has-img::after{display:none}
+.magic-circle.has-img{border:0;box-shadow:none;background:none;width:0;height:0}
+.impact--fire .ring{border-color:#ffb35c;box-shadow:0 0 22px #ff5a00}

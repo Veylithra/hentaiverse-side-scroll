@@ -12,7 +12,13 @@ for (const key of Object.keys(ordinary)) {
 }
 let html = read('src/ui/index.html');
 const css = read('src/ui/style.css').replaceAll('__HVS_STAGE_BG__', data('assets/generated/stage-cave.webp'));
-const js = read('src/ui/app.js');
+// ComfyUI로 만든 이펙트 이미지(검은 배경 → 화면에서 screen 합성)를 UI 스크립트에 넣는다
+const fx = {};
+for (const name of ['explosion','hitspark','slash','fireball','magiccircle','dust']) {
+  const file = `assets/generated/fx-${name}.webp`;
+  if (fs.existsSync(path.join(root, file))) fx[name] = data(file);
+}
+const js = read('src/ui/app.js').replace('__HVS_FX__', JSON.stringify(fx));
 const portrait = data('assets/placeholders/monster-portrait-pixel-tall.svg');
 const silhouette = data('assets/placeholders/monster-shadow-walk-2f.svg');
 html = html.replace('<link rel="stylesheet" href="style.css">', `<style>\n${css}\n</style>`)

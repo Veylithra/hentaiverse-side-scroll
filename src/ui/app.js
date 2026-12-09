@@ -12,6 +12,7 @@ const banner = $('#banner');
 const logLine = $('#log-line');
 const result = $('#result');
 const assets = new Map();
+const FX = (() => { try { return __HVS_FX__; } catch { return {}; } })();  // 빌드 때 이펙트 이미지가 들어간다
 const enemies = new Map();
 let lastRound = 0;
 let resultDismissedFor = '';
@@ -166,6 +167,7 @@ function disintegrate(el) {
   Object.assign(cv.style, { position: 'absolute', left: `${box.left - host.left - pad}px`, top: `${box.top - host.top - pad}px`, pointerEvents: 'none', zIndex: 7 });
   fx.append(cv);
   img.style.visibility = 'hidden';
+  if (FX.dust) { const holder = spawn('impact', '', box.left - host.left + W / 2, box.top - host.top + H * .55, 1400); fxImage(holder, FX.dust, Math.max(W, H) * 1.3, 'fx-dust', 120); }
   const ctx = cv.getContext('2d');
   const t0 = performance.now(), life = 1.3;
   (function frame(now) {
@@ -234,13 +236,19 @@ function applyState(state) {
     button.classList.toggle('is-active', Boolean(cmd.active));
   }
   renderQuickbar(state.quick || []);
-  // 큰 버튼: JPX 수동 행동이 있으면 그 글자를 그대로, 없으면 '공격'
-  const main = document.querySelector('.act--main');
-  const label = state.jpxAction?.label || '공격';
-  main.dataset.jpx = state.jpxAction ? '1' : '';
-  main.classList.toggle('act--long', label.length > 6);
-  setText(main.querySelector('span'), label);
-  main.title = state.jpxAction ? `JPX: ${label}` : '공격';
+  // 큰 JPX 버튼: 수동/자동과 네트워크 지연(ms)
+  const jpx = state.jpx;
+  const jb = $('#jpx-main');
+  jb.hidden = !jpx; $('#jpx-panel').hidden = !jpx;
+  if (jpx) {
+    const mode = /AUTO/.test(jpx.mode) ? 'AUTO' : /MANUAL/.test(jpx.mode) ? 'MANUAL' : 'JPX';
+    setText($('#jpx-mode'), mode);
+    setText($('#jpx-delay'), jpx.delay ? `${jpx.delay}ms` : '—');
+    jb.classList.toggle('mode-auto', mode === 'AUTO');
+    jb.classList.toggle('mode-manual', mode === 'MANUAL');
+  }
+  soundEnabled = state.soundEnabled !== false;
+  updateSoundHint();
   if (state.player?.name) { setText($('#hero-name'), state.player.name); setText(hero.querySelector('.nameplate'), state.player.name); }
   if (state.player?.art && heroArt.getAttribute('src') !== state.player.art) { heroArt.src = state.player.art; heroFace.src = state.player.art; }
   setVital('#vital-hp', state.player?.hp);
@@ -288,8 +296,13 @@ function shake(strength = 6) {
 }
 function impact(x, y, kind, critical) {
   const magic = kind === 'magic' || kind === 'skill' || kind === 'physicalSkill';
-  const root = spawn(`impact ${magic ? 'impact--fire' : 'impact--hit'} ${critical ? 'impact--crit' : ''}`, '', x, y, 700);
-  root.innerHTML = '<i class="ring"></i><i class="star"></i><i class="core"></i>';
+  const root = spawn(`impact ${magic ? 'impact--fire' : 'impact--hit'} ${critical ? 'impact--crit' : ''}`, '', x, y, 800);
+  root.innerHTML = '<i class="ring"></i>';
+  // 이미지 이펙트: 마법은 폭발, 일반 공격은 베기 + 섬광
+  const size = (magic ? 230 : 170) * (critical ? 1.45 : 1);
+  if (magic) fxImage(root, FX.explosion, size, 'fx-burst', 0);
+  else { fxImage(root, FX.slash, size * 1.15, 'fx-slash', 0); fxImage(root, FX.hitspark, size * .9, 'fx-burst', 40); }
+  if (critical) fxImage(root, FX.hitspark, size * 1.3, 'fx-burst', 0);
   const count = magic ? 10 : 7;
   for (let i = 0; i < count; i++) {
     const p = document.createElement('i');
@@ -302,9 +315,20 @@ function impact(x, y, kind, critical) {
   }
   if (critical) shake(magic ? 9 : 7);
 }
+function fxImage(parent, src, size, cls, delay) {
+  if (!src) return null;
+  const img = document.createElement('img');
+  img.className = `fx-img ${cls}`; img.src = src; img.alt = '';
+  img.style.width = img.style.height = `${size}px`;
+  img.style.setProperty('--rot', `${Math.round(Math.random() * 360)}deg`);
+  if (delay) img.style.animationDelay = `${delay}ms`;
+  parent.append(img);
+  return img;
+}
 function projectile(from, to, kind, onHit) {
   const magic = kind === 'magic' || kind === 'skill' || kind === 'physicalSkill';
   const el = spawn(`bolt ${magic ? 'bolt--fire' : 'bolt--spark'}`, '', from.x, from.y, 600);
+  if (FX.fireball) { const ball = fxImage(el, FX.fireball, magic ? 110 : 64, 'fx-orb', 0); if (ball) el.classList.add('has-img'); }
   const dx = to.x - from.x, dy = to.y - from.y, angle = Math.atan2(dy, dx) * 180 / Math.PI;
   const duration = Math.max(160, Math.min(340, Math.hypot(dx, dy) * .45));
   el.animate([
@@ -374,6 +398,78 @@ setInterval(() => {
   });
 }, 900);
 
+// ── 효과음 (전투 화면에서 직접 재생). 브라우저는 사용자가 화면을 한 번 눌러야 소리를 허용한다. ──
+let audio, noiseBuf, soundEnabled = true;
+const lastSfx = new Map();
+function unlockAudio() {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  if (!audio || audio.state === 'closed') audio = new Ctx();
+  if (audio.state === 'suspended') audio.resume().then(updateSoundHint).catch(() => {});
+  updateSoundHint();
+}
+function updateSoundHint() {
+  const locked = soundEnabled && (!audio || audio.state !== 'running');
+  $('#sound-hint').hidden = !locked;
+}
+document.addEventListener('pointerdown', unlockAudio, true);
+document.addEventListener('keydown', unlockAudio, true);
+function noise() {
+  if (noiseBuf) return noiseBuf;
+  noiseBuf = audio.createBuffer(1, audio.sampleRate * .8, audio.sampleRate);
+  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return noiseBuf;
+}
+function bus(vol, at) { const g = audio.createGain(); g.gain.setValueAtTime(.0001, at); g.gain.linearRampToValueAtTime(vol, at + .004); g.connect(master()); return g; }
+let masterGain;
+function master() {
+  if (masterGain) return masterGain;
+  const comp = audio.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6;
+  masterGain = audio.createGain(); masterGain.gain.value = .9; masterGain.connect(comp).connect(audio.destination);
+  return masterGain;
+}
+function tone(type, f0, f1, at, dur, vol) {
+  const o = audio.createOscillator(), g = bus(vol, at);
+  o.type = type; o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), at + dur);
+  g.gain.exponentialRampToValueAtTime(.0001, at + dur); o.connect(g); o.start(at); o.stop(at + dur + .02);
+}
+function hiss(type, f0, f1, q, at, dur, vol) {
+  const src = audio.createBufferSource(), f = audio.createBiquadFilter(), g = bus(vol, at);
+  src.buffer = noise(); f.type = type; f.Q.value = q;
+  f.frequency.setValueAtTime(f0, at); f.frequency.exponentialRampToValueAtTime(Math.max(40, f1), at + dur);
+  g.gain.exponentialRampToValueAtTime(.0001, at + dur); src.connect(f).connect(g); src.start(at, Math.random() * .3, dur + .05);
+}
+function playSfx(name, opts = {}) {
+  if (!soundEnabled || !audio || audio.state !== 'running') return;
+  const now = audio.currentTime;
+  if (now - (lastSfx.get(name) ?? -1) < .04) return;
+  lastSfx.set(name, now);
+  const t = now + (opts.delay || 0);
+  switch (name) {
+    case 'swing': hiss('bandpass', 600, 3000, 1.1, t, .18, .3); break;
+    case 'cast':
+      [523, 659, 784, 1047, 1319].forEach((f, k) => tone('triangle', f, f * 1.01, t + k * .04, .26, .09));
+      hiss('bandpass', 300, 3600, .7, t + .1, .38, .22); break;
+    case 'hit':
+      hiss('highpass', 3200, 1600, .7, t, .05, .55);
+      tone('square', 1500, 600, t, .07, .12);
+      tone('sine', opts.heavy ? 160 : 240, 60, t, .12, opts.heavy ? .55 : .3); break;
+    case 'boom':
+      hiss('lowpass', 2200, 120, .6, t, .45, .7);
+      tone('sine', 120, 38, t, .38, .7);
+      tone('triangle', 900, 260, t, .14, .1); break;
+    case 'crit':
+      tone('sine', 2093, 2093, t, .32, .16); tone('sine', 3136, 3136, t + .03, .28, .11); tone('sine', 4186, 4186, t + .06, .22, .06); break;
+    case 'hurt': tone('sawtooth', 240, 70, t, .18, .22); hiss('lowpass', 1000, 200, .5, t, .14, .35); break;
+    case 'kill':
+      tone('sine', 900, 260, t, .22, .3);
+      hiss('bandpass', 5200, 700, 1.4, t + .05, 1.1, .28);
+      hiss('highpass', 7000, 3500, .7, t + .15, .8, .09);
+      [1568, 2093, 2637].forEach((f, k) => tone('triangle', f, f, t + .12 + k * .09, .25, .08)); break;
+    case 'round': [523, 659, 784, 1047].forEach((f, k) => tone('square', f, f, t + k * .07, .12, .07)); break;
+  }
+}
+
 let quickSignature = '';
 function renderQuickbar(list) {
   const sig = JSON.stringify(list);
@@ -393,7 +489,12 @@ function renderQuickbar(list) {
 function onEvent(event) {
   if (event.kind === 'player-action') {
     lastAction = event.action;
-    if (event.action === 'skill') { restart(hero, 'casting', 560); spawn('magic-circle', '', centerOf(heroArt, .5, .92).x, centerOf(heroArt, .5, .92).y, 800); }
+    if (event.action === 'skill') {
+      restart(hero, 'casting', 560);
+      const p = centerOf(heroArt, .5, .95);
+      const c = spawn('magic-circle', '', p.x, p.y, 900);
+      if (FX.magiccircle) { c.classList.add('has-img'); fxImage(c, FX.magiccircle, 240, 'fx-circle', 0); }
+    }
     else restart(hero, 'attacking', 360);
     attackCount += 1;
     showBanner(event.action === 'skill' ? '스킬' : `${attackCount}차 공격`);
@@ -424,10 +525,9 @@ function onEvent(event) {
 }
 
 // 행동 버튼과 몬스터 클릭은 핸버스의 원래 버튼·몬스터 카드를 누른다
-document.querySelectorAll('.act[data-cmd]').forEach(button => button.addEventListener('click', () => {
-  if (button.dataset.jpx === '1') parent.postMessage({ type:'hv-side-scroll:jpx-action' }, '*');
-  else parent.postMessage({ type:'hv-side-scroll:command', key:button.dataset.cmd }, '*');
-}));
+document.querySelectorAll('.act[data-cmd]').forEach(button => button.addEventListener('click', () => parent.postMessage({ type:'hv-side-scroll:command', key:button.dataset.cmd }, '*')));
+$('#jpx-main').addEventListener('click', () => parent.postMessage({ type:'hv-side-scroll:jpx-toggle' }, '*'));
+$('#jpx-panel').addEventListener('click', () => parent.postMessage({ type:'hv-side-scroll:jpx-panel' }, '*'));
 enemiesEl.addEventListener('click', event => {
   const el = event.target.closest('.enemy');
   const id = [...enemies].find(([, node]) => node === el)?.[0];
@@ -445,6 +545,7 @@ window.addEventListener('message', event => {
   const { type } = event.data;
   if (type === 'hv-side-scroll:asset' && typeof event.data.key === 'string') assets.set(event.data.key, String(event.data.src || ''));
   if (type === 'hv-side-scroll:state') applyState(event.data);
+  if (type === 'hv-side-scroll:sfx') playSfx(String(event.data.name), event.data);
   if (type === 'hv-side-scroll:events' && Array.isArray(event.data.events)) event.data.events.forEach(onEvent);
 });
 parent.postMessage({ type:'hv-side-scroll:ready' }, '*');

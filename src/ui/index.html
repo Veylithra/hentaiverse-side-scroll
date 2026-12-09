@@ -56,13 +56,16 @@
         <div class="quickbar" id="quickbar"></div>
       </div>
       <div class="hud hud-br" id="actions">
-        <button class="act act--main" data-cmd="attack" type="button"><span>공격</span></button>
-        <button class="act" data-cmd="skill" type="button"><span>스킬</span></button>
-        <button class="act" data-cmd="items" type="button"><span>아이템</span></button>
-        <button class="act" data-cmd="spirit" type="button"><span>스피릿</span></button>
-        <button class="act" data-cmd="defend" type="button"><span>방어</span></button>
-        <button class="act" data-cmd="focus" type="button"><span>집중</span></button>
+        <button class="act act--jpx" id="jpx-main" type="button" title="JPX 수동/자동 전환"><b id="jpx-mode">JPX</b><small id="jpx-delay">—</small></button>
+        <button class="act act--attack" data-cmd="attack" type="button"><i>⚔</i><span>공격</span></button>
+        <button class="act act--skill" data-cmd="skill" type="button"><i>✦</i><span>스킬</span></button>
+        <button class="act act--items" data-cmd="items" type="button"><i>⚗</i><span>아이템</span></button>
+        <button class="act act--defend" data-cmd="defend" type="button"><i>⛨</i><span>방어</span></button>
+        <button class="act act--focus" data-cmd="focus" type="button"><i>◎</i><span>집중</span></button>
+        <button class="act act--spirit" data-cmd="spirit" type="button"><i>✺</i><span>스피릿</span></button>
+        <button class="act act--panel" id="jpx-panel" type="button" title="JPX 창 열기/닫기"><span>JPX 창</span></button>
       </div>
+      <button class="sound-hint" id="sound-hint" type="button" hidden>🔈 화면을 한 번 누르면 효과음이 켜져요</button>
 
       <div class="result" id="result" hidden>
         <div class="result-card">

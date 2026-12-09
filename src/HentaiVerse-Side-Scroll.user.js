@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.6.1
+// @version      0.7.0
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -77,39 +77,10 @@
     src.connect(f).connect(g); src.start(at, Math.random() * .3, dur + .05);
   }
   const lastSfx = new Map();
+  // 소리는 전투 화면(iframe)에서 낸다. 사용자가 그 화면을 누르면 브라우저가 소리를 허용하기 때문.
   function sfx(name, opts = {}) {
-    if (!settings.sound || !audioContext || audioContext.state !== 'running') return;
-    const now = audioContext.currentTime;
-    if (now - (lastSfx.get(name) ?? -1) < .04) return;  // 같은 소리가 한꺼번에 몰려 뭉개지지 않게
-    lastSfx.set(name, now);
-    const t = now + (opts.delay || 0);
-    switch (name) {
-      case 'swing':   // 휘두르는 바람 소리
-        hiss('bandpass', 700, 2600, 1.2, t, .16, .16); break;
-      case 'cast':    // 불 마법 영창: 반짝이는 상승음 + 점화
-        [523, 659, 784, 1047].forEach((f, k) => tone('triangle', f, f * 1.01, t + k * .045, .22, .07));
-        hiss('bandpass', 400, 3200, .8, t + .12, .3, .12); break;
-      case 'hit':     // 일반 타격: 짧고 경쾌한 '탁'
-        hiss('highpass', 3000, 1800, .7, t, .045, .32);
-        tone('square', 1450, 620, t, .065, .07);
-        if (opts.heavy) tone('sine', 170, 60, t, .14, .35);
-        break;
-      case 'boom':    // 마법 적중: 폭발
-        hiss('lowpass', 1600, 160, .6, t, .34, .42);
-        tone('sine', 110, 40, t, .3, .45);
-        tone('triangle', 880, 300, t, .12, .06); break;
-      case 'crit':    // 치명타: 맑은 종소리를 덧입힘
-        tone('sine', 2093, 2093, t, .28, .09); tone('sine', 3136, 3136, t + .03, .24, .06); break;
-      case 'hurt':    // 피격: 둔탁한 소리
-        tone('sawtooth', 220, 70, t, .16, .14); hiss('lowpass', 900, 200, .5, t, .12, .2); break;
-      case 'kill':    // 처치: 톡 터진 뒤 가루가 사르르 흩어지는 소리 + 반짝
-        tone('sine', 900, 260, t, .22, .2);
-        hiss('bandpass', 5200, 700, 1.4, t + .05, 1.1, .16);   // 사라락 흩어지는 소리
-        hiss('highpass', 7000, 3500, .7, t + .15, .8, .05);
-        [1568, 2093, 2637].forEach((f, k) => tone('triangle', f, f, t + .12 + k * .09, .25, .05)); break;
-      case 'round':   // 라운드 시작: 짧은 팡파르
-        [523, 659, 784, 1047].forEach((f, k) => tone('square', f, f, t + k * .07, .12, .05)); break;
-    }
+    if (!settings.sound) return;
+    post('sfx', { name, delay: opts.delay || 0, heavy: Boolean(opts.heavy) });
   }
   function playCombatTone(kind, element = '') {
     const heavy = /crush|slam|smash|slash|pierc|blunt|physical|melee/i.test(element);
@@ -314,7 +285,7 @@
     return best?best.textContent.trim().replace(/\s+/g,' '):'';
   }
   function dockHeight(){
-    const h=jpxBar&&activeWidget?78:0;  // 둥근 JPX 버튼 높이만큼 행동 버튼을 위로 올린다
+    const h=0;
     document.documentElement.style.setProperty('--hvss-dock',`${h}px`);
     return h;
   }
@@ -342,7 +313,7 @@
       completion:readCompletion(cards.length>0),
       completionAction:completionControl()?.kind || '',
       encounter:readEncounterClock(), stamina:readStamina(), commands:readCommands(),
-      quick:quickSlots().map(q=>({src:q.src,title:q.title})), menuOpen:raiseMenus(), dock:dockHeight(), jpxAction:jpxPrimary(),
+      quick:quickSlots().map(q=>({src:q.src,title:q.title})), menuOpen:raiseMenus(), dock:dockHeight(), jpx:jpxStatus(),
       battleType:REALM_LABEL, realm:REALM, soundEnabled:settings.sound,
     };
   }
@@ -487,9 +458,9 @@
     const modes=document.createElement('div'); jpxModes=modes;
     Object.assign(modes.style,{display:'flex',padding:'4px',gap:'4px',borderRadius:'999px',background:'#10131bee',border:'1px solid #ffffff33',boxShadow:'0 6px 16px #000b',marginBottom:'12px'});
     const panel=document.createElement('div');
-    Object.assign(panel.style,{position:'absolute',right:'0',bottom:'76px',width:'min(560px, calc(100vw - 28px))',maxHeight:'min(56vh, 480px)',overflow:'auto',padding:'8px',borderRadius:'14px',background:'#10131bf2',border:'1px solid #ffd36a55',boxShadow:'0 14px 36px #000d',display:'none'});
+    Object.assign(panel.style,{position:'absolute',right:'0',bottom:'230px',width:'min(560px, calc(100vw - 28px))',maxHeight:'min(56vh, 480px)',overflow:'auto',padding:'8px',borderRadius:'14px',background:'#10131bf2',border:'1px solid #ffd36a55',boxShadow:'0 14px 36px #000d',display:'none'});
     toggle.addEventListener('click',()=>{ const open=panel.style.display==='none'; panel.style.display=open?'':'none'; toggle.style.background=open?'radial-gradient(circle at 35% 30%,#ffb54a,#a3530c)':'radial-gradient(circle at 35% 30%,#3b4a74,#141a2c)'; });
-    root.append(toggle,modes,panel);
+    root.append(panel);  // 둥근 버튼·수동/자동 표시는 전투 화면 안의 큰 JPX 버튼으로 옮겼다
     return {root,panel};
   }
   // JPX 안의 수동/자동(Manual/Auto) 버튼을 찾아 크게 보여 주고, 누르면 원래 버튼을 누른다
@@ -499,7 +470,19 @@
       .map(el=>({el,text:(el.value||el.textContent||el.title||'').trim()}))
       .filter(({text})=>/^(?:manual|auto|수동|자동|메뉴얼|오토)(?:\s*mode)?$/i.test(text));
   }
-  // JPX 수동 모드의 주 행동 버튼(가장 큰 버튼)을 찾는다. 큰 공격 버튼에 그 글자를 그대로 보여 주고 누르면 그 버튼을 누른다.
+  // JPX 상태: 'Active: Auto/Manual' 와 'Network delay: 498' 을 읽는다. Active 옆 글자를 누르면 수동↔자동이 바뀐다.
+  let jpxModeEl=null;
+  function jpxStatus(){
+    const widget=activeWidget;
+    if(!widget?.isConnected){ jpxModeEl=null; return null; }
+    const text=widget.innerText||widget.textContent||'';
+    const mode=/Active:\s*(Auto|Manual)/i.exec(text)?.[1]||'';
+    const delay=/Network delay:\s*(\d+)/i.exec(text)?.[1]||'';
+    const found=jpxModeButtons(widget);
+    jpxModeEl=found.length?(found[0].el.closest('button,label,[onclick],a')||found[0].el):null;
+    return {mode:mode?mode.toUpperCase():(found[0]?.text||'').toUpperCase(), delay};
+  }
+  // (이전) JPX 수동 모드의 주 행동 버튼(가장 큰 버튼)을 찾는다.
   let jpxPrimaryEl=null;
   function jpxPrimary(){
     const widget=activeWidget;
@@ -552,7 +535,8 @@
     if(event.data.type==='hv-side-scroll-test:close') closeOverlay();
     if(event.data.type==='hv-side-scroll:continue') { continueBattle(); return; }
     if(event.data.type==='hv-side-scroll:command') { runCommand(String(event.data.key)); return; }
-    if(event.data.type==='hv-side-scroll:jpx-action') { if(jpxPrimaryEl) clickNative(jpxPrimaryEl); else runCommand('attack'); return; }
+    if(event.data.type==='hv-side-scroll:jpx-toggle') { if(jpxModeEl) clickNative(jpxModeEl); return; }
+    if(event.data.type==='hv-side-scroll:jpx-panel') { const panel=jpxBar; if(panel){ panel.style.display=panel.style.display==='none'?'':'none'; } return; }
     if(event.data.type==='hv-side-scroll:quick') { clickNative(quickSlots()[Number(event.data.index)]?.slot); return; }
     if(event.data.type==='hv-side-scroll:target') { const card=document.getElementById(String(event.data.id)); if(card&&/^mkey_\d+$/.test(card.id)) clickNative(card); return; }
     if(event.data.type==='hv-side-scroll:sound-toggle'){settings.sound=!settings.sound;saveSettings();sync();}
