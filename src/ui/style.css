@@ -406,3 +406,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .hud,.settings-panel,.sound-hint{zoom:var(--ui,1)}
 .hud-bl{top:auto;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 34px);transform:none}
 .quickbar{flex-wrap:wrap;max-height:calc(100vh / var(--ui,1) - 330px);align-content:flex-start}
+
+.enemy--named.enemy--sized{width:var(--w);height:var(--h)}
+#refresh-button{font-size:18px;line-height:1}
+#refresh-button.spinning{animation:spinR .8s linear infinite}
+@keyframes spinR{to{transform:rotate(360deg)}}
+#refresh-button:hover{transform:rotate(90deg);transition:transform .25s}

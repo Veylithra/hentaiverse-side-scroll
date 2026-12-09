@@ -105,8 +105,17 @@ function moveEnemy(el) {
 
 function updateEnemy(el, monster, size, rank, total) {
   el.classList.toggle('enemy--named', isNamed(monster));
-  el.style.setProperty('--w', `${size.w}px`);
-  el.style.setProperty('--h', `${size.h}px`);
+  // 네임드 크기: S(소형) 0.62 · M(인간 기준) 1 · L(대형) 1.45, 가로 비율은 그림 그대로
+  const cls = monster.sizeClass;
+  const zoneH = enemiesEl.clientHeight || stage.clientHeight * .7;
+  let h = size.h, w = size.w;
+  if (cls) {
+    h = Math.min(zoneH * (cls === 'L' ? 1 : .92), size.h * (cls === 'S' ? .62 : cls === 'L' ? 1.3 : 1));
+    w = monster.aspect > 0 ? h * monster.aspect : h / 1.1;
+  }
+  el.classList.toggle('enemy--sized', Boolean(cls));
+  el.style.setProperty('--w', `${w}px`);
+  el.style.setProperty('--h', `${h}px`);
   el.style.setProperty('--slot', `${Math.min(size.w, size.step) - 4}px`);
   el.style.zIndex = String(100 + total - rank);
   el._target = Math.round(rank * size.step);
@@ -598,6 +607,8 @@ function renderHeroOptions(options, current) {
 }
 $('#hero-style').addEventListener('change', e => parent.postMessage({ type:'hv-side-scroll:setting', key:'heroStyle', value:e.target.value }, '*'));
 $('#hero-char').addEventListener('change', e => parent.postMessage({ type:'hv-side-scroll:setting', key:'heroChar', value:e.target.value }, '*'));
+// 새로고침: 핸버스 페이지 전체를 다시 불러온다(횡스크롤·JPX 연결 포함 재시작)
+$('#refresh-button').addEventListener('click', () => { $('#refresh-button').classList.add('spinning'); parent.postMessage({ type:'hv-side-scroll:refresh' }, '*'); });
 // 설정 패널
 // HUD 크기: 1280×760 기준으로 작은 화면에서는 줄인다
 function fitUi() {
@@ -698,7 +709,7 @@ function reportJpxRect() {
   const jb = $('#jpx-main');
   if (jb.hidden) return;
   const r = jb.getBoundingClientRect();
-  const pad = r.width * .12;   // 둥근 모서리 바깥은 빼고 안쪽 사각형만
+  const pad = r.width * .05;   // 버튼 거의 전체를 진짜 JPX 글자가 덮도록
   const rect = { x: Math.round(r.left + pad), y: Math.round(r.top + pad), w: Math.round(r.width - pad * 2), h: Math.round(r.height - pad * 2) };
   const sig = JSON.stringify(rect);
   if (sig === lastJpxRect) return;

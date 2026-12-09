@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.11.2
+// @version      0.12.0
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -25,6 +25,7 @@
     'shield-knight':'검방 전사', 'katana-warrior':'양손 카타나 전사', 'dagger-rogue':'쌍수 단검 도적', 'mace-warrior':'양손 메이스 전사', 'witch':'불법사' };
   const MONSTER_PORTRAITS = __HVS_MONSTER_PORTRAITS__;
   const SYSTEM_MONSTER_PORTRAITS = __HVS_SYSTEM_MONSTER_PORTRAITS__;
+  const NAMED = __HVS_NAMED__; // 네임드 33종: { art:{key:src}, icon:{key:src}, meta:{key:{size:'S'|'M'|'L', aspect}} }
   const CARD_ART = __HVS_CARD_ART__; // 오른쪽 몬스터 목록에 쓰는 원래 핸버스 그래픽 초상
   // 일반 서버와 이세계 서버를 따로 다룬다 (설정·표시 분리)
   const REALM = /^\/isekai(?:\/|$)/i.test(location.pathname) ? 'isekai' : 'persistent';
@@ -113,17 +114,15 @@
     return Number.isFinite(width) ? Math.max(0, Math.min(100, Math.round(width / (maxWidth > 0 ? maxWidth : 120) * 100))) : null;
   }
   // 쓰러진 몬스터: 핸버스는 카드를 흐리게(opacity) 만들고 초록 체력바를 없앤다
+  // 쓰러진 몬스터: 체력바(초록)가 0이거나, 전투 그래픽 표시가 있거나, 카드가 흐려지고(인라인 opacity) 체력도 읽히지 않을 때만.
+  // 신호 하나만으로 판단하면 살아 있는 몬스터가 투명해지는 문제가 있어 보수적으로 본다.
   function isDefeated(card) {
     if (card.classList.contains('hv-battle-defeated')) return true;
-    for (const el of [card, card.firstElementChild]) {
-      if (!el) continue;
-      const op = Number.parseFloat(el.style.opacity || getComputedStyle(el).opacity);
-      if (op > 0 && op < .6) return true;
-    }
     if (card.querySelector('img[src*="nbardead"]')) return true;
     const hp = readHp(card);
     if (hp === 0) return true;
-    return hp === null && Boolean(card.querySelector('img[src*="nbarfg."]'));
+    const op = Number.parseFloat(card.style.opacity);
+    return hp === null && op > 0 && op < .6;
   }
   function stableHash(text) {
     let hash = 2166136261;
@@ -138,12 +137,18 @@
     // 네임드도 같은 스프라이트 세트를 쓰고, 화면에서 금색 오라와 큰 크기로 구분한다
     const seed = Number.isFinite(mid) ? String(mid) : String(name || '').toLowerCase();
     const ordinary = ORDINARY_KEYS[stableHash(seed) % ORDINARY_KEYS.length];
+    if (systemKey && NAMED.art[systemKey]) {
+      const meta = NAMED.meta[systemKey] || {};
+      return { key:`named:${systemKey}`, rarity, card: NAMED.icon[systemKey] ? `named-icon:${systemKey}` : `card-elite:${systemKey}`, sizeClass: meta.size || 'M', aspect: meta.aspect || 1 };
+    }
     const card = systemKey && CARD_ART.elite[systemKey] ? `card-elite:${systemKey}` : CARD_ART.normal[ordinary] ? `card-normal:${ordinary}` : '';
     return { key:`ordinary:${ordinary}`, rarity, card };
   }
   function assetSource(key) {
     if (key.startsWith('hero:')) { const [, st, ch, i] = key.split(':'); return HERO_PACKS[st]?.[ch]?.[+i] || ''; }
     const [group, name] = key.split(':');
+    if (group === 'named') return NAMED.art[name] || '';
+    if (group === 'named-icon') return NAMED.icon[name] || '';
     if (group === 'card-elite') return CARD_ART.elite[name] || '';
     if (group === 'card-normal') return CARD_ART.normal[name] || '';
     return (group === 'elite' ? MONSTER_PORTRAITS.elite : MONSTER_PORTRAITS.ordinary)[name] || '';
@@ -414,10 +419,12 @@
       const name = nativeMonsterName(card);
       const image = portraitFor(spawned.get(slot), name);
       return {
-        id:card.id, name, hp:readHp(card), portraitKey:image.key, cardKey:image.card,
+        id:card.id, name, hp:readHp(card), portraitKey:image.key, cardKey:image.card, sizeClass:image.sizeClass||'', aspect:image.aspect||0,
         rarity:image.rarity, slot, defeated:isDefeated(card),
       };
     });
+    // 안전장치: 전투가 끝나지 않았는데 모두 쓰러진 것으로 읽히면 판단이 틀린 것이므로 무시한다
+    if (monsters.length && monsters.every(m => m.defeated) && !readCompletion()) monsters.forEach(m => { if (m.hp !== 0) m.defeated = false; });
     const clock = [...document.querySelectorAll('#textlog, #battle_right, #battle_left')]
       .map(node => node.querySelector('#clock, .hv-hit-feedback-time')?.textContent.trim() || '')
       .find(Boolean) || '';
@@ -634,6 +641,8 @@
     if(host!==jpxHost){
       jpxHost=host; jpxHostStyle=host.getAttribute('style');
       host.addEventListener('pointerdown',()=>{ if(jpxView==='embed') post('jpx-press'); },true);
+      // 눌러서 Manual↔Auto 글자 폭이 바뀌면 다시 맞춘다
+      host.addEventListener('click',()=>{ for(const t of [60,250,700]) setTimeout(()=>{ liftJpx(); scheduleSync(); },t); },true);
     }
     jpxStatus();
     const target=jpxModeEl;
@@ -647,8 +656,9 @@
       if(tr.width<2||tr.height<2) return host;
       const lx=tr.left-hr.left, ly=tr.top-hr.top;
       const sx=jpxRect.w/tr.width, sy=jpxRect.h/tr.height;
+      const ob=overlay?.getBoundingClientRect(); const ox=ob?ob.left:0, oy=ob?ob.top:0;
       setImp(host,'transform-origin','0 0');
-      setImp(host,'transform',`translate(${jpxRect.x-lx*sx}px, ${jpxRect.y-ly*sy}px) scale(${sx}, ${sy})`);
+      setImp(host,'transform',`translate(${ox+jpxRect.x-lx*sx}px, ${oy+jpxRect.y-ly*sy}px) scale(${sx}, ${sy})`);
       setImp(host,'clip-path',`inset(${ly}px ${Math.max(0,hr.width-lx-tr.width)}px ${Math.max(0,hr.height-ly-tr.height)}px ${lx}px)`);
       setImp(host,'opacity','0.01');   // 거의 투명: 보이지 않지만 진짜 클릭은 받는다
       setImp(host,'cursor','pointer');
@@ -763,6 +773,7 @@
     if(frame) frame.removeEventListener('load',onFrameLoad);
     window.removeEventListener('message',onMessage);
     window.visualViewport?.removeEventListener('resize',fitOverlay); window.visualViewport?.removeEventListener('scroll',fitOverlay); window.removeEventListener('resize',fitOverlay);
+    clearInterval(jpxLiftTimer); jpxLiftTimer=undefined;
     modeSignature=''; dropJpx(); setViewport(false); releaseMenus(); restoreJpx(); if(overlay) document.documentElement.style.overflow=pageOverflow||''; overlay?.remove(); overlay=undefined; frame=undefined; jpxBar=undefined;
     if(audioContext?.state==='running') audioContext.suspend().catch(()=>{});
     button?.classList.remove('is-open');
@@ -772,6 +783,7 @@
     if(event.source!==frame?.contentWindow||!event.data||typeof event.data!=='object') return;
     if(event.data.type==='hv-side-scroll:ready') onFrameLoad();
     if(event.data.type==='hv-side-scroll-test:close') closeOverlay();
+    if(event.data.type==='hv-side-scroll:refresh') { closeOverlay(); location.reload(); return; }
     if(event.data.type==='hv-side-scroll:continue') { continueBattle(); return; }
     if(event.data.type==='hv-side-scroll:command') { runCommand(String(event.data.key)); return; }
     if(event.data.type==='hv-side-scroll:jpx-toggle') { toggleJpx(); return; }
@@ -788,8 +800,10 @@
     if(event.data.type==='hv-side-scroll:sound-toggle'){settings.sound=!settings.sound;saveSettings();sync();}
   }
   // 모바일(태블릿) 브라우저가 페이지를 축소해 보여 줄 때도 보이는 화면 전체를 덮는다
+  let jpxLiftTimer;
   function fitOverlay(){
     if(!overlay) return;
+    requestAnimationFrame(()=>liftJpx());
     const vv=window.visualViewport;
     if(!vv){ return; }
     Object.assign(overlay.style,{inset:'auto',left:`${vv.offsetLeft}px`,top:`${vv.offsetTop}px`,width:`${vv.width}px`,height:`${vv.height}px`});
@@ -808,7 +822,7 @@
     ensureMenuStyle(); setViewport(true);
     pageOverflow=document.documentElement.style.overflow; document.documentElement.style.overflow='hidden';
     overlay=shell;frame=child;jpxBar=bar;jpxDock=dock.root;button?.classList.add('is-open');
-    fitOverlay(); window.visualViewport?.addEventListener('resize',fitOverlay); window.visualViewport?.addEventListener('scroll',fitOverlay); window.addEventListener('resize',fitOverlay);
+    fitOverlay(); jpxLiftTimer=setInterval(()=>{ if(overlay) liftJpx(); },1000); window.visualViewport?.addEventListener('resize',fitOverlay); window.visualViewport?.addEventListener('scroll',fitOverlay); window.addEventListener('resize',fitOverlay);
     window.addEventListener('message',onMessage); child.addEventListener('load',onFrameLoad);
     previousLogRows=readLogRows();
     dockJpx(); sync();

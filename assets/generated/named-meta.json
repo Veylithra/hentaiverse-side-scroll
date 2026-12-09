@@ -1,0 +1,167 @@
+{
+"rare-manbearpig": {
+"size": "L",
+"name": "맨베어피그",
+"aspect": 0.919
+},
+"rare-white-bunneh": {
+"size": "S",
+"name": "화이트 버니",
+"aspect": 1.023
+},
+"rare-mithra": {
+"size": "M",
+"name": "미스라",
+"aspect": 0.664
+},
+"rare-dalek": {
+"size": "M",
+"name": "달렉",
+"aspect": 0.864
+},
+"elite-konata": {
+"size": "S",
+"name": "코나타",
+"aspect": 0.855
+},
+"elite-mikuru": {
+"size": "M",
+"name": "미쿠루",
+"aspect": 0.719
+},
+"elite-ryoko": {
+"size": "M",
+"name": "료코",
+"aspect": 0.703
+},
+"elite-yuki": {
+"size": "M",
+"name": "유키",
+"aspect": 0.503
+},
+"elite-verdandi": {
+"size": "M",
+"name": "베르단디",
+"aspect": 0.767
+},
+"elite-urd": {
+"size": "M",
+"name": "울드",
+"aspect": 0.739
+},
+"elite-skuld": {
+"size": "M",
+"name": "스쿨드",
+"aspect": 0.511
+},
+"elite-yggdrasil": {
+"size": "M",
+"name": "이그드라실",
+"aspect": 0.978
+},
+"elite-real-life": {
+"size": "M",
+"name": "현실",
+"aspect": 0.514
+},
+"elite-invisible-pink-unicorn": {
+"size": "M",
+"name": "인비저블 핑크 유니콘",
+"aspect": 1.139
+},
+"elite-rhaegal": {
+"size": "L",
+"name": "레갈",
+"aspect": 1.502
+},
+"elite-viserion": {
+"size": "L",
+"name": "비세리온",
+"aspect": 1.506
+},
+"elite-drogon": {
+"size": "L",
+"name": "드로곤",
+"aspect": 1.64
+},
+"elite-flying-spaghetti-monster": {
+"size": "M",
+"name": "스파게티 괴물",
+"aspect": 1.083
+},
+"elite-recycled-boss-rush": {
+"size": "L",
+"name": "리사이클 보스 러시",
+"aspect": 0.804
+},
+"elite-bottomless-dungeon": {
+"size": "M",
+"name": "끝없는 던전",
+"aspect": 0.556
+},
+"elite-new-game-plus": {
+"size": "M",
+"name": "뉴 게임 플러스",
+"aspect": 0.669
+},
+"elite-achievement-grind": {
+"size": "M",
+"name": "업적 노가다",
+"aspect": 0.661
+},
+"elite-time-trial-mode": {
+"size": "M",
+"name": "타임 트라이얼",
+"aspect": 0.7
+},
+"elite-hardcore-mode": {
+"size": "M",
+"name": "하드코어 모드",
+"aspect": 0.636
+},
+"elite-fluttershy": {
+"size": "M",
+"name": "플러터샤이",
+"aspect": 1.325
+},
+"elite-gummy": {
+"size": "S",
+"name": "검미",
+"aspect": 1.8
+},
+"elite-rainbow-dash": {
+"size": "M",
+"name": "레인보우 대시",
+"aspect": 1.292
+},
+"elite-twilight-sparkle": {
+"size": "M",
+"name": "트와일라잇 스파클",
+"aspect": 1.233
+},
+"elite-rarity": {
+"size": "M",
+"name": "래리티",
+"aspect": 1.381
+},
+"elite-applejack": {
+"size": "M",
+"name": "애플잭",
+"aspect": 1.147
+},
+"elite-pinkie-pie": {
+"size": "M",
+"name": "핑키 파이",
+"aspect": 1.242
+},
+"elite-angel-bunny": {
+"size": "S",
+"name": "엔젤 버니",
+"aspect": 0.9
+},
+"elite-spike": {
+"size": "S",
+"name": "스파이크",
+"aspect": 1.105
+}
+}

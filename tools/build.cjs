@@ -33,6 +33,11 @@ const built = source
   .replace('__HVS_UI_DOCUMENT__', JSON.stringify(html))
   .replace('__HVS_HERO_PACKS__', JSON.stringify(Object.fromEntries(['mob','hanrorong','subculture'].map(k => [k, JSON.parse(read(`assets/characters/packs/${k}.json`))]))))
   .replace('__HVS_MONSTER_PORTRAITS__', JSON.stringify({ordinary,elite:{}}))
+  .replace('__HVS_NAMED__', JSON.stringify((() => {
+    const meta = JSON.parse(read('assets/generated/named-meta.json')), art = {}, icon = {};
+    for (const k of Object.keys(meta)) { art[k] = data(`assets/generated/named/${k}.webp`); icon[k] = data(`assets/generated/named-icons/${k}.webp`); }
+    return { art, icon, meta };
+  })()))
   .replace('__HVS_CARD_ART__', JSON.stringify(cardArt))
   .replace('__HVS_SYSTEM_MONSTER_PORTRAITS__', JSON.stringify(JSON.parse(read('assets/monsters/system-map.json'))));
 if (built.includes('__HVS_')) throw new Error('Unresolved build placeholder');
