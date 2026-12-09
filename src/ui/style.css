@@ -386,4 +386,18 @@ button{font:inherit;color:inherit;cursor:pointer}
 .settings-panel .select-row{grid-template-columns:1fr 150px}
 .settings-panel select{width:100%;padding:5px 8px;border-radius:2px;border:1px solid #c9a35e66;background:#0d0b11;color:#f0e4c8;font:inherit;font-size:12px}
 .settings-panel select:focus{outline:1px solid var(--brass)}
-.hero--small-set .hero-art{transform:scale(.72);transform-origin:50% 100%}
+.hero--small-set .hero-art{transform:scale(.54);transform-origin:50% 100%}
+
+/* 프로필 아래: 캐릭터 스타일·직업, 캐릭터·몬스터 크기 */
+.hud-tl{display:grid;gap:6px;justify-items:stretch}
+.hero-opts{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:6px;background:linear-gradient(180deg,#17141ee6,#0c0a10e6);border:1px solid #c9a35e44;border-radius:3px;box-shadow:0 0 0 1px #000c,0 8px 20px #0009}
+.opt-sel{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:5px;font-size:10px;letter-spacing:.08em;color:#a39478}
+.opt-sel select{min-width:0;width:100%;padding:3px 5px;border-radius:2px;border:1px solid #c9a35e55;background:#0d0b11;color:#f0e4c8;font:600 11px/1.2 inherit;cursor:pointer}
+.opt-sel select:hover,.opt-sel select:focus{border-color:var(--brass);outline:0}
+.opt-step{display:grid;grid-template-columns:auto 20px 1fr 20px;align-items:center;gap:3px;font-size:10px;letter-spacing:.08em;color:#a39478}
+.opt-step span{margin-right:2px}
+.opt-step button{width:20px;height:20px;padding:0;border-radius:2px;border:1px solid #c9a35e55;background:#1a1620;color:#f0e4c8;font-size:13px;line-height:1}
+.opt-step button:hover{border-color:var(--brass);background:#2a2231}
+.opt-step b{text-align:center;font:600 11px/1 var(--num);color:#f0e4c8}
+.hud-tl .hud-buffs{position:static;top:auto;left:auto;padding:0}
+@media (max-width:760px), (max-aspect-ratio:1/1){ .hero-opts{grid-template-columns:1fr;max-width:220px} }

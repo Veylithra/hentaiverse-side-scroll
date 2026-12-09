@@ -279,6 +279,7 @@ function applyState(state) {
   if (!settingsDragging) {
     $('#monster-scale').value = Math.round(ms * 100); setText($('#monster-scale-text'), `${Math.round(ms * 100)}%`);
     $('#hero-scale').value = Math.round(hs * 100); setText($('#hero-scale-text'), `${Math.round(hs * 100)}%`);
+    setText($('#monster-scale-mini'), `${Math.round(ms * 100)}%`); setText($('#hero-scale-mini'), `${Math.round(hs * 100)}%`);
   }
   // 큰 JPX 버튼: 수동/자동과 네트워크 지연(ms)
   const jpx = state.jpx;
@@ -599,6 +600,14 @@ $('#hero-style').addEventListener('change', e => parent.postMessage({ type:'hv-s
 $('#hero-char').addEventListener('change', e => parent.postMessage({ type:'hv-side-scroll:setting', key:'heroChar', value:e.target.value }, '*'));
 // 설정 패널
 let settingsDragging = false;
+// 프로필 아래 크기 조절(−/+): 설정 패널 슬라이더와 같은 값을 바꾼다
+document.querySelectorAll('.opt-step').forEach(box => box.addEventListener('click', e => {
+  const d = Number(e.target.dataset?.d); if (!d) return;
+  const key = box.dataset.key, input = $(key === 'heroScale' ? '#hero-scale' : '#monster-scale');
+  const v = Math.min(Number(input.max), Math.max(Number(input.min), Number(input.value) + d));
+  input.value = v; input.dispatchEvent(new Event('input')); settingsDragging = false;
+  setText($(key === 'heroScale' ? '#hero-scale-mini' : '#monster-scale-mini'), `${v}%`);
+}));
 $('#settings-button').addEventListener('click', () => {
   const panel = $('#settings-panel'); panel.hidden = !panel.hidden;
   $('#settings-button').setAttribute('aria-expanded', String(!panel.hidden));

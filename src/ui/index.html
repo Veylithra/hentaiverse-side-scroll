@@ -40,16 +40,20 @@
             <div class="vital vital--sp" id="vital-sp"><span class="vital-bar"><span class="vital-fill"></span></span><b>—</b></div>
           </div>
         </div>
+        <div class="hero-opts">
+          <label class="opt-sel"><span>스타일</span><select id="hero-style" title="캐릭터 스타일"></select></label>
+          <label class="opt-sel"><span>직업</span><select id="hero-char" title="캐릭터 직업"></select></label>
+          <div class="opt-step" data-key="heroScale"><span>캐릭터</span><button type="button" data-d="-10">−</button><b id="hero-scale-mini">100%</b><button type="button" data-d="10">+</button></div>
+          <div class="opt-step" data-key="monsterScale"><span>몬스터</span><button type="button" data-d="-10">−</button><b id="monster-scale-mini">100%</b><button type="button" data-d="10">+</button></div>
+        </div>
+        <div class="hud-buffs" id="buffs"></div>
       </div>
       <div class="settings-panel" id="settings-panel" hidden>
         <h3>설정</h3>
         <label>몬스터 크기 <b id="monster-scale-text">100%</b><input type="range" id="monster-scale" min="50" max="300" step="10" value="100"></label>
-        <label class="select-row">캐릭터 스타일<select id="hero-style"></select></label>
-        <label class="select-row">캐릭터<select id="hero-char"></select></label>
         <label>캐릭터 크기 <b id="hero-scale-text">100%</b><input type="range" id="hero-scale" min="50" max="200" step="10" value="100"></label>
         <button type="button" id="settings-reset">기본값으로</button>
       </div>
-      <div class="hud hud-buffs" id="buffs"></div>
       <div class="hud hud-roster" id="roster" aria-label="몬스터 목록"></div>
       <div class="hud hud-tc">
         <div class="pill encounter" id="encounter"><span class="pill-label">랜덤 인카운터</span><b id="encounter-time">—</b></div>
