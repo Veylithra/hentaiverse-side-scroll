@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#10121c">
+  <title>핸버스 횡스크롤 · 실시간 전투 연결</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">H</span><span>핸버스 횡스크롤</span><span class="prototype-tag" id="mode-tag">실시간 전투 연결</span></div>
+      <div class="encounter-state"><span class="state-dot" id="state-dot"></span><span id="encounter-label">전투 중</span><b id="round-label">라운드 6 / 15</b></div>
+      <button class="quiet-button settings-button" id="settings-toggle" aria-label="효과음 전환">🔊 <span>효과음</span></button>
+    </header>
+    <main class="stage" id="stage" aria-label="횡스크롤 전투 시제품">
+      <div class="backdrop-glow"></div><div class="far-hills"></div>
+      <div class="ruin ruin-left"><i></i><i></i><i></i></div><div class="ruin ruin-right"><i></i><i></i><i></i></div>
+      <div class="stage-heading"><span>ENCOUNTER</span><b>바람이 스치는 폐허</b></div>
+      <div class="stage-hint" id="stage-hint">핸버스 전투 상태를 기다리는 중</div>
+      <div class="ground-line"></div><div class="ground-texture"></div>
+      <div class="hero-unit" id="hero-unit">
+        <div class="hero-label"><strong>모브 성녀</strong><span>플레이어</span></div>
+        <div class="hero-sprite" aria-hidden="true"><img id="hero-art" class="hero-art" alt=""><span class="hero-halo"></span><span class="hero-hair"></span><span class="hero-head"></span><span class="hero-body"></span><span class="hero-cape"></span><span class="hero-leg hero-leg-a"></span><span class="hero-leg hero-leg-b"></span><span class="hero-staff"></span></div>
+        <div class="hero-ground-shadow"></div>
+      </div>
+      <section class="enemy-lane" id="enemy-lane" aria-label="몬스터 전투 대기열">
+        <article class="enemy enemy--named" id="enemy-named" style="--lane-x: 62%;">
+          <div class="portrait-bubble"><img src="../assets/placeholders/monster-portrait-pixel-tall.svg" alt="임시 네임드 몬스터 픽셀 초상"><span>네임드</span></div>
+          <div class="enemy-name"><b>그림자 늑대</b><span>네임드 · 우선 대상</span></div>
+          <div class="enemy-hp"><div class="hp-fill" id="named-hp-fill"></div><span id="named-hp-text">HP 72%</span></div>
+          <div class="enemy-shadow"></div><div class="enemy-sprite" aria-hidden="true"></div><div class="impact-ring"></div>
+        </article>
+        <article class="enemy enemy--normal" id="enemy-normal" style="--lane-x: 86%;">
+          <div class="portrait-bubble portrait-bubble--small"><img src="../assets/placeholders/monster-portrait-pixel-tall.svg" alt="임시 일반 몬스터 픽셀 초상"><span>일반</span></div>
+          <div class="enemy-name"><b>그림자 늑대</b><span>일반 몬스터</span></div>
+          <div class="enemy-hp"><div class="hp-fill hp-fill--normal"></div><span>HP 100%</span></div>
+          <div class="enemy-shadow"></div><div class="enemy-sprite" aria-hidden="true"></div>
+        </article>
+      </section>
+      <div class="damage-layer" id="damage-layer" aria-live="polite"></div>
+      <div class="stage-bottom-label"><span>전장 크기 고정</span><span>정보 패널은 전장 위로 겹쳐 열림</span></div>
+    </main>
+    <footer class="bottom-ui">
+      <aside class="detail-drawer" id="detail-drawer" aria-hidden="true">
+        <div class="drawer-head"><div><small>전투 상세</small><strong>현재 라운드 정보</strong></div><button class="icon-button" id="drawer-close" aria-label="상세 닫기">×</button></div>
+        <div class="drawer-grid">
+          <div class="detail-cell"><small>전투 방식</small><b>수동 전투</b></div><div class="detail-cell"><small>전투 종류</small><b>랜덤 인카운터</b></div>
+          <div class="detail-cell"><small>다음 행동</small><b>몬스터 접근 중</b></div><div class="detail-cell"><small>네트워크 지연</small><b>412 ms</b></div>
+        </div>
+        <div class="mini-log"><span class="log-pip"></span><span id="log-line">실제 핸버스 전투 기록을 연결할게</span></div>
+        <div class="drawer-actions"><button class="quiet-button" id="result-preview">결과창 미리보기</button><button class="quiet-button" id="settings-in-drawer">설정</button></div>
+      </aside>
+      <div class="resource-strip" aria-label="캐릭터 자원">
+        <div class="resource-card resource-card--hp"><div class="resource-title"><span>체력</span><b id="hp-value">24,320</b></div><div class="resource-track"><i style="width:86%"></i></div></div>
+        <div class="resource-card resource-card--mp"><div class="resource-title"><span>마나</span><b>5,329</b></div><div class="resource-track"><i style="width:70%"></i></div></div>
+        <div class="resource-card resource-card--sp"><div class="resource-title"><span>스피릿</span><b>2,138</b></div><div class="resource-track"><i style="width:58%"></i></div></div>
+        <button class="drawer-toggle" id="drawer-toggle" aria-expanded="false"><span class="drawer-toggle-icon">⌃</span><span>전투 정보</span></button>
+      </div>
+      <nav class="action-bar" aria-label="전투 행동">
+        <button class="action-button action-button--primary" data-action="attack"><span class="action-icon">⚔</span><span>공격</span></button>
+        <button class="action-button" data-action="skill"><span class="action-icon">✧</span><span>스킬</span></button>
+        <button class="action-button" data-action="item"><span class="action-icon">◇</span><span>아이템</span></button>
+        <button class="action-button action-button--optional" data-action="spirit"><span class="action-icon">◉</span><span>스피릿</span></button>
+        <button class="action-button action-button--optional" data-action="defend"><span class="action-icon">⬟</span><span>방어</span></button>
+        <button class="action-button action-button--optional" data-action="focus"><span class="action-icon">◎</span><span>집중</span></button>
+        <button class="log-button" id="log-toggle"><span>로그</span></button>
+      </nav>
+    </footer>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <div class="modal-backdrop" id="result-modal" aria-hidden="true">
+      <section class="result-card" role="dialog" aria-modal="true" aria-labelledby="result-title">
+        <button class="icon-button result-close" id="result-close" aria-label="결과 닫기">×</button><small>전투 결과 미리보기</small><h1 id="result-title">승리!</h1><p>라운드 6 클리어</p>
+        <div class="result-reward">획득 경험치 <b>294,376</b></div><button class="result-confirm" id="result-confirm">확인</button>
+      </section>
+    </div>
+  </div>
+  <script src="app.js" defer></script>
+</body>
+</html>
