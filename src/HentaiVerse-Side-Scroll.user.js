@@ -2,8 +2,8 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.3.0
-// @description  HentaiVerse 독립 횡스크롤 전투 화면
+// @version      0.4.0
+// @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @license      MIT
@@ -92,10 +92,11 @@
   // 같은 몬스터(MID, 없으면 이름)는 어느 칸에 나와도 항상 같은 그림을 쓴다.
   function portraitFor(mid, name) {
     const systemKey = SYSTEM_MONSTER_PORTRAITS[String(mid)] || '';
-    if (systemKey && MONSTER_PORTRAITS.elite[systemKey]) return { key:`elite:${systemKey}`, rarity:systemKey.startsWith('rare-') ? 'rare' : 'elite' };
-    if (!ORDINARY_KEYS.length) return { key:'', rarity:'normal' };
+    const rarity = systemKey ? (systemKey.startsWith('rare-') ? 'rare' : 'elite') : 'normal';
+    if (!ORDINARY_KEYS.length) return { key:'', rarity };
+    // 네임드도 같은 스프라이트 세트를 쓰고, 화면에서 금색 오라와 큰 크기로 구분한다
     const seed = Number.isFinite(mid) ? String(mid) : String(name || '').toLowerCase();
-    return { key:`ordinary:${ORDINARY_KEYS[stableHash(seed) % ORDINARY_KEYS.length]}`, rarity:'normal' };
+    return { key:`ordinary:${ORDINARY_KEYS[stableHash(seed) % ORDINARY_KEYS.length]}`, rarity };
   }
   function assetSource(key) {
     if (key === 'player') return PLAYER_ART;
@@ -115,6 +116,31 @@
     const raw = roundPattern.exec(battle?.textContent || '') || rows.map(({line}) => roundPattern.exec(line)).find(Boolean);
     if (raw && Number(raw[1]) > 0 && Number(raw[1]) <= Number(raw[2])) { shownRound = Number(raw[1]); shownTotal = Number(raw[2]); }
     return { round:shownRound, total:shownTotal };
+  }
+  // 플레이어 체력·마나·스피릿 (헨버스 전투 그래픽의 읽기 방식을 단순화)
+  function readVitals() {
+    const pane=document.getElementById('pane_vitals');
+    if(!pane) return {};
+    const number=/^([\d,]+)(?:\s*\/\s*([\d,]+))?$/;
+    const texts=['#dvrhd,#dvrhb,#vrhd,#vrhb','#dvrm,#vrm','#dvrs,#vrs'].map(sel=>pane.querySelector(sel)?.textContent.trim()||'');
+    const bars=[
+      [...pane.querySelectorAll('img[src]')].find(img=>/^(?:bar_?[a-z]?green|green)\.png$/i.test(img.src.split(/[?#]/,1)[0].split('/').pop())),
+      pane.querySelector('img[src*="bar_blue"],img[src*="barblue"]'),
+      pane.querySelector('img[src*="bar_red"],img[src*="barred"]'),
+    ];
+    const wide=Boolean(pane.querySelector('img[src*="bar_orange"]'));
+    const full=wide?[414,414,414]:[496,207,207];
+    const out=['hp','mp','sp'].map((key,i)=>{
+      const text=number.test(texts[i])?texts[i]:'';
+      const m=number.exec(text);
+      let ratio=m?.[2]?Number(m[1].replace(/,/g,''))/Number(m[2].replace(/,/g,'')):undefined;
+      if(!Number.isFinite(ratio)){
+        const w=bars[i]?.style.width||bars[i]?.getAttribute('width')||'';
+        if(/%$/.test(w)) ratio=parseFloat(w)/100; else if(/^\d+(?:\.\d+)?(?:px)?$/.test(w)) ratio=parseFloat(w)/full[i];
+      }
+      return [key,{text,ratio:Number.isFinite(ratio)?Math.max(0,Math.min(1,ratio)):null}];
+    });
+    return Object.fromEntries(out);
   }
   function readLogRows() {
     return [...(document.querySelector('#textlog')?.querySelectorAll('tr') || [])].slice(0,100).map(row=>({row,line:row.textContent.trim().replace(/\s+/g,' ')}));
@@ -147,7 +173,7 @@
     const completion = document.querySelector('#pane_completion');
     return {
       type:'hv-side-scroll:state', battleActive:cards.length > 0, playerTurn:/^ready\b/i.test(clock), clock,
-      ...readRound(rows), player:{name:'마법사',artKey:'player'}, monsters,
+      ...readRound(rows), player:{name:'불법사',artKey:'player',...readVitals()}, monsters,
       completion:completion?.getClientRects().length ? completion.innerText.trim().replace(/\s+/g,' ').slice(0,240) : '',
       battleType:/isekai/i.test(location.pathname) ? 'Isekai' : 'HentaiVerse', soundEnabled:settings.sound,
     };
@@ -264,7 +290,9 @@
     for(const [key,entry] of Object.entries(styles)){if(entry.value) activeWidget.style.setProperty(key,entry.value,entry.priority);else activeWidget.style.removeProperty(key);}
     activeWidget=undefined;widgetHome=undefined;
   }
+  let dismissedForPage=false;
   function closeOverlay() {
+    dismissedForPage=true;
     if(timer) clearInterval(timer); timer=undefined;
     pageObserver?.disconnect(); pageObserver=undefined; window.removeEventListener('jpx_ctrlWidget_update',scheduleSync);
     sentAssets=new Set(); lastPostedSignature=''; lastHp=new Map(); hpDrop=new Map();
@@ -285,11 +313,11 @@
     if(overlay) return;
     ensureAudio();
     const shell=document.createElement('div'); shell.id='hvss-overlay';
-    Object.assign(shell.style,{position:'fixed',inset:'0',zIndex:'2147483646',display:'grid',gridTemplateRows:'minmax(48px,auto) minmax(0,1fr)',width:'100vw',height:'100vh',height:'100dvh',background:'#0b0d13',overflow:'hidden'});
-    const bar=document.createElement('div'); Object.assign(bar.style,{position:'relative',minHeight:'48px',maxHeight:'min(28vh,190px)',overflow:'auto',padding:'max(5px, env(safe-area-inset-top)) 52px 5px max(8px, env(safe-area-inset-left))',background:'#11131d',borderBottom:'1px solid #53576a'});
+    Object.assign(shell.style,{position:'fixed',inset:'0',zIndex:'2147483646',display:'grid',gridTemplateRows:'minmax(0,1fr) auto',width:'100vw',height:'100vh',height:'100dvh',background:'#0b0d13',overflow:'hidden'});
+    const bar=document.createElement('div'); Object.assign(bar.style,{position:'relative',minHeight:'48px',maxHeight:'min(28vh,190px)',overflow:'auto',padding:'6px max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left))',background:'linear-gradient(#141821,#0d1016)',borderTop:'1px solid #2b3040',boxShadow:'0 -6px 18px #0008'});
     const close=document.createElement('button'); close.type='button'; close.textContent='×'; close.setAttribute('aria-label','횡스크롤 닫기'); Object.assign(close.style,{position:'absolute',top:'max(5px, env(safe-area-inset-top))',right:'max(8px, env(safe-area-inset-right))',zIndex:'2147483647',width:'38px',height:'38px',border:'1px solid #8e8a9d',borderRadius:'10px',background:'#171a27ed',color:'#f4f1e8',font:'28px/1 system-ui,sans-serif',cursor:'pointer'}); close.addEventListener('click',closeOverlay);
     const child=document.createElement('iframe'); child.title='핸버스 횡스크롤 전투'; child.setAttribute('sandbox','allow-scripts'); child.setAttribute('referrerpolicy','no-referrer'); Object.assign(child.style,{display:'block',width:'100%',height:'100%',minHeight:'0',border:'0'}); child.srcdoc=UI_DOCUMENT;
-    shell.append(bar,child,close); document.documentElement.append(shell);
+    shell.append(child,bar); document.documentElement.append(shell);
     overlay=shell;frame=child;jpxBar=bar;button?.classList.add('is-open');
     window.addEventListener('message',onMessage); child.addEventListener('load',onFrameLoad);
     previousLogRows=readLogRows();
@@ -302,9 +330,18 @@
     timer=setInterval(scheduleSync,3000);
   }
   let button;
+  // 전투 화면이면 바로 연다. 닫으면 이 페이지에서는 다시 열지 않고, 오른쪽 위 버튼으로 다시 열 수 있다.
+  function battlePresent(){ return gameCards().length>0 || Boolean(document.querySelector('#textlog')); }
+  function autoOpen(){ if(!overlay && !dismissedForPage && battlePresent()) openOverlay(); if(host) host.style.display=battlePresent()?'':'none'; }
+  let host;
   function addLauncher(){
-    const host=document.createElement('div'); host.id='hvss-launcher'; Object.assign(host.style,{position:'fixed',right:'12px',top:'max(12px, env(safe-area-inset-top))',zIndex:'2147483645'});
-    const launch=document.createElement('button'); launch.type='button'; launch.textContent='⚔ 횡스크롤'; launch.title='핸버스 횡스크롤 전투 열기'; Object.assign(launch.style,{padding:'8px 12px',border:'1px solid #c9a66a',borderRadius:'9px',background:'linear-gradient(180deg,#403329,#211c20)',color:'#ffe6b1',font:'700 13px system-ui,sans-serif',boxShadow:'0 3px 12px #0008',cursor:'pointer'}); launch.addEventListener('click',openOverlay); host.append(launch); document.documentElement.append(host); button=launch;
+    host=document.createElement('div'); host.id='hvss-launcher'; Object.assign(host.style,{position:'fixed',right:'12px',top:'max(12px, env(safe-area-inset-top))',zIndex:'2147483645'});
+    const launch=document.createElement('button'); launch.type='button'; launch.textContent='⚔ 횡스크롤'; launch.title='핸버스 횡스크롤 전투 열기'; Object.assign(launch.style,{padding:'8px 12px',border:'1px solid #c9a66a',borderRadius:'9px',background:'linear-gradient(180deg,#403329,#211c20)',color:'#ffe6b1',font:'700 13px system-ui,sans-serif',boxShadow:'0 3px 12px #0008',cursor:'pointer'}); launch.addEventListener('click',()=>{dismissedForPage=false;openOverlay();}); host.append(launch); document.documentElement.append(host); button=launch;
   }
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',addLauncher,{once:true}); else addLauncher();
+  function start(){
+    addLauncher(); autoOpen();
+    // 전투가 늦게 그려지는 경우를 위해 잠깐 동안만 확인한다
+    if(!overlay){ const watch=new MutationObserver(()=>{ autoOpen(); if(overlay) watch.disconnect(); }); watch.observe(document.body,{childList:true,subtree:true}); setTimeout(()=>watch.disconnect(),15000); }
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true}); else start();
 })();

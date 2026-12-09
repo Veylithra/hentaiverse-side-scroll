@@ -1,288 +1,197 @@
-const drawer = document.querySelector('#detail-drawer');
-const drawerToggle = document.querySelector('#drawer-toggle');
-const toast = document.querySelector('#toast');
-const stage = document.querySelector('#stage');
-const namedEnemy = document.querySelector('#enemy-named');
-const namedHpFill = document.querySelector('#named-hp-fill');
-const namedHpText = document.querySelector('#named-hp-text');
-const hero = document.querySelector('#hero-unit');
-const damageLayer = document.querySelector('#damage-layer');
-const resultModal = document.querySelector('#result-modal');
-let enemyHp = 72;
-let round = 6;
-let toastTimer;
-
-function showToast(message) {
-  toast.textContent = message;
-  toast.classList.add('show');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove('show'), 1450);
-}
-
-function toggleDrawer(force) {
-  const open = typeof force === 'boolean' ? force : !drawer.classList.contains('is-open');
-  drawer.classList.toggle('is-open', open);
-  drawer.setAttribute('aria-hidden', String(!open));
-  drawerToggle.setAttribute('aria-expanded', String(open));
-  drawerToggle.querySelector('span:last-child').textContent = open ? '정보 닫기' : '전투 정보';
-}
-
-function spawnDamage(kind) {
-  const damage = kind === 'skill' ? 18342 : kind === 'item' ? 9054 : Math.floor(5200 + Math.random() * 7800);
-  const number = document.createElement('span');
-  number.className = `damage-number ${kind === 'skill' ? 'skill' : ''} ${damage > 11000 ? 'critical' : ''}`;
-  number.style.setProperty('--x', `${61 + Math.random() * 5}%`);
-  number.style.setProperty('--y', `${stage.clientHeight * (0.42 + Math.random() * 0.07)}px`);
-  number.textContent = `-${damage.toLocaleString('ko-KR')}`;
-  damageLayer.append(number);
-  number.addEventListener('animationend', () => number.remove(), { once: true });
-  return damage;
-}
-
-function attack(kind = 'attack') {
-  if (namedEnemy.classList.contains('dead')) {
-    showToast('네임드 몬스터를 다시 불러오는 중이야');
-    return;
-  }
-  hero.classList.remove('attacking');
-  namedEnemy.classList.remove('hit');
-  void hero.offsetWidth;
-  void namedEnemy.offsetWidth;
-  hero.classList.add('attacking');
-  namedEnemy.classList.add('hit');
-  const damage = spawnDamage(kind);
-  enemyHp = Math.max(0, enemyHp - (kind === 'skill' ? 24 : kind === 'item' ? 10 : Math.floor(12 + Math.random() * 13)));
-  namedHpFill.style.width = `${enemyHp}%`;
-  namedHpText.textContent = `HP ${enemyHp}%`;
-  document.querySelector('#log-line').textContent = `${kind === 'skill' ? '스킬' : '공격'} 적중 · ${damage.toLocaleString('ko-KR')} 피해 · 몬스터가 밀려남`;
-  setTimeout(() => hero.classList.remove('attacking'), 280);
-  setTimeout(() => namedEnemy.classList.remove('hit'), 380);
-  if (enemyHp <= 0) {
-    namedEnemy.classList.add('dead');
-    document.querySelector('#encounter-label').textContent = '처치 완료';
-    showToast('네임드 몬스터 처치!');
-    setTimeout(() => {
-      enemyHp = 100;
-      namedHpFill.style.width = '100%';
-      namedHpText.textContent = 'HP 100%';
-      namedEnemy.classList.remove('dead');
-      document.querySelector('#encounter-label').textContent = '전투 중';
-      round += 1;
-      document.querySelector('#round-label').textContent = `라운드 ${round} / 15`;
-      document.querySelector('#log-line').textContent = '새 몬스터가 전장에 합류했어 · 전장 크기는 유지돼';
-    }, 1500);
-  }
-}
-
-drawerToggle.addEventListener('click', () => toggleDrawer());
-document.querySelector('#drawer-close').addEventListener('click', () => toggleDrawer(false));
-document.querySelector('#settings-toggle').addEventListener('click', () => { if (liveMode) parent.postMessage({ type:'hv-side-scroll:sound-toggle' }, '*'); else showToast('실제 전투 연결 후 효과음을 바꿀 수 있어'); });
-document.querySelector('#settings-in-drawer').addEventListener('click', () => showToast('설정 영역 미리보기'));
-document.querySelector('#log-toggle').addEventListener('click', () => { toggleDrawer(true); showToast('전투 로그를 상세 패널에 표시 중이야'); });
-document.querySelector('#result-preview').addEventListener('click', () => { resultModal.classList.add('is-open'); resultModal.setAttribute('aria-hidden', 'false'); });
-
-function closeResult() {
-  resultModal.classList.remove('is-open');
-  resultModal.setAttribute('aria-hidden', 'true');
-}
-
-document.querySelector('#result-close').addEventListener('click', closeResult);
-document.querySelector('#result-confirm').addEventListener('click', closeResult);
-resultModal.addEventListener('click', event => { if (event.target === resultModal) closeResult(); });
-document.querySelectorAll('[data-action]').forEach(button => button.addEventListener('click', () => {
-  const kind = button.dataset.action;
-  if (kind === 'attack' || kind === 'skill' || kind === 'item') attack(kind);
-  else showToast(`${button.textContent.trim()} 동작 시제품`);
-}));
-document.addEventListener('keydown', event => { if (event.key === 'Escape') { toggleDrawer(false); closeResult(); } });
-
-const app = document.querySelector('#app');
-const enemyLane = document.querySelector('#enemy-lane');
-const heroArt = document.querySelector('#hero-art');
-const liveMonsters = new Map();
-const monsterPortraits = new Map();
+// 핸버스 횡스크롤 화면 (iframe 안에서 동작)
+// 부모 스크립트가 보내는 메시지: asset(이미지 1회), state(전투 상태), events(타격·피격)
+const $ = selector => document.querySelector(selector);
+const app = $('#app');
+const stage = $('#stage');
+const hero = $('#hero');
+const heroArt = $('#hero-art');
+const heroFace = $('#hero-face');
+const enemiesEl = $('#enemies');
+const fx = $('#fx-layer');
+const banner = $('#banner');
+const logLine = $('#log-line');
+const result = $('#result');
 const assets = new Map();
+const enemies = new Map();
 let lastRound = 0;
-let liveMode = false;
+let resultDismissedFor = '';
+let lastCompletion = '';
+let attackCount = 0;
 
-function setText(selector, value) {
-  const node = document.querySelector(selector);
-  if (node && node.textContent !== String(value)) node.textContent = String(value);
+const setText = (el, value) => { const text = String(value); if (el && el.textContent !== text) el.textContent = text; };
+const restart = (el, className, ms) => { el.classList.remove(className); void el.offsetWidth; el.classList.add(className); setTimeout(() => el.classList.remove(className), ms); };
+const fmt = value => Number(String(value || 0).replace(/,/g, '')).toLocaleString('ko-KR');
+
+function setVital(id, vital) {
+  const el = $(id);
+  if (!el) return;
+  const ratio = Number.isFinite(vital?.ratio) ? Math.max(0, Math.min(1, vital.ratio)) : null;
+  el.style.setProperty('--r', ratio ?? 0);
+  setText(el.querySelector('b'), vital?.text || (ratio === null ? '—' : `${Math.round(ratio * 100)}%`));
 }
 
-function createLiveEnemy(monster, index) {
-  const enemy = document.createElement('article');
-  enemy.className = 'enemy';
-  enemy.dataset.monsterId = monster.id;
-  const portrait = document.createElement('div');
-  portrait.className = 'portrait-bubble';
-  const image = document.createElement('img');
-  image.alt = '';
-  const tag = document.createElement('span');
-  tag.textContent = monster.rarity === 'elite' || monster.rarity === 'rare' ? '네임드' : '일반';
-  portrait.append(image, tag);
-  const name = document.createElement('div');
-  name.className = 'enemy-name';
-  const title = document.createElement('b');
-  const type = document.createElement('span');
-  name.append(title, type);
-  const hp = document.createElement('div');
-  hp.className = 'enemy-hp';
-  const fill = document.createElement('div');
-  fill.className = 'hp-fill';
-  const value = document.createElement('span');
-  hp.append(fill, value);
-  const shadow = document.createElement('div'); shadow.className = 'enemy-shadow';
-  const sprite = document.createElement('div'); sprite.className = 'enemy-sprite';
-  const artwork = document.createElement('img'); artwork.className = 'enemy-art'; artwork.alt = '';
-  artwork.decoding = 'async';
-  sprite.append(artwork);
-  const impact = document.createElement('div'); impact.className = 'impact-ring';
-  enemy.append(portrait, name, hp, shadow, sprite, impact);
-  updateLiveEnemy(enemy, monster, index, true);
-  return enemy;
+function showBanner(text) {
+  banner.textContent = text;
+  restart(banner, 'show', 1300);
 }
 
-function updateLiveEnemy(enemy, monster, index, resetMotion = false) {
+function enemySize(count) {
+  // 몬스터 수에 맞춰 크기를 줄여 한 화면에 모두 보이게 한다 (핸버스는 최대 10마리)
+  const width = enemiesEl.clientWidth || stage.clientWidth * 0.55;
+  const perRow = count <= 6 ? count : Math.ceil(count / 2);
+  const rows = count <= 6 ? 1 : 2;
+  const w = Math.max(56, Math.min(190, (width - perRow * 12) / Math.max(1, perRow) / 1.1));
+  const h = Math.max(60, Math.min(stage.clientHeight * (rows === 1 ? .42 : .26), w * 1.1));
+  return { w, h };
+}
+
+function createEnemy(monster) {
+  const el = document.createElement('article');
+  el.className = 'enemy';
+  el.innerHTML = '<div class="enemy-shadow"></div><div class="enemy-sprite"><img class="enemy-art" alt=""></div><div class="unit-hp"><span class="unit-hp-fill"></span><b></b></div><div class="nameplate"></div>';
+  el.style.setProperty('--idle-delay', `${(Math.random() * 1.6).toFixed(2)}s`);
+  const img = el.querySelector('.enemy-art');
+  img.addEventListener('load', () => img.classList.toggle('pixel', img.naturalWidth < 200));
+  enemies.set(monster.id, el);
+  enemiesEl.append(el);
+  return el;
+}
+
+function updateEnemy(el, monster, size) {
   const named = monster.rarity === 'elite' || monster.rarity === 'rare';
-  enemy.classList.toggle('enemy--named', named);
-  enemy.classList.toggle('enemy--normal', !named);
-  enemy.dataset.monsterId = monster.id;
-  const title = enemy.querySelector('.enemy-name b');
-  const type = enemy.querySelector('.enemy-name span');
-  if (title.textContent !== monster.name) title.textContent = monster.name;
-  type.textContent = named ? '네임드 몬스터' : '일반 몬스터';
-  enemy.querySelector('.portrait-bubble span').textContent = named ? '네임드' : '일반';
-  const portrait = enemy.querySelector('.portrait-bubble img');
-  if (monster.portrait && portrait.src !== monster.portrait) portrait.src = monster.portrait;
-  else if (!portrait.src) portrait.src = '../assets/placeholders/monster-portrait-pixel-tall.svg';
-  const artwork = enemy.querySelector('.enemy-art');
-  if (monster.portrait) {
-    if (artwork.getAttribute('src') !== monster.portrait) artwork.src = monster.portrait;
-    artwork.hidden = false;
-  } else {
-    artwork.removeAttribute('src');
-    artwork.hidden = true;
-  }
+  el.classList.toggle('enemy--named', named);
+  el.style.setProperty('--w', `${size.w}px`);
+  el.style.setProperty('--h', `${size.h}px`);
+  const img = el.querySelector('.enemy-art');
+  if (monster.portrait && img.getAttribute('src') !== monster.portrait) img.src = monster.portrait;
   const hp = Number.isFinite(monster.hp) ? Math.max(0, Math.min(100, monster.hp)) : null;
-  const fill = enemy.querySelector('.hp-fill');
-  const value = enemy.querySelector('.enemy-hp span');
-  fill.style.width = `${hp ?? 100}%`;
-  value.textContent = hp === null ? 'HP —' : `HP ${hp}%`;
-  enemy.classList.toggle('enemy--hp-warning', hp !== null && hp <= 50 && hp > 30);
-  enemy.classList.toggle('enemy--hp-critical', hp !== null && hp <= 30);
-  enemy.classList.toggle('dead', Boolean(monster.defeated) || hp === 0);
-  enemy.style.setProperty('--spawn-x', `${Math.min(98, 74 + index * 5)}%`);
-  enemy.style.setProperty('--approach-end', `${Math.min(78, 42 + index * 5)}%`);
-  enemy.style.setProperty('--approach-delay', `${Math.min(index * 0.16, 1.2)}s`);
-  const signature = `${monster.name}|${monster.rarity}`;
-  if (resetMotion || enemy.dataset.signature !== signature) {
-    enemy.dataset.signature = signature;
-    enemy.style.animation = 'none';
-    void enemy.offsetWidth;
-    enemy.style.removeProperty('animation');
-  }
+  el.querySelector('.unit-hp').style.setProperty('--r', hp === null ? 1 : hp / 100);
+  setText(el.querySelector('.unit-hp b'), hp === null ? '—' : `${hp}%`);
+  setText(el.querySelector('.nameplate'), monster.name);
+  el.classList.toggle('enemy--warn', hp !== null && hp <= 50 && hp > 30);
+  el.classList.toggle('enemy--crit', hp !== null && hp <= 30);
+  const dead = Boolean(monster.defeated) || hp === 0;
+  if (dead && !el.classList.contains('dead')) {
+    el.classList.add('dead');
+    const box = el.getBoundingClientRect();
+    const host = stage.getBoundingClientRect();
+    spawn('kill', 'KILL!', box.left - host.left + box.width / 2, box.top - host.top - 10, 1200);
+  } else if (!dead) el.classList.remove('dead');
 }
 
-function renderMonsters(monsters, round) {
-  const resetMotion = round > 0 && round !== lastRound;
-  const incoming = new Set(monsters.map(monster => monster.id));
-  for (const [id, enemy] of liveMonsters) {
-    if (!incoming.has(id)) { enemy.remove(); liveMonsters.delete(id); monsterPortraits.delete(id); }
-  }
-  monsters.forEach((monster, index) => {
-    let enemy = liveMonsters.get(monster.id);
-    if (!enemy) {
-      enemy = createLiveEnemy(monster, index);
-      liveMonsters.set(monster.id, enemy);
-      enemyLane.append(enemy);
-    }
-    updateLiveEnemy(enemy, monster, index, resetMotion);
-    if (monster.portrait) monsterPortraits.set(monster.id, monster.portrait);
+function renderMonsters(monsters) {
+  const size = enemySize(monsters.length || 1);
+  const incoming = new Set(monsters.map(m => m.id));
+  for (const [id, el] of enemies) if (!incoming.has(id)) { el.remove(); enemies.delete(id); }
+  // 화면 오른쪽 끝부터 A, B, C… 순서로 놓이도록 역순으로 배치
+  [...monsters].reverse().forEach(monster => {
+    const el = enemies.get(monster.id) || createEnemy(monster);
+    enemiesEl.append(el);
+    updateEnemy(el, monster, size);
   });
-  lastRound = round || lastRound;
+}
+
+function spawn(className, text, x, y, life) {
+  const el = document.createElement('div');
+  el.className = className;
+  if (text) el.textContent = text;
+  el.style.left = `${x}px`;
+  el.style.top = `${y}px`;
+  fx.append(el);
+  setTimeout(() => el.remove(), life);
+  return el;
+}
+
+const stackCount = new Map();
+function damageAt(el, amount, critical, kind) {
+  const box = el.getBoundingClientRect();
+  const host = stage.getBoundingClientRect();
+  const key = el;
+  const stack = stackCount.get(key) || 0;
+  stackCount.set(key, stack + 1);
+  setTimeout(() => stackCount.set(key, Math.max(0, (stackCount.get(key) || 1) - 1)), 700);
+  const x = box.left - host.left + box.width / 2 + (Math.random() * 16 - 8);
+  const y = box.top - host.top + box.height * .15 - stack * 46;
+  spawn(`burst ${kind === 'magic' || kind === 'skill' ? 'magic' : ''}`, '', box.left - host.left + box.width / 2, box.top - host.top + box.height * .55, 400);
+  spawn(`dmg ${critical ? 'crit' : ''} ${kind === 'taken' ? 'taken' : ''}`, fmt(amount), x, y, 1100);
 }
 
 function resolveAssets(state) {
   if (state.player?.artKey) state.player.art = assets.get(state.player.artKey) || '';
-  if (Array.isArray(state.monsters)) state.monsters.forEach(monster => {
-    if (monster.portraitKey) monster.portrait = assets.get(monster.portraitKey) || '';
-  });
-  return state;
+  (state.monsters || []).forEach(m => { if (m.portraitKey) m.portrait = assets.get(m.portraitKey) || ''; });
 }
 
-function applyLiveState(state) {
+function applyState(state) {
   resolveAssets(state);
-  if (!liveMode) document.querySelectorAll('#enemy-named, #enemy-normal').forEach(node => node.remove());
-  liveMode = true;
-  app.classList.add('is-live');
   app.classList.toggle('player-turn', Boolean(state.playerTurn));
-  document.querySelector('#mode-tag').textContent = state.battleActive ? '실제 전투 연결' : '전투 종료';
-  document.querySelector('#state-dot').classList.toggle('state-dot--waiting', !state.battleActive);
-  setText('#encounter-label', state.playerTurn ? '우리 턴 · 대기' : state.battleActive ? '자동 전투 · 몬스터 접근' : '전투 대기');
-  setText('#round-label', state.round ? `라운드 ${state.round}${state.total ? ` / ${state.total}` : ''}` : (state.clock || '전투 대기'));
-  setText('#stage-hint', state.playerTurn ? '우리 턴 · JPX 행동을 기다리는 중' : '몬스터가 천천히 다가오는 중');
-  setText('.stage-heading b', state.battleType || '핸버스 전투');
-  if (state.player?.name) setText('.hero-label strong', state.player.name);
-  if (state.player?.art && heroArt.src !== state.player.art) heroArt.src = state.player.art;
-  if (state.player?.art) heroArt.hidden = false;
-  const details = document.querySelectorAll('.detail-cell b');
-  if (details[0]) details[0].textContent = '실제 전투 상태';
-  if (details[1]) details[1].textContent = state.battleType || 'HentaiVerse';
-  if (details[2]) details[2].textContent = state.playerTurn ? '플레이어 행동 대기' : '몬스터 접근 중';
-  if (state.clock) setText('#log-line', `전투 시계: ${state.clock} · JPX 입력 상태를 반영 중`);
-  renderMonsters(Array.isArray(state.monsters) ? state.monsters : [], Number(state.round) || 0);
-  if (state.completion) {
-    resultModal.classList.add('is-open');
-    resultModal.setAttribute('aria-hidden', 'false');
-    setText('#result-title', /defeat|lose|패배/i.test(state.completion) ? '전투 종료' : '전투 결과');
-    setText('#result-modal p', state.completion);
-  } else if (liveMode) closeResult();
+  setText($('#battle-type'), state.battleType || 'HentaiVerse');
+  setText($('#turn-label'), state.playerTurn ? '우리 턴' : state.battleActive ? '진행 중' : '대기');
+  setText($('#round-label'), state.round ? `라운드 ${state.round}${state.total ? ` / ${state.total}` : ''}` : (state.battleActive ? '전투 중' : '전투 대기'));
+  if (state.player?.name) { setText($('#hero-name'), state.player.name); setText(hero.querySelector('.nameplate'), state.player.name); }
+  if (state.player?.art && heroArt.getAttribute('src') !== state.player.art) { heroArt.src = state.player.art; heroFace.src = state.player.art; }
+  setVital('#vital-hp', state.player?.hp);
+  setVital('#vital-mp', state.player?.mp);
+  setVital('#vital-sp', state.player?.sp);
+  const hpRatio = state.player?.hp?.ratio;
+  $('#hero-hp-fill').parentElement.style.setProperty('--r', Number.isFinite(hpRatio) ? hpRatio : 1);
+  setText($('#hero-hp-text'), state.player?.hp?.text || '—');
+  $('#sound-toggle').classList.toggle('is-off', state.soundEnabled === false);
+  setText($('#sound-toggle'), state.soundEnabled === false ? '🔇' : '🔊');
+
+  if (state.round && state.round !== lastRound) {
+    if (lastRound) showBanner(`라운드 ${state.round}`);
+    lastRound = state.round;
+    attackCount = 0;
+  }
+  renderMonsters(Array.isArray(state.monsters) ? state.monsters : []);
+
+  if (state.completion && state.completion !== resultDismissedFor) {
+    if (state.completion !== lastCompletion) {
+      lastCompletion = state.completion;
+      setText($('#result-title'), /defeat|lose|fled|패배/i.test(state.completion) ? '전투 종료' : '승리!');
+      setText($('#result-text'), state.completion);
+    }
+    result.hidden = false;
+  } else if (!state.completion) {
+    result.hidden = true;
+    resultDismissedFor = '';
+  }
+  if (!state.battleActive && !state.completion) setText(logLine, '전투를 기다리는 중');
 }
 
-function showLiveDamage(event) {
+function onEvent(event) {
   if (event.kind === 'player-action') {
-    if (event.action === 'item') {
-      setText('#log-line', '아이템 사용 · 실제 전투 로그 반영');
-      return;
-    }
-    hero.classList.remove('attacking');
-    void hero.offsetWidth;
-    hero.classList.add('attacking');
-    setTimeout(() => hero.classList.remove('attacking'), 320);
+    if (event.action === 'skill') restart(hero, 'casting', 520);
+    else restart(hero, 'attacking', 360);
+    attackCount += 1;
+    showBanner(event.action === 'skill' ? '스킬' : `${attackCount}차 공격`);
     return;
   }
   if (event.kind === 'player-hit') {
-    hero.classList.add('hit');
-    setTimeout(() => hero.classList.remove('hit'), 340);
-    setText('#log-line', `피격 · ${Number(event.amount || 0).toLocaleString('ko-KR')} 피해`);
+    restart(hero, 'hit', 340);
+    damageAt(heroArt, event.amount, event.critical, 'taken');
+    setText(logLine, `피격 · ${fmt(event.amount)} 피해`);
     return;
   }
-  if (event.kind !== 'monster-hit') return;
-  const enemy = liveMonsters.get(event.id);
-  if (enemy) {
-    enemy.classList.remove('hit');
-    void enemy.offsetWidth;
-    enemy.classList.add('hit');
-    setTimeout(() => enemy.classList.remove('hit'), 380);
+  if (event.kind === 'monster-hit') {
+    const el = enemies.get(event.id);
+    if (!el) return;
+    restart(el, 'hit', 400);
+    damageAt(el.querySelector('.enemy-sprite'), event.amount, event.critical, event.action);
+    setText(logLine, `${el.querySelector('.nameplate').textContent}에게 ${fmt(event.amount)} 피해${event.critical ? ' (치명타)' : ''}`);
   }
-  const damage = Number(String(event.amount || 0).replace(/,/g, ''));
-  if (damage <= 0) return;
-  const number = document.createElement('span');
-  number.className = `damage-number ${event.action === 'magic' || event.action === 'physicalSkill' ? 'skill' : ''} ${event.critical ? 'critical' : ''}`;
-  number.style.setProperty('--x', `${56 + Math.random() * 7}%`);
-  number.style.setProperty('--y', `${stage.clientHeight * (0.42 + Math.random() * 0.05)}px`);
-  number.textContent = `-${damage.toLocaleString('ko-KR')}`;
-  damageLayer.append(number);
-  number.addEventListener('animationend', () => number.remove(), { once:true });
-  setText('#log-line', `${event.action === 'magic' || event.action === 'physicalSkill' ? '스킬' : '공격'} 적중 · ${damage.toLocaleString('ko-KR')} 피해`);
 }
+
+$('#sound-toggle').addEventListener('click', () => parent.postMessage({ type:'hv-side-scroll:sound-toggle' }, '*'));
+$('#close-button').addEventListener('click', () => parent.postMessage({ type:'hv-side-scroll-test:close' }, '*'));
+$('#result-close').addEventListener('click', () => { result.hidden = true; resultDismissedFor = lastCompletion; });
+document.addEventListener('keydown', event => { if (event.key === 'Escape') parent.postMessage({ type:'hv-side-scroll-test:close' }, '*'); });
 
 window.addEventListener('message', event => {
   if (event.source !== parent || !event.data || typeof event.data !== 'object') return;
-  if (event.data.type === 'hv-side-scroll:asset' && typeof event.data.key === 'string') assets.set(event.data.key, String(event.data.src || ''));
-  if (event.data.type === 'hv-side-scroll:state') applyLiveState(event.data);
-  if (event.data.type === 'hv-side-scroll:events' && Array.isArray(event.data.events))
-    event.data.events.forEach(showLiveDamage);
+  const { type } = event.data;
+  if (type === 'hv-side-scroll:asset' && typeof event.data.key === 'string') assets.set(event.data.key, String(event.data.src || ''));
+  if (type === 'hv-side-scroll:state') applyState(event.data);
+  if (type === 'hv-side-scroll:events' && Array.isArray(event.data.events)) event.data.events.forEach(onEvent);
 });
 parent.postMessage({ type:'hv-side-scroll:ready' }, '*');
