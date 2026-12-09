@@ -1,6 +1,6 @@
 # 핸버스 횡스크롤
 
-HentaiVerse 전투 화면을 읽어 독립된 횡스크롤 관전 화면으로 그리는 Tampermonkey 사용자 스크립트입니다. 핸버스 전투 그래픽 스크립트는 필요하지 않습니다.
+HentaiVerse 전투 화면을 읽어 독립된 횡스크롤 관전 화면으로 그리는 Tampermonkey 사용자 스크립트입니다. [헨버스 전투 그래픽](https://github.com/Veylithra/hentaiverse-battle-graphics)의 횡스크롤 모드를 분리한 프로젝트이며, 전투 그래픽 스크립트 없이 단독으로 동작합니다.
 
 ## 현재 기능
 
@@ -17,7 +17,7 @@ HentaiVerse 전투 화면을 읽어 독립된 횡스크롤 관전 화면으로 �
 
 ## 설치
 
-1. `dist/HentaiVerse-Side-Scroll.user.js`를 Tampermonkey에 설치합니다.
+1. Tampermonkey가 설치된 브라우저에서 [핸버스 횡스크롤 설치](https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js)를 열고 설치를 누릅니다. 새 버전이 올라오면 Tampermonkey가 자동으로 업데이트합니다.
 2. HentaiVerse 페이지를 새로고침합니다.
 3. 전투 화면에서 오른쪽 위 `횡스크롤` 버튼을 누릅니다.
 4. 횡스크롤을 닫으면 JPX 조작부가 원래 자리로 돌아옵니다.

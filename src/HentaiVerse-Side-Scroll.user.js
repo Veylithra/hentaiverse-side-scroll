@@ -2,8 +2,11 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.2.0
+// @version      0.3.0
 // @description  HentaiVerse 독립 횡스크롤 전투 화면
+// @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
+// @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
+// @license      MIT
 // @match        https://hentaiverse.org/*
 // @match        https://*.hentaiverse.org/*
 // @run-at       document-end
@@ -188,10 +191,22 @@
   const damageAmount=/(?:for|causing|dealing|take|takes|suffer|suffers|lose|lost)\s+([\d,]+)(?:\s+additional)?(?:\s+points?\s+of)?(?:\s+([a-z]+))?\s+damage\b/i;
   const outgoingHit=/^(You (?:hit|crit(?:ically hit)?|counter(?:-attack)?|glance|strike)|.+?\s(?:hits|crits|blasts|glances|strikes|smashes|explodes\s+(?:on|against)))\s+(.+)$/i;
   const passiveTarget=/^(.+?)(?:,?\s+(?:partially )?resists,?\s+and)?\s+(?:(?:was|is)\s+(?:hit|crit(?:ically hit)?|glanced)(?:\s+by\s+.+)?|take|takes|suffer|suffers|lose|lost)$/i;
+  const effectTarget=/^(.+?)\s+(?:is|was)\s+.*\b(?:Bleeding Wound|Spreading Poison|Burning Soul)\b/i;
   const incomingHit=/^(?:.+?\s(?:attacks|hits|crits|critically hits|blasts|glances|strikes|slams|explodes\s+(?:on|against))\s+you\b|you\s+(?:take|suffer|are hit|are struck|lose|were hit|were struck)\b|you(?:'re| are)\s+(?:hit|struck|damaged)\b)/i;
+  // 헨버스 전투 그래픽에서 가져온 이름 정규화와 슬롯 표기 해석
+  function normalizeMonster(name) {
+    return String(name||'').normalize('NFKC').replace(/[‘’]/g,"'").trim().replace(/\s+/g,' ').toLowerCase().replace(/^(?:the|a|an)\s+/,'');
+  }
   function findTargetCard(target) {
-    const normalized=target.toLowerCase();
-    const cards=gameCards().map(card=>({card,name:nativeMonsterName(card).toLowerCase()})).filter(({name})=>name);
+    const explicitSlot=/^Monster\s+([A-Z]|1[0-2]|[1-9])(?:[\s:.)]|$)/i.exec(target) || /^\[([A-Z]|1[0-2]|[1-9])\](?:\s|$)/i.exec(target) || /\s+\(([A-Z])\)$/i.exec(target);
+    if(explicitSlot){
+      const key=explicitSlot[1].toUpperCase();
+      const index=/^\d+$/.test(key)?Number(key)-1:key.charCodeAt(0)-65;
+      const card=document.getElementById(`mkey_${index+1}`);
+      if(card) return card;
+    }
+    const normalized=normalizeMonster(target);
+    const cards=gameCards().filter(card=>!card.classList.contains('hv-battle-defeated')).map(card=>({card,name:normalizeMonster(nativeMonsterName(card))})).filter(({name})=>name);
     let matches=cards.filter(({name})=>name===normalized);
     if(!matches.length) matches=cards.filter(({name})=>name.includes(normalized)||normalized.includes(name));
     if(matches.length<2) return matches[0]?.card;
@@ -212,14 +227,16 @@
       const amount=damageAmount.exec(line);
       if(!amount) continue;
       const clause=line.slice(0,amount.index).trim();
-      if(incomingHit.test(clause)){
+      const verb=amount[0].split(/\s/,1)[0].toLowerCase();
+      if(incomingHit.test(clause)||incomingHit.test(`${clause} ${verb}`)){
         post('events',{events:[{kind:'player-hit',amount:amount[1],critical:/\b(?:crit\w*|blasts)\b/i.test(clause)}]});
         playCombatTone('incoming',amount[2]||'incoming'); continue;
       }
       const active=outgoingHit.exec(clause);
-      const passive=passiveTarget.exec(clause);
-      const target=(active?.[2] || passive?.[1] || '').replace(/[,:;]+$/,'').trim();
-      if(!target) continue;
+      const passive=passiveTarget.exec(verb==='for'?clause:`${clause} ${verb}`);
+      const effect=effectTarget.exec(clause);
+      const target=(active?.[2] || passive?.[1] || effect?.[1] || '').replace(/[,;]?\s+(?:causing|dealing)\s*$/i,'').replace(/[,:;]+$/,'').trim();
+      if(!target || /^(?:you|yourself)(?:\s|$)/i.test(target)) continue;
       const card=findTargetCard(target);
       if(card){ post('events',{events:[{kind:'monster-hit',id:card.id,amount:amount[1],critical:/\b(?:crit\w*|blasts)\b/i.test(clause),action:use?'skill':didAttack?'normal':'magic'}]}); playCombatTone('normal',amount[2]||''); }
     }
