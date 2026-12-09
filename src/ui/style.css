@@ -26,9 +26,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .hero.casting .hero-art{animation:heroCast .5s ease-out}
 .hero.hit{animation:heroHit .32s ease-out}
 .hero.hit .hero-art{filter:drop-shadow(0 4px 0 #0006) brightness(1.8) saturate(.3)}
-@keyframes heroLunge{0%{transform:none}40%{transform:translateX(34px) scale(1.03)}100%{transform:none}}
+@keyframes heroLunge{0%{transform:scale(var(--hero-scale,1))}40%{transform:translateX(34px) scale(calc(var(--hero-scale,1)*1.03))}100%{transform:scale(var(--hero-scale,1))}}
 @keyframes heroCast{0%{filter:drop-shadow(0 0 0 #ff7b2b)}40%{filter:drop-shadow(0 0 26px #ff7b2b) brightness(1.25)}100%{filter:drop-shadow(0 0 0 #ff7b2b)}}
-@keyframes heroHit{0%,100%{transform:none}30%{transform:translateX(-14px)}60%{transform:translateX(6px)}}
+@keyframes heroHit{0%,100%{transform:scale(var(--hero-scale,1))}30%{transform:translateX(-14px) scale(var(--hero-scale,1))}60%{transform:translateX(6px) scale(var(--hero-scale,1))}}
 .slash{position:absolute;left:62%;top:28%;width:260px;height:160px;opacity:0;pointer-events:none;background:radial-gradient(ellipse 60% 20% at 50% 50%,#fff 0,#ffb86b 30%,#ff5d1f66 55%,transparent 70%);transform:rotate(-12deg) scaleX(.2);transform-origin:0 50%}
 .hero.attacking .slash,.hero.casting .slash{animation:slash .32s ease-out}
 @keyframes slash{0%{opacity:0;transform:rotate(-12deg) scaleX(.2)}35%{opacity:1}100%{opacity:0;transform:rotate(-4deg) scaleX(1.3)}}
@@ -412,3 +412,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 #refresh-button.spinning{animation:spinR .8s linear infinite}
 @keyframes spinR{to{transform:rotate(360deg)}}
 #refresh-button:hover{transform:rotate(90deg);transition:transform .25s}
+
+/* 확대·축소해도 발이 바닥선에 고정되도록: 그림 아래 끝(발)을 기준으로 크기를 바꾼다 */
+.hero,.hero.attacking,.hero.hit,.hero.hurt{transform-origin:50% calc(100% - 18px)}
+.hero--small-set .hero-art{transform-origin:50% 100%}
+/* 캐릭터 크기를 바꿔도 체력바·이름표는 같은 크기 */
+.hero .unit-hp{transform:scale(calc(1 / var(--hero-scale,1)));transform-origin:50% 0}
+.hero .nameplate{transform:translateX(-50%) scale(calc(1 / var(--hero-scale,1)));transform-origin:50% 0}

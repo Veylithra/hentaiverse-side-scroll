@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.13.0
+// @version      0.14.0
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -142,7 +142,8 @@
       return { key:`named:${systemKey}`, rarity, card: NAMED.icon[systemKey] ? `named-icon:${systemKey}` : `card-elite:${systemKey}`, sizeClass: meta.size || 'M', aspect: meta.aspect || 1 };
     }
     const card = systemKey && CARD_ART.elite[systemKey] ? `card-elite:${systemKey}` : CARD_ART.normal[ordinary] ? `card-normal:${ordinary}` : '';
-    return { key:`ordinary:${ordinary}`, rarity, card };
+    const gm = NAMED.gmeta?.[ordinary];
+    return { key:`ordinary:${ordinary}`, rarity, card, sizeClass: gm?.size || '', aspect: gm?.aspect || 0 };
   }
   function assetSource(key) {
     if (key.startsWith('hero:')) { const [, st, ch, i] = key.split(':'); return HERO_PACKS[st]?.[ch]?.[+i] || ''; }

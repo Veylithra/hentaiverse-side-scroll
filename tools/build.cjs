@@ -8,6 +8,11 @@ const data = p => `data:${mime(p)};base64,${fs.readFileSync(path.join(root,p)).t
 const ordinary = JSON.parse(read('assets/monsters/ordinary.json'));
 // 오른쪽 몬스터 목록용: 원래 핸버스 그래픽 초상(일반 13 + 네임드 33)
 const cardArt = { normal: { ...ordinary }, elite: JSON.parse(read('assets/monsters/elite.json')) };
+// 일반 13종 몬스터 카드: 새 그림의 눈 부분 아이콘
+for (const key of Object.keys(cardArt.normal)) {
+  const icon = `assets/generated/general-icons/${key}.webp`;
+  if (fs.existsSync(path.join(root, icon))) cardArt.normal[key] = data(icon);
+}
 for (const key of Object.keys(ordinary)) {
   const file = `assets/generated/monster-${key}.webp`;
   if (fs.existsSync(path.join(root, file))) ordinary[key] = data(file);
@@ -36,7 +41,8 @@ const built = source
   .replace('__HVS_NAMED__', JSON.stringify((() => {
     const meta = JSON.parse(read('assets/generated/named-meta.json')), art = {}, icon = {};
     for (const k of Object.keys(meta)) { art[k] = data(`assets/generated/named/${k}.webp`); icon[k] = data(`assets/generated/named-icons/${k}.webp`); }
-    return { art, icon, meta };
+    const gmeta = fs.existsSync(path.join(root, 'assets/generated/general-meta.json')) ? JSON.parse(read('assets/generated/general-meta.json')) : {};
+    return { art, icon, meta, gmeta };
   })()))
   .replace('__HVS_CARD_ART__', JSON.stringify(cardArt))
   .replace('__HVS_SYSTEM_MONSTER_PORTRAITS__', JSON.stringify(JSON.parse(read('assets/monsters/system-map.json'))));

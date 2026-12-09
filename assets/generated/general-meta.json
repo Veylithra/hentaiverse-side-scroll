@@ -1,0 +1,54 @@
+{
+"sprite": {
+"size": "S",
+"aspect": 0.873
+},
+"arthropod": {
+"size": "M",
+"aspect": 1.092
+},
+"avion": {
+"size": "M",
+"aspect": 1.089
+},
+"beast": {
+"size": "M",
+"aspect": 1.286
+},
+"celestial": {
+"size": "M",
+"aspect": 1.194
+},
+"daimon": {
+"size": "M",
+"aspect": 1.089
+},
+"elemental": {
+"size": "M",
+"aspect": 1.308
+},
+"humanoid": {
+"size": "M",
+"aspect": 0.861
+},
+"mechanoid": {
+"size": "M",
+"aspect": 0.575
+},
+"reptilian": {
+"size": "M",
+"aspect": 1.442
+},
+"undead": {
+"size": "M",
+"aspect": 1.053
+},
+"dragonkin": {
+"size": "L",
+"aspect": 1.45
+},
+"giant": {
+"size": "L",
+"aspect": 1.144
+}
+}
