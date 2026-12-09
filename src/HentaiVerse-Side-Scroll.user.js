@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.5.0
+// @version      0.5.1
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -198,6 +198,25 @@
     }
     return spawned;
   }
+  // 전투 종료 창의 원래 '계속' 버튼(전투 마치기·다음 라운드)을 찾는다
+  function completionControl() {
+    const pane=document.getElementById('pane_completion');
+    if(!pane || !pane.getClientRects().length) return null;
+    const img=pane.querySelector('img[src*="finishbattle"],img[src*="nextround"],img[src*="continue"],img[src*="arenacontinue"]');
+    const target=img?.closest('[onclick],a[href],button') || img || pane.querySelector('[onclick],a[href],button,input[type="button"],input[type="submit"]');
+    if(!target) return null;
+    const src=img?.getAttribute('src')||'';
+    return { target, kind:/nextround|continue/i.test(src)?'next':'finish' };
+  }
+  function continueBattle() {
+    const control=completionControl();
+    // 다음 라운드면 화면을 그대로 두고, 전투가 끝나면 닫은 뒤 원래 버튼을 누른다
+    if(control?.kind==='next'){ control.target.click(); return; }
+    closeOverlay();
+    if(control){ control.target.click(); return; }
+    // 버튼을 못 찾으면 핸버스 메인으로 이동
+    location.href=location.origin+(/^\/isekai(?:\/|$)/i.test(location.pathname)?'/isekai/':'/');
+  }
   function readBattleState(rows) {
     const cards = gameCards();
     const spawned = parseSpawnedMonsters(rows);
@@ -219,7 +238,8 @@
     return {
       type:'hv-side-scroll:state', battleActive:cards.length > 0, playerTurn:/^ready\b/i.test(clock), clock,
       ...readRound(rows), player:{name:'불법사',artKey:'player',...readVitals()}, monsters,
-      completion:completion?.getClientRects().length ? completion.innerText.trim().replace(/\s+/g,' ').slice(0,240) : '',
+      completion:completion?.getClientRects().length ? completion.innerText.trim().replace(/\s+/g,' ').slice(0,240) || '전투 종료' : '',
+      completionAction:completionControl()?.kind || '',
       battleType:/isekai/i.test(location.pathname) ? 'Isekai' : 'HentaiVerse', soundEnabled:settings.sound,
     };
   }
@@ -354,6 +374,7 @@
     if(event.source!==frame?.contentWindow||!event.data||typeof event.data!=='object') return;
     if(event.data.type==='hv-side-scroll:ready') onFrameLoad();
     if(event.data.type==='hv-side-scroll-test:close') closeOverlay();
+    if(event.data.type==='hv-side-scroll:continue') { continueBattle(); return; }
     if(event.data.type==='hv-side-scroll:sound-toggle'){settings.sound=!settings.sound;saveSettings();sync();}
   }
   function openOverlay(){

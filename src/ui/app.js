@@ -190,6 +190,7 @@ function applyState(state) {
       setText($('#result-title'), /defeat|lose|fled|패배/i.test(state.completion) ? '전투 종료' : '승리!');
       setText($('#result-text'), state.completion);
     }
+    setText($('#result-close'), state.completionAction === 'next' ? '다음 라운드' : '전투 마치기');
     result.hidden = false;
   } else if (!state.completion) {
     result.hidden = true;
@@ -282,7 +283,9 @@ function onEvent(event) {
 
 $('#sound-toggle').addEventListener('click', () => parent.postMessage({ type:'hv-side-scroll:sound-toggle' }, '*'));
 $('#close-button').addEventListener('click', () => parent.postMessage({ type:'hv-side-scroll-test:close' }, '*'));
-$('#result-close').addEventListener('click', () => { result.hidden = true; resultDismissedFor = lastCompletion; });
+// 결과창 버튼은 핸버스의 원래 '계속' 버튼을 눌러 다음 라운드나 메인으로 넘어간다
+$('#result-close').addEventListener('click', () => { result.hidden = true; resultDismissedFor = lastCompletion; parent.postMessage({ type:'hv-side-scroll:continue' }, '*'); });
+document.addEventListener('keydown', event => { if (!result.hidden && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); $('#result-close').click(); } });
 document.addEventListener('keydown', event => { if (event.key === 'Escape') parent.postMessage({ type:'hv-side-scroll-test:close' }, '*'); });
 
 window.addEventListener('message', event => {
