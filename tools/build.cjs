@@ -31,7 +31,7 @@ html = html.replace('<link rel="stylesheet" href="style.css">', `<style>\n${css}
 const source = read('src/HentaiVerse-Side-Scroll.user.js');
 const built = source
   .replace('__HVS_UI_DOCUMENT__', JSON.stringify(html))
-  .replace('__HVS_PLAYER_ART__', JSON.stringify(data('assets/characters/fire-mage.png')))
+  .replace('__HVS_HERO_PACKS__', JSON.stringify(Object.fromEntries(['mob','hanrorong','subculture'].map(k => [k, JSON.parse(read(`assets/characters/packs/${k}.json`))]))))
   .replace('__HVS_MONSTER_PORTRAITS__', JSON.stringify({ordinary,elite:{}}))
   .replace('__HVS_CARD_ART__', JSON.stringify(cardArt))
   .replace('__HVS_SYSTEM_MONSTER_PORTRAITS__', JSON.stringify(JSON.parse(read('assets/monsters/system-map.json'))));

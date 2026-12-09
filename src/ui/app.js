@@ -298,7 +298,8 @@ function applyState(state) {
   soundEnabled = state.soundEnabled !== false;
   updateSoundHint();
   if (state.player?.name) { setText($('#hero-name'), state.player.name); setText(hero.querySelector('.nameplate'), state.player.name); }
-  if (state.player?.art && heroArt.getAttribute('src') !== state.player.art) { heroArt.src = state.player.art; heroFace.src = state.player.art; }
+  if (state.player?.frameKeys) setHeroFrames(state.player.frameKeys, state.player.hp?.ratio);
+  if (state.heroOptions) renderHeroOptions(state.heroOptions, state.heroSetting || {});
   setVital('#vital-hp', state.player?.hp);
   setVital('#vital-mp', state.player?.mp);
   setVital('#vital-sp', state.player?.sp);
@@ -396,10 +397,35 @@ function bumpCombo() {
 }
 let lastAction = 'attack';
 
+// ── 캐릭터 프레임: 1·2 대기, 3 스킬, 4 피격, 5·6 패배 직전(체력 30% 이하) ──
+let heroKeys = [], heroWounded = false, heroMode = 'idle', heroTick = 0, heroModeUntil = 0, heroKeySig = '';
+const heroSrc = i => assets.get(heroKeys[Math.min(i, heroKeys.length - 1)]) || '';
+function setHeroFrames(keys, hpRatio) {
+  const sig = keys.join('|');
+  if (sig !== heroKeySig) { heroKeySig = sig; heroKeys = keys; heroTick = 0; hero.classList.toggle('hero--small-set', keys.length < 6); }
+  heroWounded = Number.isFinite(hpRatio) && hpRatio <= .3 && heroKeys.length >= 6;
+  const face = heroSrc(0); if (face && heroFace.getAttribute('src') !== face) heroFace.src = face;
+  drawHero();
+}
+function drawHero() {
+  if (!heroKeys.length) return;
+  const six = heroKeys.length >= 6;
+  if (heroMode !== 'idle' && performance.now() > heroModeUntil) heroMode = 'idle';
+  let i;
+  if (heroMode === 'skill') i = 2;
+  else if (heroMode === 'hit') i = six ? 3 : 1;
+  else i = heroWounded ? 4 + (heroTick % 2) : (heroTick % 2);
+  const src = heroSrc(i);
+  if (src && heroArt.getAttribute('src') !== src) heroArt.src = src;
+}
+function heroPose(mode, ms) { heroMode = mode; heroModeUntil = performance.now() + ms; drawHero(); setTimeout(drawHero, ms + 20); }
+setInterval(() => { heroTick++; drawHero(); }, 480);
+
 // ── 역동적인 몬스터: 가끔 점프하고, 불법사에게 돌진해 부딪히면 튕겨 나간다 ──
 const busy = new WeakSet();
 function heroHurt() {
   restart(hero, 'hurt', 420);
+  heroPose('hit', 380);
 }
 function hop(el, height = 34) {
   if (busy.has(el)) return;
@@ -557,6 +583,20 @@ function renderBuffs(list) {
     return el;
   }));
 }
+// 캐릭터 스타일·캐릭터 선택
+let heroOptSig = '';
+function renderHeroOptions(options, current) {
+  const sig = JSON.stringify([options.map(o => [o.k, o.chars.length]), current.style, current.char]);
+  if (sig === heroOptSig) return;
+  heroOptSig = sig;
+  const st = $('#hero-style'), ch = $('#hero-char');
+  st.replaceChildren(...options.map(o => new Option(o.label, o.k, false, o.k === current.style)));
+  const pack = options.find(o => o.k === current.style) || options[0];
+  ch.replaceChildren(new Option('자동 (JPX 직업)', 'auto'), ...pack.chars.map(c => new Option(c.label, c.id)));
+  ch.value = pack.chars.some(c => c.id === current.char) ? current.char : 'auto';
+}
+$('#hero-style').addEventListener('change', e => parent.postMessage({ type:'hv-side-scroll:setting', key:'heroStyle', value:e.target.value }, '*'));
+$('#hero-char').addEventListener('change', e => parent.postMessage({ type:'hv-side-scroll:setting', key:'heroChar', value:e.target.value }, '*'));
 // 설정 패널
 let settingsDragging = false;
 $('#settings-button').addEventListener('click', () => {
@@ -597,6 +637,7 @@ function renderQuickbar(list) {
 function onEvent(event) {
   if (event.kind === 'player-action') {
     lastAction = event.action;
+    heroPose('skill', event.action === 'skill' ? 620 : 420);
     if (event.action === 'skill') {
       restart(hero, 'casting', 560);
       const p = centerOf(heroArt, .5, .95);

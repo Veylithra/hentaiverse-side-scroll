@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.10.0
+// @version      0.11.0
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -19,7 +19,10 @@
   window.__hentaiVerseSideScroll = true;
 
   const UI_DOCUMENT = __HVS_UI_DOCUMENT__;
-  const PLAYER_ART = __HVS_PLAYER_ART__;
+  const HERO_PACKS = __HVS_HERO_PACKS__; // 캐릭터 스타일: mob(모브, 기본) · hanrorong(핸로롱) · subculture(서브컬처)
+  const HERO_STYLES = [['mob','모브'],['hanrorong','핸로롱'],['subculture','서브컬처']];
+  const JOB_LABELS = { 'saint':'성녀', 'dark-witch':'암흑 마녀', 'fire-mage':'불 마법사', 'lightning-mage':'전기 마법사', 'ice-mage':'얼음 마법사', 'wind-mage':'바람 마법사',
+    'shield-knight':'검방 전사', 'katana-warrior':'양손 카타나 전사', 'dagger-rogue':'쌍수 단검 도적', 'mace-warrior':'양손 메이스 전사', 'witch':'불법사' };
   const MONSTER_PORTRAITS = __HVS_MONSTER_PORTRAITS__;
   const SYSTEM_MONSTER_PORTRAITS = __HVS_SYSTEM_MONSTER_PORTRAITS__;
   const CARD_ART = __HVS_CARD_ART__; // 오른쪽 몬스터 목록에 쓰는 원래 핸버스 그래픽 초상
@@ -39,10 +42,11 @@
 
   function readSettings() {
     const clamp=(v,lo,hi,d)=>Number.isFinite(+v)?Math.min(hi,Math.max(lo,+v)):d;
-    try { const o=JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); return { sound:o.sound !== false, monsterScale:clamp(o.monsterScale,.5,3,1), heroScale:clamp(o.heroScale,.5,2,1) }; }
-    catch { return { sound:true, monsterScale:1, heroScale:1 }; }
+    const style=v=>HERO_PACKS[v]?v:'mob';
+    try { const o=JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); return { sound:o.sound !== false, monsterScale:clamp(o.monsterScale,.5,3,1), heroScale:clamp(o.heroScale,.5,2,1), heroStyle:style(o.heroStyle), heroChar:typeof o.heroChar==='string'?o.heroChar:'auto' }; }
+    catch { return { sound:true, monsterScale:1, heroScale:1, heroStyle:'mob', heroChar:'auto' }; }
   }
-  function saveSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }
+  function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {} }
   function ensureAudio() {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
@@ -138,7 +142,7 @@
     return { key:`ordinary:${ordinary}`, rarity, card };
   }
   function assetSource(key) {
-    if (key === 'player') return PLAYER_ART;
+    if (key.startsWith('hero:')) { const [, st, ch, i] = key.split(':'); return HERO_PACKS[st]?.[ch]?.[+i] || ''; }
     const [group, name] = key.split(':');
     if (group === 'card-elite') return CARD_ART.elite[name] || '';
     if (group === 'card-normal') return CARD_ART.normal[name] || '';
@@ -159,6 +163,73 @@
     return { round:shownRound, total:shownTotal };
   }
   // 플레이어 체력·마나·스피릿 (헨버스 전투 그래픽의 읽기 방식을 단순화)
+  // ── JPX 전투 스타일 → 직업 (핸버스 전투 그래픽과 같은 규칙) ──
+  let legacyStyleRow, lastStyleSearch = -Infinity;
+  const visibleStyle = /(?:(?:Battle|Fighting)\s*style|전투\s*(?:스타일|방식))\s*[:：]\s*([^\r\n]+)/i;
+  function readJpxStyle() {
+    const row = document.querySelector('[data-row-id="battleStyle"]') ?? document.querySelector('[data-row-id="battleMode"]') ??
+      [...document.querySelectorAll('.jpx-widget-info-row')].find(item => /^(?:(?:battle|fighting)\s*)?style$/i.test(item.querySelector('.jpx-widget-info-label')?.textContent.trim() ?? ''));
+    if (row) { const v = row.querySelector('.jpx-widget-info-value')?.textContent.trim() || visibleStyle.exec(row.textContent)?.[1]?.trim(); if (v) return v; }
+    if (!legacyStyleRow?.isConnected && performance.now() - lastStyleSearch >= 1000) {
+      lastStyleSearch = performance.now();
+      const roots = [document.body, ...[...document.querySelectorAll('*')].map(e => e.shadowRoot).filter(Boolean)];
+      outer: for (const root of roots) {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (!/^(?:(?:Battle|Fighting)\s*style|전투\s*(?:스타일|방식))\s*[:：]/i.test(node.data.trim())) continue;
+          if (node.parentElement?.closest('#textlog, script, style')) continue;
+          legacyStyleRow = [node.parentElement, node.parentElement?.parentElement].find(c => c?.textContent.length < 150 && visibleStyle.test(c.textContent));
+          if (legacyStyleRow) break outer;
+        }
+      }
+    }
+    return legacyStyleRow?.isConnected ? visibleStyle.exec(legacyStyleRow.textContent)?.[1]?.trim() : undefined;
+  }
+  const weaponKey = `hvss-weapon:${REALM}`;
+  function readTwoHandedWeapon() {
+    const set = document.querySelector('#eqsb > .eqb');
+    if (set) {
+      const w = set.textContent;
+      const fam = /\bmace\b|메이스/i.test(w) ? 'mace-warrior' : /\b(?:katana|longsword|estoc|scythe|swordchucks)\b|카타나|양손검/i.test(w) ? 'katana-warrior' : '';
+      try { sessionStorage.setItem(weaponKey, fam); } catch {}
+      return fam;
+    }
+    try { return sessionStorage.getItem(weaponKey); } catch {}
+  }
+  function jobForStyle(style) {
+    if (!style) return;
+    const n = String(style).replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').replace(/[^a-z0-9가-힣]+/gi, ' ').trim().toLowerCase().replace(/\s+/g, ' ')
+      .replace(/\b(?:general|arena|encounter|colosseum|battle\s*1000|item|tower|grindfest)\b/g, ' ').trim().replace(/\s+/g, ' ');
+    if (/\b(?:mage|wizard|staff)\b|마법사|스태프|지팡이/i.test(n)) {
+      if (/\b(?:holy|divine)\b|신성|성속성/i.test(n)) return 'saint';
+      if (/\b(?:dark|darkness|shadow)\b|암흑|어둠/i.test(n)) return 'dark-witch';
+      if (/\b(?:fire|flame|fiery)\b|화염|불속성/i.test(n)) return 'fire-mage';
+      if (/\b(?:electric|elec|lightning|thunder)\b|전기|번개/i.test(n)) return 'lightning-mage';
+      if (/\b(?:wind|air|aero)\b|바람/i.test(n)) return 'wind-mage';
+      if (/\b(?:cold|ice|frost)\b|냉기|얼음/i.test(n)) return 'ice-mage';
+      return 'saint';
+    }
+    if (/^(?:one handed|1h)(?: mage)?$/.test(n)) return n === 'one handed' ? 'shield-knight' : 'saint';
+    if (/^(?:two handed|2h)(?: mage)?$/.test(n)) return n === 'two handed' ? (readTwoHandedWeapon() || 'saint') : 'saint';
+    if (/^(?:dual wield(?:ing)?|dw)(?: mage)?$/.test(n)) return /^dual wield/.test(n) ? 'dagger-rogue' : 'saint';
+    if (/^(?:niten ichiryu|ni)(?: mage)?$/.test(n)) return n === 'niten ichiryu' ? 'katana-warrior' : 'saint';
+    if (/\bmace\b|메이스/i.test(n)) return 'mace-warrior';
+    if (/\bkatana\b|카타나|이천일류/i.test(n)) return 'katana-warrior';
+    if (/\b(?:one handed|1h)\b|\bshield\b|한손|검방/i.test(n)) return 'shield-knight';
+    if (/\b(?:two handed|2h)\b|양손/i.test(n)) return readTwoHandedWeapon() || 'saint';
+    if (/\bunarmed\b/i.test(n)) return 'saint';
+  }
+  // 선택한 스타일에서 보여 줄 캐릭터: 수동 선택이 있으면 그것, 없으면 JPX 직업
+  function heroChoice() {
+    const style = HERO_PACKS[settings.heroStyle] ? settings.heroStyle : 'mob';
+    const pack = HERO_PACKS[style];
+    let id = settings.heroChar !== 'auto' && pack[settings.heroChar] ? settings.heroChar : '';
+    const job = jobForStyle(readJpxStyle()) || 'saint';
+    if (!id) id = style === 'subculture' ? (/mage|witch/.test(job) && job !== 'saint' ? 'witch' : 'saint') : (pack[job] ? job : Object.keys(pack)[0]);
+    const count = pack[id].length;
+    return { style, id, job, name: JOB_LABELS[id] || id, frames: Array.from({ length: count }, (_, i) => `hero:${style}:${id}:${i}`),
+      options: HERO_STYLES.map(([k, label]) => ({ k, label, chars: Object.keys(HERO_PACKS[k] || {}).map(c => ({ id: c, label: JOB_LABELS[c] || c })) })) };
+  }
   function readVitals() {
     const pane=document.getElementById('pane_vitals');
     if(!pane) return {};
@@ -353,7 +424,7 @@
     const completion = document.querySelector('#pane_completion');
     return {
       type:'hv-side-scroll:state', battleActive:cards.length > 0, playerTurn:false, clock,
-      ...readRound(rows), player:{name:'불법사',artKey:'player',...readVitals()}, monsters,
+      ...readRound(rows), player:(()=>{const h=heroChoice();return {name:h.name,style:h.style,char:h.id,job:h.job,frameKeys:h.frames,...readVitals()};})(), heroOptions:heroChoice().options, heroSetting:{style:settings.heroStyle,char:settings.heroChar}, monsters,
       completion:readCompletion(cards.length>0),
       completionAction:completionControl()?.kind || '',
       encounter:readEncounterClock(), stamina:readStamina(), commands:readCommands(),
@@ -373,7 +444,7 @@
     if (latestState.round && latestState.round !== lastSoundRound) { if (lastSoundRound) sfx('round'); lastSoundRound = latestState.round; }
     hpDrop = new Map(latestState.monsters.map(m => [m.id, Number.isFinite(lastHp.get(m.id)) && Number.isFinite(m.hp) ? lastHp.get(m.id) - m.hp : 0]));
     lastHp = new Map(latestState.monsters.map(m => [m.id, m.hp]));
-    sendAsset('player');
+    (latestState.player?.frameKeys || []).forEach(sendAsset);
     latestState.monsters.forEach(m => { sendAsset(m.portraitKey); sendAsset(m.cardKey); });
     const signature = JSON.stringify(latestState);
     if (signature !== lastPostedSignature) { lastPostedSignature = signature; post('state', latestState); }
@@ -710,6 +781,8 @@
     if(event.data.type==='hv-side-scroll:setting'){ const k=event.data.key, v=+event.data.value;
       if(k==='monsterScale'&&Number.isFinite(v)) settings.monsterScale=Math.min(3,Math.max(.5,v));
       if(k==='heroScale'&&Number.isFinite(v)) settings.heroScale=Math.min(2,Math.max(.5,v));
+      if(k==='heroStyle'&&HERO_PACKS[event.data.value]) { settings.heroStyle=event.data.value; settings.heroChar='auto'; }
+      if(k==='heroChar'&&typeof event.data.value==='string') settings.heroChar=event.data.value;
       saveSettings(); sync(); return; }
     if(event.data.type==='hv-side-scroll:sound-toggle'){settings.sound=!settings.sound;saveSettings();sync();}
   }
