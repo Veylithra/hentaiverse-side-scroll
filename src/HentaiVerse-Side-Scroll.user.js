@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.8.0
+// @version      0.9.0
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -37,8 +37,9 @@
   const seenCombatEvents = new Set();
 
   function readSettings() {
-    try { return { sound: JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}').sound !== false }; }
-    catch { return { sound:true }; }
+    const clamp=(v,lo,hi,d)=>Number.isFinite(+v)?Math.min(hi,Math.max(lo,+v)):d;
+    try { const o=JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); return { sound:o.sound !== false, monsterScale:clamp(o.monsterScale,.5,3,1), heroScale:clamp(o.heroScale,.5,2,1) }; }
+    catch { return { sound:true, monsterScale:1, heroScale:1 }; }
   }
   function saveSettings() { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); }
   function ensureAudio() {
@@ -297,6 +298,18 @@
     const host=liftJpx(); if(!host) return null;
     return {view:jpxView};
   }
+  // 버프(효과) 아이콘: #pane_effects 의 이미지와 남은 턴
+  function readBuffs(){
+    const pane=document.getElementById('pane_effects'); if(!pane) return [];
+    return [...pane.querySelectorAll('img')].slice(0,24).map(img=>{
+      const hover=img.getAttribute('onmouseover')||img.parentElement?.getAttribute('onmouseover')||'';
+      const args=[...hover.matchAll(/'([^']*)'|"([^"]*)"|([\d.]+)/g)].map(m=>m[1]??m[2]??m[3]);
+      const name=args[0]||img.title||img.alt||'';
+      const last=/,\s*(?:'([^']*)'|"([^"]*)"|([\d.]+))\s*\)\s*;?\s*$/.exec(hover);
+      const turns=last?(last[1]??last[2]??last[3]):'';
+      return {src:img.src,name,turns:/^\d+(\.\d+)?$/.test(turns)?String(Math.round(+turns)):(/autocast|permanent/i.test(turns)?'∞':'')};
+    });
+  }
   function dockHeight(){
     const h=0;
     document.documentElement.style.setProperty('--hvss-dock',`${h}px`);
@@ -326,7 +339,7 @@
       completion:readCompletion(cards.length>0),
       completionAction:completionControl()?.kind || '',
       encounter:readEncounterClock(), stamina:readStamina(), commands:readCommands(),
-      quick:quickSlots().map(q=>({src:q.src,title:q.title})), menuOpen:raiseMenus(), dock:dockHeight(), jpx:jpxStatus(), jpxPanel:jpxPanelBox(),
+      quick:quickSlots().map(q=>({src:q.src,title:q.title})), menuOpen:raiseMenus(), dock:dockHeight(), jpx:jpxStatus(), jpxPanel:jpxPanelBox(), buffs:readBuffs(), scale:{monster:settings.monsterScale, hero:settings.heroScale},
       battleType:REALM_LABEL, realm:REALM, soundEnabled:settings.sound,
     };
   }
@@ -677,6 +690,10 @@
     if(event.data.type==='hv-side-scroll:jpx-rect') { const r=event.data; jpxRect={x:+r.x||0,y:+r.y||0,w:+r.w||0,h:+r.h||0}; liftJpx(); return; }
     if(event.data.type==='hv-side-scroll:quick') { clickNative(quickSlots()[Number(event.data.index)]?.slot); return; }
     if(event.data.type==='hv-side-scroll:target') { const card=document.getElementById(String(event.data.id)); if(card&&/^mkey_\d+$/.test(card.id)) clickNative(card); return; }
+    if(event.data.type==='hv-side-scroll:setting'){ const k=event.data.key, v=+event.data.value;
+      if(k==='monsterScale'&&Number.isFinite(v)) settings.monsterScale=Math.min(3,Math.max(.5,v));
+      if(k==='heroScale'&&Number.isFinite(v)) settings.heroScale=Math.min(2,Math.max(.5,v));
+      saveSettings(); sync(); return; }
     if(event.data.type==='hv-side-scroll:sound-toggle'){settings.sound=!settings.sound;saveSettings();sync();}
   }
   function openOverlay(){

@@ -49,7 +49,7 @@ let entryQueue = 0;       // 하나씩 등장시키기 위한 대기 순번
 let entryClock = 0;
 const ENTRY_GAP = 650;    // 몬스터 사이 등장 간격(ms)
 
-const ENEMY_SCALE = 3;    // 몬스터 크기 배율 (요청: 높이 3배)
+let ENEMY_SCALE = 1;    // 몬스터 크기 배율 (설정에서 조절)
 function enemySize(count) {
   const area = enemiesEl.clientWidth || stage.clientWidth * .58;
   const base = Math.max(64, Math.min(200, area / (1 + Math.max(0, count - 1) * .55)));
@@ -236,6 +236,16 @@ function applyState(state) {
     button.classList.toggle('is-active', Boolean(cmd.active));
   }
   renderQuickbar(state.quick || []);
+  renderBuffs(state.buffs || []);
+  // 설정: 몬스터·캐릭터 크기
+  const sc = state.scale || {};
+  const ms = Number(sc.monster) || 1, hs = Number(sc.hero) || 1;
+  if (ms !== ENEMY_SCALE) { ENEMY_SCALE = ms; }
+  app.style.setProperty('--hero-scale', hs);
+  if (!settingsDragging) {
+    $('#monster-scale').value = Math.round(ms * 100); setText($('#monster-scale-text'), `${Math.round(ms * 100)}%`);
+    $('#hero-scale').value = Math.round(hs * 100); setText($('#hero-scale-text'), `${Math.round(hs * 100)}%`);
+  }
   // 큰 JPX 버튼: 수동/자동과 네트워크 지연(ms)
   const jpx = state.jpx;
   const jb = $('#jpx-main');
@@ -473,6 +483,41 @@ function playSfx(name, opts = {}) {
     case 'round': [523, 659, 784, 1047].forEach((f, k) => tone('square', f, f, t + k * .07, .12, .07)); break;
   }
 }
+
+let buffSignature = '';
+function renderBuffs(list) {
+  const sig = JSON.stringify(list);
+  if (sig === buffSignature) return;
+  buffSignature = sig;
+  $('#buffs').replaceChildren(...list.map(b => {
+    const el = document.createElement('div');
+    el.className = 'buff'; el.title = b.name || '';
+    const img = document.createElement('img'); img.src = b.src; img.alt = ''; img.referrerPolicy = 'no-referrer';
+    const t = document.createElement('span'); t.textContent = b.turns || '';
+    el.append(img, t);
+    return el;
+  }));
+}
+// 설정 패널
+let settingsDragging = false;
+$('#settings-button').addEventListener('click', () => {
+  const panel = $('#settings-panel'); panel.hidden = !panel.hidden;
+  $('#settings-button').setAttribute('aria-expanded', String(!panel.hidden));
+});
+for (const [id, key] of [['monster-scale', 'monsterScale'], ['hero-scale', 'heroScale']]) {
+  const input = $(`#${id}`);
+  input.addEventListener('input', () => {
+    settingsDragging = true;
+    setText($(`#${id}-text`), `${input.value}%`);
+    if (key === 'heroScale') app.style.setProperty('--hero-scale', input.value / 100);
+    else { ENEMY_SCALE = input.value / 100; }
+    parent.postMessage({ type:'hv-side-scroll:setting', key, value: input.value / 100 }, '*');
+  });
+  input.addEventListener('change', () => { settingsDragging = false; });
+}
+$('#settings-reset').addEventListener('click', () => {
+  for (const key of ['monsterScale', 'heroScale']) parent.postMessage({ type:'hv-side-scroll:setting', key, value: 1 }, '*');
+});
 
 let quickSignature = '';
 function renderQuickbar(list) {
