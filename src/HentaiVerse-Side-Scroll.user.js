@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.7.2
+// @version      0.8.0
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -295,7 +295,7 @@
   }
   function jpxPanelBox(){
     const host=liftJpx(); if(!host) return null;
-    const r=host.getBoundingClientRect(); return {w:Math.round(r.width),h:Math.round(r.height)};
+    return {view:jpxView};
   }
   function dockHeight(){
     const h=0;
@@ -519,6 +519,12 @@
     }
   }
   let jpxHost=null, jpxHostStyle=null;
+  // 'embed': JPX의 Manual/Auto 글자만 잘라 투명하게 우리 큰 버튼 위에 겹친다(보이는 건 우리 버튼, 클릭은 진짜 JPX)
+  // 'full' : 원래 JPX 창 전체를 행동 버튼 위쪽에 보여 준다(Open stats/settings 용)
+  let jpxView='embed', jpxRect=null;
+  // 섀도 DOM 경계를 넘어 조상 관계를 확인
+  function inside(host,el){ for(let cur=el;cur;cur=cur.parentElement||(cur.getRootNode&&cur.getRootNode().host)||null){ if(cur===host) return true; } return false; }
+  function setImp(el,k,v){ if(el.style.getPropertyValue(k)!==v||el.style.getPropertyPriority(k)!=='important') el.style.setProperty(k,v,'important'); }
   function liftJpx(){
     const node=findJpxText();
     const host=node?outerHost(node.parentElement):null;
@@ -526,15 +532,36 @@
     if(!host||host.id==='csp'||host.closest?.('#csp')) return null;
     if(host!==jpxHost){
       jpxHost=host; jpxHostStyle=host.getAttribute('style');
+      host.addEventListener('pointerdown',()=>{ if(jpxView==='embed') post('jpx-press'); },true);
     }
-    const set=(k,v)=>{ if(host.style.getPropertyValue(k)!==v||host.style.getPropertyPriority(k)!=='important') host.style.setProperty(k,v,'important'); };
-    set('position','fixed'); set('right','calc(env(safe-area-inset-right) + 18px)'); set('bottom','calc(env(safe-area-inset-bottom) + 18px)');
-    set('left','auto'); set('top','auto'); set('z-index','2147483647'); set('margin','0');
-    set('border-radius','16px'); set('overflow','hidden'); set('box-shadow','0 0 0 3px #ffd36a, 0 12px 30px #000c');
+    jpxStatus();
+    const target=jpxModeEl;
+    setImp(host,'position','fixed'); setImp(host,'z-index','2147483647'); setImp(host,'margin','0');
+    if(jpxView==='embed' && jpxRect && target && inside(host,target)){
+      // 변환 없는 상태에서 글자 위치를 잰 뒤, 그 글자가 우리 버튼을 꼭 덮도록 늘리고 옮긴다
+      for(const k of ['transform','clip-path','opacity']) host.style.removeProperty(k);
+      setImp(host,'left','0px'); setImp(host,'top','0px'); setImp(host,'right','auto'); setImp(host,'bottom','auto');
+      setImp(host,'box-shadow','none'); setImp(host,'border-radius','0');
+      const hr=host.getBoundingClientRect(), tr=target.getBoundingClientRect();
+      if(tr.width<2||tr.height<2) return host;
+      const lx=tr.left-hr.left, ly=tr.top-hr.top;
+      const sx=jpxRect.w/tr.width, sy=jpxRect.h/tr.height;
+      setImp(host,'transform-origin','0 0');
+      setImp(host,'transform',`translate(${jpxRect.x-lx*sx}px, ${jpxRect.y-ly*sy}px) scale(${sx}, ${sy})`);
+      setImp(host,'clip-path',`inset(${ly}px ${Math.max(0,hr.width-lx-tr.width)}px ${Math.max(0,hr.height-ly-tr.height)}px ${lx}px)`);
+      setImp(host,'opacity','0.01');   // 거의 투명: 보이지 않지만 진짜 클릭은 받는다
+      setImp(host,'cursor','pointer');
+    } else {
+      for(const k of ['transform','clip-path','opacity','transform-origin','left','top']) host.style.removeProperty(k);
+      setImp(host,'right','calc(env(safe-area-inset-right) + 18px)'); setImp(host,'bottom','calc(env(safe-area-inset-bottom) + 250px)');
+      setImp(host,'left','auto'); setImp(host,'top','auto');
+      setImp(host,'border-radius','14px'); setImp(host,'overflow','hidden'); setImp(host,'box-shadow','0 0 0 3px #ffd36a, 0 12px 30px #000c');
+    }
     return host;
   }
   function dropJpx(){
     if(!jpxHost) return;
+    jpxView='embed';
     if(jpxHostStyle===null) jpxHost.removeAttribute('style'); else jpxHost.setAttribute('style',jpxHostStyle);
     jpxHost=null; jpxHostStyle=null;
   }
@@ -646,7 +673,8 @@
     if(event.data.type==='hv-side-scroll:continue') { continueBattle(); return; }
     if(event.data.type==='hv-side-scroll:command') { runCommand(String(event.data.key)); return; }
     if(event.data.type==='hv-side-scroll:jpx-toggle') { toggleJpx(); return; }
-    if(event.data.type==='hv-side-scroll:jpx-panel') { const panel=jpxBar; if(panel){ panel.style.display=panel.style.display==='none'?'':'none'; } return; }
+    if(event.data.type==='hv-side-scroll:jpx-panel') { jpxView=jpxView==='embed'?'full':'embed'; liftJpx(); scheduleSync(); return; }
+    if(event.data.type==='hv-side-scroll:jpx-rect') { const r=event.data; jpxRect={x:+r.x||0,y:+r.y||0,w:+r.w||0,h:+r.h||0}; liftJpx(); return; }
     if(event.data.type==='hv-side-scroll:quick') { clickNative(quickSlots()[Number(event.data.index)]?.slot); return; }
     if(event.data.type==='hv-side-scroll:target') { const card=document.getElementById(String(event.data.id)); if(card&&/^mkey_\d+$/.test(card.id)) clickNative(card); return; }
     if(event.data.type==='hv-side-scroll:sound-toggle'){settings.sound=!settings.sound;saveSettings();sync();}

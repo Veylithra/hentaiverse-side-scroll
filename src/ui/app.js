@@ -239,11 +239,11 @@ function applyState(state) {
   // 큰 JPX 버튼: 수동/자동과 네트워크 지연(ms)
   const jpx = state.jpx;
   const jb = $('#jpx-main');
-  // 진짜 JPX 창이 오른쪽 아래에 떠 있으면 우리 큰 버튼은 숨기고 그 자리를 비워 둔다(직접 누르기)
-  const lifted = state.jpxPanel;
-  app.classList.toggle('jpx-lifted', Boolean(lifted));
-  if (lifted) { app.style.setProperty('--jpx-w', `${lifted.w}px`); app.style.setProperty('--jpx-h', `${lifted.h}px`); }
-  jb.hidden = !jpx || Boolean(lifted); $('#jpx-panel').hidden = true;
+  // 진짜 JPX 글자가 이 버튼 위에 투명하게 겹쳐 있어서, 이 버튼을 누르면 실제로 JPX가 눌린다
+  const panelOpen = state.jpxPanel?.view === 'full';
+  jb.hidden = !jpx; $('#jpx-panel').hidden = !state.jpxPanel;
+  setText($('#jpx-panel span'), panelOpen ? 'JPX 창 닫기' : 'JPX 창');
+  reportJpxRect();
   if (jpx) {
     const mode = /AUTO/.test(jpx.mode) ? 'AUTO' : /MANUAL/.test(jpx.mode) ? 'MANUAL' : 'JPX';
     setText($('#jpx-mode'), mode);
@@ -530,7 +530,21 @@ function onEvent(event) {
 
 // 행동 버튼과 몬스터 클릭은 핸버스의 원래 버튼·몬스터 카드를 누른다
 document.querySelectorAll('.act[data-cmd]').forEach(button => button.addEventListener('click', () => parent.postMessage({ type:'hv-side-scroll:command', key:button.dataset.cmd }, '*')));
+// JPX가 없을 때만 우리 버튼 클릭을 쓴다(있으면 진짜 JPX 글자가 위에 겹쳐 직접 눌린다)
 $('#jpx-main').addEventListener('click', () => parent.postMessage({ type:'hv-side-scroll:jpx-toggle' }, '*'));
+let lastJpxRect = '';
+function reportJpxRect() {
+  const jb = $('#jpx-main');
+  if (jb.hidden) return;
+  const r = jb.getBoundingClientRect();
+  const pad = r.width * .12;   // 둥근 모서리 바깥은 빼고 안쪽 사각형만
+  const rect = { x: Math.round(r.left + pad), y: Math.round(r.top + pad), w: Math.round(r.width - pad * 2), h: Math.round(r.height - pad * 2) };
+  const sig = JSON.stringify(rect);
+  if (sig === lastJpxRect) return;
+  lastJpxRect = sig;
+  parent.postMessage({ type:'hv-side-scroll:jpx-rect', ...rect }, '*');
+}
+window.addEventListener('resize', () => { lastJpxRect = ''; requestAnimationFrame(reportJpxRect); });
 $('#jpx-panel').addEventListener('click', () => parent.postMessage({ type:'hv-side-scroll:jpx-panel' }, '*'));
 enemiesEl.addEventListener('click', event => {
   const el = event.target.closest('.enemy');
@@ -550,6 +564,7 @@ window.addEventListener('message', event => {
   if (type === 'hv-side-scroll:asset' && typeof event.data.key === 'string') assets.set(event.data.key, String(event.data.src || ''));
   if (type === 'hv-side-scroll:state') applyState(event.data);
   if (type === 'hv-side-scroll:sfx') playSfx(String(event.data.name), event.data);
+  if (type === 'hv-side-scroll:jpx-press') { restart($('#jpx-main'), 'pressed', 220); unlockAudio(); }
   if (type === 'hv-side-scroll:events' && Array.isArray(event.data.events)) event.data.events.forEach(onEvent);
 });
 parent.postMessage({ type:'hv-side-scroll:ready' }, '*');

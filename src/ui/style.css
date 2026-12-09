@@ -175,7 +175,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .act.is-active{box-shadow:0 0 0 3px #fff,0 0 22px #ffffffaa,0 8px 18px #000c}
 .act--jpx{right:0;bottom:0;width:118px;height:118px;border:3px solid #ffd36a;--face:linear-gradient(#3d5a9e,#162244);
   box-shadow:0 0 0 4px #0b0d14cc,0 10px 24px #000d,0 0 26px #4f8bff55,inset 0 -8px 16px #0007,inset 0 3px 0 #ffffff55}
-.act--jpx b{font:900 24px/1 "Arial Black","Pretendard",sans-serif;letter-spacing:.02em}
+.act--jpx b{font:900 20px/1 "Arial Black","Pretendard",sans-serif;letter-spacing:0}
+.act--jpx small{font-size:13px}
 .act--jpx small{margin-top:4px;padding:2px 8px;border-radius:999px;background:#0008;font:700 12px/1.2 system-ui,sans-serif;color:#cfe3ff;font-variant-numeric:tabular-nums}
 .act--jpx.mode-auto{--face:linear-gradient(#35d17f,#0f6b3a);border-color:#b6ffd4;box-shadow:0 0 0 4px #0b0d14cc,0 10px 24px #000d,0 0 30px #3ddc84aa,inset 0 -8px 16px #0007,inset 0 3px 0 #ffffff66;animation:autoPulse 1.6s ease-in-out infinite}
 .act--jpx.mode-manual{--face:linear-gradient(#ffb23f,#b45309);border-color:#ffe3a3}
@@ -231,8 +232,5 @@ button{font:inherit;color:inherit;cursor:pointer}
 .magic-circle.has-img{border:0;box-shadow:none;background:none;width:0;height:0}
 .impact--fire .ring{border-color:#ffb35c;box-shadow:0 0 22px #ff5a00}
 
-/* 진짜 JPX 창이 올라와 있을 때: 행동 버튼들을 그 왼쪽·위로 비켜 배치 */
-.app.jpx-lifted .hud-br{right:calc(max(14px,env(safe-area-inset-right)) + var(--jpx-w,120px) - 104px);}
-.app.jpx-lifted .act--attack{right:128px}
-
+.act--jpx.pressed{transform:scale(.92)}
 .act[hidden],.sound-hint[hidden]{display:none!important}
