@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.9.0
+// @version      0.10.0
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -22,6 +22,7 @@
   const PLAYER_ART = __HVS_PLAYER_ART__;
   const MONSTER_PORTRAITS = __HVS_MONSTER_PORTRAITS__;
   const SYSTEM_MONSTER_PORTRAITS = __HVS_SYSTEM_MONSTER_PORTRAITS__;
+  const CARD_ART = __HVS_CARD_ART__; // 오른쪽 몬스터 목록에 쓰는 원래 핸버스 그래픽 초상
   // 일반 서버와 이세계 서버를 따로 다룬다 (설정·표시 분리)
   const REALM = /^\/isekai(?:\/|$)/i.test(location.pathname) ? 'isekai' : 'persistent';
   const REALM_LABEL = REALM === 'isekai' ? '이세계 서버' : '일반 서버';
@@ -107,6 +108,19 @@
     const width = Number.parseFloat(fill?.style.width || fill?.getAttribute('width'));
     return Number.isFinite(width) ? Math.max(0, Math.min(100, Math.round(width / (maxWidth > 0 ? maxWidth : 120) * 100))) : null;
   }
+  // 쓰러진 몬스터: 핸버스는 카드를 흐리게(opacity) 만들고 초록 체력바를 없앤다
+  function isDefeated(card) {
+    if (card.classList.contains('hv-battle-defeated')) return true;
+    for (const el of [card, card.firstElementChild]) {
+      if (!el) continue;
+      const op = Number.parseFloat(el.style.opacity || getComputedStyle(el).opacity);
+      if (op > 0 && op < .6) return true;
+    }
+    if (card.querySelector('img[src*="nbardead"]')) return true;
+    const hp = readHp(card);
+    if (hp === 0) return true;
+    return hp === null && Boolean(card.querySelector('img[src*="nbarfg."]'));
+  }
   function stableHash(text) {
     let hash = 2166136261;
     for (let i = 0; i < text.length; i++) { hash ^= text.charCodeAt(i); hash = Math.imul(hash, 16777619); }
@@ -116,14 +130,18 @@
   function portraitFor(mid, name) {
     const systemKey = SYSTEM_MONSTER_PORTRAITS[String(mid)] || '';
     const rarity = systemKey ? (systemKey.startsWith('rare-') ? 'rare' : 'elite') : 'normal';
-    if (!ORDINARY_KEYS.length) return { key:'', rarity };
+    if (!ORDINARY_KEYS.length) return { key:'', rarity, card:'' };
     // 네임드도 같은 스프라이트 세트를 쓰고, 화면에서 금색 오라와 큰 크기로 구분한다
     const seed = Number.isFinite(mid) ? String(mid) : String(name || '').toLowerCase();
-    return { key:`ordinary:${ORDINARY_KEYS[stableHash(seed) % ORDINARY_KEYS.length]}`, rarity };
+    const ordinary = ORDINARY_KEYS[stableHash(seed) % ORDINARY_KEYS.length];
+    const card = systemKey && CARD_ART.elite[systemKey] ? `card-elite:${systemKey}` : CARD_ART.normal[ordinary] ? `card-normal:${ordinary}` : '';
+    return { key:`ordinary:${ordinary}`, rarity, card };
   }
   function assetSource(key) {
     if (key === 'player') return PLAYER_ART;
     const [group, name] = key.split(':');
+    if (group === 'card-elite') return CARD_ART.elite[name] || '';
+    if (group === 'card-normal') return CARD_ART.normal[name] || '';
     return (group === 'elite' ? MONSTER_PORTRAITS.elite : MONSTER_PORTRAITS.ordinary)[name] || '';
   }
   // 큰 이미지 문자열은 iframe마다 한 번만 보낸다. 이후 상태에는 키만 담는다.
@@ -325,8 +343,8 @@
       const name = nativeMonsterName(card);
       const image = portraitFor(spawned.get(slot), name);
       return {
-        id:card.id, name, hp:readHp(card), portraitKey:image.key,
-        rarity:image.rarity, slot, defeated:card.classList.contains('hv-battle-defeated'),
+        id:card.id, name, hp:readHp(card), portraitKey:image.key, cardKey:image.card,
+        rarity:image.rarity, slot, defeated:isDefeated(card),
       };
     });
     const clock = [...document.querySelectorAll('#textlog, #battle_right, #battle_left')]
@@ -352,12 +370,11 @@
     const rows = readLogRows();
     latestState = readBattleState(rows);
     // 직전 상태와 비교해 체력이 줄어든 양을 기록한다. 같은 이름 몬스터 중 실제로 맞은 쪽을 고를 때 쓴다.
-    for (const m of latestState.monsters) if (m.hp === 0 && (lastHp.get(m.id) ?? 0) > 0) sfx('kill', { delay:.3 });
     if (latestState.round && latestState.round !== lastSoundRound) { if (lastSoundRound) sfx('round'); lastSoundRound = latestState.round; }
     hpDrop = new Map(latestState.monsters.map(m => [m.id, Number.isFinite(lastHp.get(m.id)) && Number.isFinite(m.hp) ? lastHp.get(m.id) - m.hp : 0]));
     lastHp = new Map(latestState.monsters.map(m => [m.id, m.hp]));
     sendAsset('player');
-    latestState.monsters.forEach(m => sendAsset(m.portraitKey));
+    latestState.monsters.forEach(m => { sendAsset(m.portraitKey); sendAsset(m.cardKey); });
     const signature = JSON.stringify(latestState);
     if (signature !== lastPostedSignature) { lastPostedSignature = signature; post('state', latestState); }
     processCombatLog(rows);
@@ -400,7 +417,7 @@
       if(card) return card;
     }
     const normalized=normalizeMonster(target);
-    const cards=gameCards().filter(card=>!card.classList.contains('hv-battle-defeated')).map(card=>({card,name:normalizeMonster(nativeMonsterName(card))})).filter(({name})=>name);
+    const cards=gameCards().filter(card=>!isDefeated(card)).map(card=>({card,name:normalizeMonster(nativeMonsterName(card))})).filter(({name})=>name);
     let matches=cards.filter(({name})=>name===normalized);
     if(!matches.length) matches=cards.filter(({name})=>name.includes(normalized)||normalized.includes(name));
     if(matches.length<2) return matches[0]?.card;

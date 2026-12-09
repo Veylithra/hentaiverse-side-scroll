@@ -52,12 +52,15 @@ const ENTRY_GAP = 650;    // 몬스터 사이 등장 간격(ms)
 let ENEMY_SCALE = 1;    // 몬스터 크기 배율 (설정에서 조절)
 function enemySize(count) {
   const area = enemiesEl.clientWidth || stage.clientWidth * .58;
-  const base = Math.max(64, Math.min(200, area / (1 + Math.max(0, count - 1) * .55)));
-  // 높이를 3배로 키우되 화면 높이의 75%를 넘지 않게 한다
-  let h = Math.min(stage.clientHeight * .75, Math.max(70, Math.min(stage.clientHeight * .46, base * 1.1)) * ENEMY_SCALE);
+  const zone = enemiesEl.clientHeight || stage.clientHeight * .6;
+  // 화면이 클수록 몬스터도 커지게: 고정 픽셀 상한 대신 전투 영역 높이 기준
+  const base = Math.max(64, Math.min(zone * .62, area / (1 + Math.max(0, count - 1) * .45)));
+  let h = Math.min(zone, Math.max(70, Math.min(zone * .7, base * 1.1)) * ENEMY_SCALE);
   // 한 줄(최대 82% 겹침)이 영역 밖으로 나가지 않게 상한을 둔다
   const fitW = area / (1 + Math.max(0, count - 1) * .18);
-  if (h / 1.1 > fitW) h = fitW * 1.1;
+  const tall = stage.clientHeight > stage.clientWidth; // 세로 화면은 더 겹쳐서라도 크게
+  const fitMul = tall ? 1.8 : 1.25;
+  if (h / 1.1 > fitW * fitMul) h = fitW * fitMul * 1.1;
   const w = h / 1.1;
   // 커진 만큼 더 겹치게 해서 한 줄이 영역 안에 들어가도록 간격을 다시 계산
   const step = count > 1 ? Math.max(w * .18, Math.min(w * .55, (area - w) / (count - 1))) : 0;
@@ -117,13 +120,8 @@ function updateEnemy(el, monster, size, rank, total) {
   el.classList.toggle('enemy--warn', hp !== null && hp <= 50 && hp > 30);
   el.classList.toggle('enemy--crit', hp !== null && hp <= 30);
   const dead = isDead(monster);
-  if (dead && !el.classList.contains('dead')) {
-    disintegrate(el);
-    el.classList.add('dead');
-    const box = el.getBoundingClientRect();
-    const host = stage.getBoundingClientRect();
-    spawn('kill', 'KILL!', box.left - host.left + box.width / 2, box.top - host.top - 10, 1200);
-  } else if (!dead) el.classList.remove('dead');
+  if (dead && !el.classList.contains('dead') && !el._dying) deathSequence(el, isNamed(monster));
+  else if (!dead && !el._dying) el.classList.remove('dead');
 }
 
 function renderMonsters(monsters) {
@@ -139,8 +137,43 @@ function renderMonsters(monsters) {
   });
 }
 
+// 처치 연출: 멈칫(히트스톱) → 하얗게 번쩍 → 붉게 튕겨 올라감 → 화면 흔들림·섬광 → 가루로 폭발
+function deathSequence(el, named) {
+  el._dying = true;
+  el.classList.add('dying');
+  const sprite = el.querySelector('.enemy-sprite');
+  const dur = named ? 760 : 560;
+  const anim = sprite.animate([
+    { transform: 'none', filter: 'brightness(4) saturate(0)' },
+    { transform: 'translate(-4px,2px) scale(1.04,.96)', filter: 'brightness(4) saturate(0)', offset: .22 },
+    { transform: 'translate(26px,-48px) rotate(14deg) scale(1.06)', filter: 'brightness(1.5) sepia(1) saturate(7) hue-rotate(-35deg)', offset: .62 },
+    { transform: 'translate(34px,-36px) rotate(20deg) scale(1.1)', filter: 'brightness(2.6) sepia(1) saturate(4) hue-rotate(-20deg)' },
+  ], { duration: dur, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
+  playSfx('thud');
+  setTimeout(() => shake(named ? 5 : 3), dur * .22);
+  anim.onfinish = () => {
+    const box = el.getBoundingClientRect(), host = stage.getBoundingClientRect();
+    const cx = box.left - host.left + box.width / 2, cy = box.top - host.top + box.height * .45;
+    disintegrate(el, named);
+    el.classList.add('dead');
+    el._dying = false;
+    shake(named ? 16 : 10);
+    playSfx('kill');
+    const flash = spawn('death-flash' + (named ? ' death-flash--named' : ''), '', 0, 0, 700);
+    const wave = spawn('death-wave' + (named ? ' death-wave--named' : ''), '', cx, cy, 900);
+    wave.style.setProperty('--size', `${Math.max(box.width, box.height) * (named ? 2.6 : 1.9)}px`);
+    for (let i = 0; i < (named ? 22 : 12); i++) {
+      const s = spawn('death-ember', '', cx, cy, 1300);
+      const ang = Math.random() * Math.PI * 2, dist = 80 + Math.random() * (named ? 260 : 170);
+      s.style.setProperty('--dx', `${Math.cos(ang) * dist}px`); s.style.setProperty('--dy', `${Math.sin(ang) * dist - 60}px`);
+      s.style.animationDelay = `${Math.random() * .08}s`;
+    }
+    spawn('kill' + (named ? ' kill--named' : ''), named ? 'ELITE DOWN' : 'KILL', cx, box.top - host.top - 6, 1500);
+  };
+}
+
 // 처치 연출: 스프라이트를 작은 조각으로 나눠 가루처럼 흩날리며 사라지게 한다
-function disintegrate(el) {
+function disintegrate(el, named = false) {
   const img = el.querySelector('.enemy-art');
   if (!img || !img.complete || !img.naturalWidth) return;
   const box = img.getBoundingClientRect(), host = stage.getBoundingClientRect();
@@ -159,17 +192,17 @@ function disintegrate(el) {
   for (let y = 0; y < H; y += cell) for (let x = 0; x < W; x += cell) {
     const i = ((y + (cell >> 1)) * W + (x + (cell >> 1))) * 4;
     if (data[i + 3] > 90) parts.push({ x, y, c: `rgb(${data[i]},${data[i + 1]},${data[i + 2]})`,
-      vx: 30 + Math.random() * 90, vy: -(20 + Math.random() * 80), d: (1 - y / H) * .25 + (x / W) * .35 + Math.random() * .15 });
+      vx: (named ? 60 : 40) + Math.random() * (named ? 220 : 150), vy: -(30 + Math.random() * (named ? 180 : 120)), d: (1 - y / H) * .25 + (x / W) * .35 + Math.random() * .15 });
   }
   const cv = document.createElement('canvas');
-  const pad = 160;
+  const pad = named ? 340 : 240;
   cv.width = W + pad * 2; cv.height = H + pad * 2;
   Object.assign(cv.style, { position: 'absolute', left: `${box.left - host.left - pad}px`, top: `${box.top - host.top - pad}px`, pointerEvents: 'none', zIndex: 7 });
   fx.append(cv);
   img.style.visibility = 'hidden';
   if (FX.dust) { const holder = spawn('impact', '', box.left - host.left + W / 2, box.top - host.top + H * .55, 1400); fxImage(holder, FX.dust, Math.max(W, H) * 1.3, 'fx-dust', 120); }
   const ctx = cv.getContext('2d');
-  const t0 = performance.now(), life = 1.3;
+  const t0 = performance.now(), life = named ? 2 : 1.6;
   (function frame(now) {
     const t = (now - t0) / 1000;
     ctx.clearRect(0, 0, cv.width, cv.height);
@@ -214,7 +247,7 @@ function damageAt(el, amount, critical, kind) {
 
 function resolveAssets(state) {
   if (state.player?.artKey) state.player.art = assets.get(state.player.artKey) || '';
-  (state.monsters || []).forEach(m => { if (m.portraitKey) m.portrait = assets.get(m.portraitKey) || ''; });
+  (state.monsters || []).forEach(m => { if (m.portraitKey) m.portrait = assets.get(m.portraitKey) || ''; m.card = (m.cardKey && assets.get(m.cardKey)) || m.portrait || ''; });
 }
 
 function applyState(state) {
@@ -237,6 +270,7 @@ function applyState(state) {
   }
   renderQuickbar(state.quick || []);
   renderBuffs(state.buffs || []);
+  renderRoster(state.monsters || []);
   // 설정: 몬스터·캐릭터 크기
   const sc = state.scale || {};
   const ms = Number(sc.monster) || 1, hs = Number(sc.hero) || 1;
@@ -476,12 +510,37 @@ function playSfx(name, opts = {}) {
       tone('sine', 2093, 2093, t, .32, .16); tone('sine', 3136, 3136, t + .03, .28, .11); tone('sine', 4186, 4186, t + .06, .22, .06); break;
     case 'hurt': tone('sawtooth', 240, 70, t, .18, .22); hiss('lowpass', 1000, 200, .5, t, .14, .35); break;
     case 'kill':
+      tone('sine', 90, 28, t, .7, .8); hiss('lowpass', 3000, 90, .7, t, .9, .7);
       tone('sine', 900, 260, t, .22, .3);
       hiss('bandpass', 5200, 700, 1.4, t + .05, 1.1, .28);
       hiss('highpass', 7000, 3500, .7, t + .15, .8, .09);
       [1568, 2093, 2637].forEach((f, k) => tone('triangle', f, f, t + .12 + k * .09, .25, .08)); break;
+    case 'thud': tone('sine', 180, 40, t, .22, .6); hiss('lowpass', 1800, 300, .6, t, .12, .4); break;
     case 'round': [523, 659, 784, 1047].forEach((f, k) => tone('square', f, f, t + k * .07, .12, .07)); break;
   }
+}
+
+let rosterSignature = '';
+function renderRoster(list) {
+  const items = [...list].sort((x, y) => String(x.slot).localeCompare(String(y.slot)));
+  const sig = JSON.stringify(items.map(m => [m.id, m.hp, isDead(m), m.cardKey, Boolean(m.card), m.rarity]));
+  if (sig === rosterSignature) return;
+  rosterSignature = sig;
+  $('#roster').replaceChildren(...items.map(m => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `roster-card${isNamed(m) ? ' is-named' : ''}${isDead(m) ? ' is-dead' : ''}`;
+    b.title = m.name || '';
+    const hp = Number.isFinite(m.hp) ? Math.max(0, Math.min(100, m.hp)) : (isDead(m) ? 0 : 100);
+    b.style.setProperty('--r', hp / 100);
+    b.classList.toggle('is-low', hp <= 30);
+    const img = document.createElement('img'); img.alt = ''; if (m.card) img.src = m.card;
+    const bar = document.createElement('span'); bar.className = 'roster-hp'; bar.innerHTML = '<i></i>';
+    const pct = document.createElement('b'); pct.textContent = isDead(m) ? '' : `${hp}`;
+    b.append(img, pct, bar);
+    b.addEventListener('click', () => { if (!isDead(m)) parent.postMessage({ type:'hv-side-scroll:target', id: m.id }, '*'); });
+    return b;
+  }));
 }
 
 let buffSignature = '';

@@ -2,10 +2,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
-const mime = p => p.endsWith('.png') ? 'image/png' : p.endsWith('.webp') ? 'image/webp' : 'image/svg+xml';
+const mime = p => p.endsWith('.gif') ? 'image/gif' : p.endsWith('.png') ? 'image/png' : p.endsWith('.webp') ? 'image/webp' : 'image/svg+xml';
 const data = p => `data:${mime(p)};base64,${fs.readFileSync(path.join(root,p)).toString('base64')}`;
 // ComfyUI로 만든 일반 몬스터 스프라이트(분류별)가 있으면 기존 초상 대신 쓴다
 const ordinary = JSON.parse(read('assets/monsters/ordinary.json'));
+// 오른쪽 몬스터 목록용: 원래 핸버스 그래픽 초상(일반 13 + 네임드 33)
+const cardArt = { normal: { ...ordinary }, elite: JSON.parse(read('assets/monsters/elite.json')) };
 for (const key of Object.keys(ordinary)) {
   const file = `assets/generated/monster-${key}.webp`;
   if (fs.existsSync(path.join(root, file))) ordinary[key] = data(file);
@@ -31,6 +33,7 @@ const built = source
   .replace('__HVS_UI_DOCUMENT__', JSON.stringify(html))
   .replace('__HVS_PLAYER_ART__', JSON.stringify(data('assets/characters/fire-mage.png')))
   .replace('__HVS_MONSTER_PORTRAITS__', JSON.stringify({ordinary,elite:{}}))
+  .replace('__HVS_CARD_ART__', JSON.stringify(cardArt))
   .replace('__HVS_SYSTEM_MONSTER_PORTRAITS__', JSON.stringify(JSON.parse(read('assets/monsters/system-map.json'))));
 if (built.includes('__HVS_')) throw new Error('Unresolved build placeholder');
 fs.mkdirSync(path.join(root,'dist'),{recursive:true});

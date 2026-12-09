@@ -18,7 +18,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .floor{display:none}
 
 /* 플레이어 */
-.hero{position:absolute;left:10%;bottom:var(--floor,17%);width:clamp(140px,19vw,250px);height:clamp(220px,52%,440px);z-index:3;transform-origin:50% 100%}
+.hero{position:absolute;left:7%;bottom:var(--floor,17%);width:clamp(170px,25vw,620px);height:clamp(240px,64%,900px);z-index:3;transform-origin:50% 100%}
 .hero-art{position:absolute;inset:0 0 18px;width:100%;height:calc(100% - 18px);object-fit:contain;object-position:center bottom;filter:drop-shadow(0 4px 0 #0006) drop-shadow(0 0 14px #ff8a3a22)}
 .hero-art:not([src]){visibility:hidden}
 .hero-shadow{position:absolute;left:12%;right:12%;bottom:8px;height:18px;border-radius:50%;background:#0009;filter:blur(3px)}
@@ -40,7 +40,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .nameplate{position:absolute;left:50%;bottom:-50px;transform:translateX(-50%);padding:2px 10px;border-radius:4px;background:#000000b3;font-size:12px;font-weight:700;white-space:nowrap}
 
 /* 몬스터 */
-.enemies{position:absolute;left:30%;right:calc(1% + 345px);bottom:var(--floor,17%);top:16%;z-index:2}
+.enemies{position:absolute;left:28%;right:calc(1% + 300px);bottom:var(--floor,17%);top:8%;z-index:2}
 .enemy{cursor:pointer}
 .enemy:hover .enemy-art{filter:drop-shadow(0 3px 0 #0007) drop-shadow(0 0 10px #9fd0ff)}
 .enemy{position:absolute;bottom:0;width:var(--w,150px);height:var(--h,150px);transition:left 1.2s cubic-bezier(.35,.1,.3,1),opacity .4s,filter .4s}
@@ -194,8 +194,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 @keyframes hintPulse{50%{box-shadow:0 0 20px #ffd36a88}}
 @media (max-width:760px), (max-aspect-ratio:1/1){
   /* 세로 화면: 위는 전투, 아래는 조작 영역 (모바일 게임식) */
-  .stage{--floor:34%;background:#0c0e14 var(--stage-bg) center 6%/auto 60% no-repeat}
-  .stage::before{background:linear-gradient(#0000 60%,#0c0e14 66%,#0c0e14),radial-gradient(ellipse at 50% 30%,transparent 50%,#0008)}
+  .stage{--floor:30%;background:#0c0e14 var(--stage-bg) center 4%/auto 68% no-repeat}
+  .stage::before{background:linear-gradient(#0000 66%,#0c0e14 72%,#0c0e14),radial-gradient(ellipse at 50% 30%,transparent 50%,#0008)}
   .profile{padding:6px 10px 6px 6px;gap:8px}.who-face{width:40px;height:40px}
   .profile-body{min-width:0}.vital{grid-template-columns:70px auto;gap:5px}.vital b{font-size:10px}
   .hud-tc{top:calc(max(10px,env(safe-area-inset-top)) + 86px)}
@@ -203,8 +203,8 @@ button{font:inherit;color:inherit;cursor:pointer}
   .encounter b{font-size:15px}.pill{padding:5px 12px;gap:7px}.status-pill{font-size:11px}
   .hud-br{transform:scale(.66);transform-origin:100% 100%}
   .hud-bl{max-width:40vw}.log-line{display:none}
-  .hero{left:3%;width:30vw;height:clamp(180px,30%,320px)}
-  .enemies{left:30%;right:1%;top:auto;height:30%}
+  .hero{left:2%;width:34vw;height:clamp(200px,40%,620px)}
+  .enemies{left:30%;right:1%;top:auto;height:40%}
 }
 }
 
@@ -257,3 +257,128 @@ button{font:inherit;color:inherit;cursor:pointer}
 .quickbar{flex-direction:column;flex-wrap:nowrap;gap:5px;max-height:56vh;overflow:auto}
 .hud-bl .log-line{position:fixed;left:max(12px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));max-width:30vw}
 .hero{left:calc(10% + 30px)}
+
+.hero .unit-hp{left:24%;right:24%}
+
+/* ═════════ 0.10 스킨: 잉크빛 패널 + 놋쇠 테두리 (인디 RPG 감성) ═════════ */
+:root{--brass:#c9a35e;--brass-dim:#c9a35e55;--ink-bg:linear-gradient(180deg,#17141ef2,#0c0a10f2);--num:"Bahnschrift","DIN Alternate","Roboto Condensed","Pretendard",system-ui,sans-serif}
+.profile,.pill,.icon-button,.quick,.settings-panel,.result-card,.log-line{
+  background:var(--ink-bg);border:1px solid var(--brass-dim);border-radius:3px;
+  box-shadow:0 0 0 1px #000c,inset 0 1px 0 #ffffff10,inset 0 0 18px #0008,0 10px 26px #000a}
+/* 프로필 */
+.profile{position:relative;padding:8px 14px 9px 8px;gap:12px}
+.profile::before,.profile::after{content:"";position:absolute;width:9px;height:9px;border:solid var(--brass);pointer-events:none}
+.profile::before{left:-1px;top:-1px;border-width:2px 0 0 2px}.profile::after{right:-1px;bottom:-1px;border-width:0 2px 2px 0}
+.who-face{width:58px;height:58px;border-radius:2px;border:1px solid var(--brass);box-shadow:0 0 0 2px #000,0 0 0 3px #c9a35e33;background:radial-gradient(#3a2b3a,#141018)}
+.profile-name b{font-size:14px;letter-spacing:.06em;color:#f3e6c8}
+.profile-name span{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#9f927a}
+.vital{grid-template-columns:minmax(120px,190px) auto;gap:8px}
+.vital-bar{position:relative;height:7px;border-radius:1px;background:#07060a;box-shadow:inset 0 0 0 1px #000,0 0 0 1px #ffffff14}
+.vital-bar::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#0009 calc(10% - 1px) 10%);pointer-events:none}
+.vital-fill{border-radius:0;box-shadow:inset 0 1px 0 #ffffff55}
+.vital--hp .vital-fill{background:linear-gradient(#ff6b5e,#b3192b 60%,#7a0f1c)}
+.vital--mp .vital-fill{background:linear-gradient(#7cc0ff,#2f6fe0 60%,#1a3c8c)}
+.vital--sp .vital-fill{background:linear-gradient(#ffe08a,#d39a2c 60%,#8a5c12)}
+.vital b{font:600 11px/1 var(--num);color:#d9cfbb;letter-spacing:.02em}
+/* 상단 중앙 인카운터 */
+.pill{border-radius:2px;padding:6px 18px}
+.encounter{position:relative;flex-direction:column;gap:2px;padding:6px 26px 7px}
+.encounter::before,.encounter::after{content:"";position:absolute;top:50%;width:46px;height:1px;background:linear-gradient(90deg,transparent,var(--brass))}
+.encounter::before{right:100%;margin-right:6px}.encounter::after{left:100%;margin-left:6px;transform:scaleX(-1)}
+.encounter .pill-label{font-size:9px;letter-spacing:.28em;text-transform:uppercase;color:#a39478}
+.encounter b{font:700 22px/1 var(--num);letter-spacing:.04em;color:#f6ecd4;text-shadow:0 0 12px #ffcf7a33}
+.encounter.ready{border-color:#6fe3a2aa}.encounter.ready b{color:#9dffc6;text-shadow:0 0 14px #3ddc8466}
+/* 하단 상태 */
+.status-pill{font-size:12px;color:#cfc4ad;letter-spacing:.03em}.status-pill b{font-family:var(--num);color:#f0cf86;font-weight:700}
+/* 우상단 아이콘 */
+.icon-button{width:36px;height:36px;border-radius:2px;color:#e8dcc2;font-size:15px}
+.icon-button:hover{background:#231d2b;border-color:var(--brass)}
+#settings-button[aria-expanded="true"]{background:#2b2233;border-color:var(--brass)}
+/* 로그 */
+.log-line{border-radius:2px;font-size:11px;color:#cfc4ad;letter-spacing:.02em}
+/* 퀵바 */
+.quick{width:40px;height:40px;padding:4px;border-radius:2px}
+.quick:hover{border-color:var(--brass);background:#231d2b}
+/* 버프: 절반 크기 */
+.hud-buffs{grid-template-columns:repeat(8,17px);gap:3px;max-width:none;top:calc(max(10px,env(safe-area-inset-top)) + 98px)}
+.buff{width:17px;height:17px;border-radius:1px;border:1px solid #c9a35e88;box-shadow:0 0 0 1px #000}
+.buff span{font:700 8px/1 var(--num);right:0;bottom:-1px}
+
+/* ── 행동 버튼: 둥근 사탕 대신 각진 문장(紋章) 타일 ── */
+.act{border-radius:4px;border:1px solid color-mix(in srgb,var(--accent,#c9a35e) 55%,#000);color:#f3ead6;font-weight:600;font-size:10px;letter-spacing:.08em;
+  background:radial-gradient(120% 90% at 50% 0%,color-mix(in srgb,var(--accent,#c9a35e) 28%,transparent),transparent 60%),linear-gradient(180deg,#1d1924,#0d0b11);
+  box-shadow:0 0 0 1px #000,inset 0 1px 0 #ffffff14,inset 0 -10px 18px #0009,0 8px 18px #000b;text-shadow:0 1px 2px #000}
+.act i{font-size:19px;color:var(--accent,#c9a35e);filter:drop-shadow(0 0 6px color-mix(in srgb,var(--accent,#c9a35e) 60%,transparent))}
+.act:hover{filter:none;border-color:var(--accent,#c9a35e);box-shadow:0 0 0 1px #000,inset 0 1px 0 #ffffff1f,inset 0 -10px 18px #0009,0 0 18px color-mix(in srgb,var(--accent,#c9a35e) 35%,transparent),0 8px 18px #000b}
+.act.is-active{border-color:#fff;box-shadow:0 0 0 1px #000,0 0 20px color-mix(in srgb,var(--accent,#c9a35e) 70%,transparent)}
+.act--attack{--accent:#ff6a4a;border-radius:6px}.act--attack i{font-size:26px}
+.act--skill{--accent:#a98bff}.act--items{--accent:#55d99a}.act--defend{--accent:#9fb3d9}
+.act--focus{--accent:#62c9ff}.act--spirit{--accent:#ffcd5a}
+.act--panel{--accent:#c9a35e;border-radius:2px;letter-spacing:.12em;font-size:9px}
+/* JPX: 놋쇠 테 메달 */
+.act--jpx{border-radius:50%;border:2px solid var(--brass);
+  background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--accent,#ffb23f) 32%,#1a1520) 0,#0d0b11 72%);
+  box-shadow:0 0 0 3px #000,0 0 0 4px #c9a35e55,0 0 0 9px #0007,inset 0 0 22px #000,0 12px 28px #000c,0 0 34px color-mix(in srgb,var(--accent,#ffb23f) 35%,transparent)}
+.act--jpx::before{content:"";position:absolute;inset:7px;border-radius:50%;border:1px dashed color-mix(in srgb,var(--accent,#ffb23f) 55%,transparent);pointer-events:none}
+.act--jpx b{font:700 19px/1 var(--num);letter-spacing:.12em;color:#fbf1da;text-shadow:0 0 12px color-mix(in srgb,var(--accent,#ffb23f) 80%,transparent)}
+.act--jpx small{background:transparent;border-top:1px solid #c9a35e55;border-radius:0;padding:3px 6px 0;font:600 11px/1 var(--num);color:#d6c8a8}
+.act--jpx.mode-manual{--accent:#ffb23f}
+.act--jpx.mode-auto{--accent:#4fe08f;animation:jpxAuto 1.8s ease-in-out infinite}
+.act--jpx.mode-auto::before{animation:fxSpin 8s linear infinite;transform-origin:50% 50%}
+@keyframes jpxAuto{50%{box-shadow:0 0 0 3px #000,0 0 0 4px #4fe08f88,0 0 0 9px #0007,inset 0 0 22px #000,0 12px 28px #000c,0 0 52px #4fe08f88}}
+
+/* 설정·결과 */
+.settings-panel{border-radius:3px}.settings-panel h3{font-size:12px;letter-spacing:.24em;text-transform:uppercase;color:var(--brass)}
+.settings-panel input[type=range]{accent-color:var(--brass)}
+.result{background:radial-gradient(#0007,#000c)}
+.result-card{border-radius:3px;border-color:var(--brass)}
+.result-card h2{font-size:20px;letter-spacing:.3em;color:#f3d79a}
+.result-card button{border-radius:2px;background:linear-gradient(#e2bd73,#9a7231);color:#1a1206;letter-spacing:.2em;font-weight:800}
+
+/* 몬스터 머리 위 체력/이름: 얇고 단정하게 */
+.unit-hp{height:9px;border-radius:1px;background:#07060a;border:1px solid #000;box-shadow:0 0 0 1px #ffffff18}
+.unit-hp-fill{background:linear-gradient(#ff6b5e,#a3182a)}
+.unit-hp b{font:700 9px/9px var(--num)}
+.nameplate{background:none;border-radius:0;font-size:11px;letter-spacing:.04em;color:#eadfc6;text-shadow:0 1px 2px #000,0 0 6px #000}
+.enemy--named .nameplate{color:#ffd88a}
+
+/* ── 오른쪽 몬스터 목록: 초상 + 체력, 3줄 격자 ── */
+.hud-roster{right:max(10px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 46px);
+  display:grid;grid-template-rows:repeat(3,auto);grid-auto-flow:column;grid-auto-columns:92px;gap:5px;direction:rtl}
+.hud-roster:empty{display:none}
+.roster-card{direction:ltr;position:relative;width:92px;height:58px;padding:0;border:1px solid #c9a35e55;border-radius:2px;background:#0c0a10;overflow:hidden;
+  box-shadow:0 0 0 1px #000,0 6px 14px #0009;transition:transform .12s,border-color .12s,filter .3s,opacity .3s}
+.roster-card img{position:absolute;inset:0 0 7px;width:100%;height:calc(100% - 7px);object-fit:cover;image-rendering:auto}
+.roster-card::after{content:"";position:absolute;inset:0 0 7px;background:linear-gradient(transparent 55%,#000b);pointer-events:none}
+.roster-card b{position:absolute;right:4px;bottom:9px;z-index:1;font:700 11px/1 var(--num);color:#fff;text-shadow:0 0 3px #000,0 1px 2px #000}
+.roster-card b:not(:empty)::after{content:"%";font-size:8px;opacity:.75}
+.roster-hp{position:absolute;left:0;right:0;bottom:0;height:7px;background:#07060a;border-top:1px solid #000}
+.roster-hp i{position:absolute;inset:0 auto 0 0;width:calc(var(--r,1)*100%);background:linear-gradient(#ff6b5e,#a3182a);transition:width .35s}
+.roster-card.is-low .roster-hp i{background:linear-gradient(#ffb35c,#c2410c)}
+.roster-card.is-named{border-color:#e7c27a}
+.roster-card.is-named::before{content:"★";position:absolute;left:3px;top:2px;z-index:1;font-size:10px;color:#ffd88a;text-shadow:0 0 4px #000}
+.roster-card:hover{border-color:#fff;transform:translateY(-1px)}
+.roster-card.is-dead{cursor:default;border-color:#5a1f1f}.roster-card.is-dead img{filter:grayscale(1) brightness(.35)}.roster-card.is-dead .roster-hp{opacity:.3}
+.roster-card.is-dead::before{content:"✕";position:absolute;inset:0;z-index:2;display:grid;place-items:center;font-size:26px;color:#ff5a5a;text-shadow:0 0 8px #000}
+.enemies{right:calc(1% + 300px)}
+@media (max-width:760px), (max-aspect-ratio:1/1){
+  .hud-roster{grid-auto-columns:62px;top:auto;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 150px);gap:3px}
+  .roster-card{width:62px;height:40px}
+  .roster-card b{font-size:9px}
+}
+
+/* ── 처치 연출 ── */
+.enemy.dying{z-index:400!important}
+.enemy.dying .unit-hp,.enemy.dying .nameplate{opacity:0}
+.death-flash{position:absolute;inset:0;left:0!important;top:0!important;pointer-events:none;z-index:9;background:radial-gradient(circle at 60% 55%,#fff8 0,#ffd9a033 35%,transparent 70%);animation:deathFlash .55s ease-out forwards}
+.death-flash--named{background:radial-gradient(circle at 60% 55%,#fffc 0,#ffcf6a55 40%,transparent 75%)}
+@keyframes deathFlash{0%{opacity:1}100%{opacity:0}}
+.death-wave{position:absolute;width:var(--size,200px);height:var(--size,200px);border-radius:50%;transform:translate(-50%,-50%) scale(.1);border:3px solid #fff2d0;box-shadow:0 0 24px #ffb14d,inset 0 0 24px #ffb14d;pointer-events:none;animation:deathWave .7s cubic-bezier(.1,.7,.3,1) forwards}
+.death-wave--named{border-color:#ffe39a;box-shadow:0 0 40px #ffcc4d,inset 0 0 40px #ff9d2e}
+@keyframes deathWave{0%{opacity:1;transform:translate(-50%,-50%) scale(.1)}100%{opacity:0;transform:translate(-50%,-50%) scale(1) }}
+.death-ember{position:absolute;width:6px;height:6px;border-radius:50%;background:#fff3c4;box-shadow:0 0 10px #ff9a2e,0 0 3px #fff;pointer-events:none;animation:deathEmber 1.1s cubic-bezier(.15,.8,.3,1) forwards}
+@keyframes deathEmber{0%{opacity:1;transform:translate(-50%,-50%) scale(1.4)}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.2)}}
+.kill{font:800 italic 34px/1 var(--num)!important;letter-spacing:.12em;color:#fff3d6!important;-webkit-text-stroke:0!important;background:none!important;text-shadow:0 0 2px #000,0 0 14px #ff6a2a,0 0 30px #ff3a1a!important}
+.kill--named{font-size:42px!important;color:#ffe6a6!important;text-shadow:0 0 2px #000,0 0 16px #ffc04d,0 0 40px #ff8a00!important}
+
+.sound-hint{border-radius:2px;background:linear-gradient(180deg,#17141ef2,#0c0a10f2);border-color:#c9a35e88;color:#f0dfb8;font-weight:600;font-size:12px;letter-spacing:.04em}
