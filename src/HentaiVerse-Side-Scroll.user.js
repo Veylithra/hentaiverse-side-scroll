@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.16.1
+// @version      0.16.2
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -721,7 +721,12 @@
     if (!rows.length) return;
     const fresh=freshBattleRows(rows,previousLogRows);
     previousLogRows=rows;
-    for(const {line} of fresh){
+    for(const {row,line} of fresh){
+      // 드랍·획득: 몬스터가 떨군 아이템, 얻은 경험치·크레딧 → 캐릭터 옆에 카드로 잠깐 보여 준다(0.16.2)
+      const drop=/^(.+?)\s+drop(?:ped|s)\s+(?:an?\s+)?\[?(.+?)\]?\s*[.!]?$/i.exec(line);
+      if(drop){ const c=row?.querySelector?.('[style*="color"]')?.style?.color||''; post('events',{events:[{kind:'drop',item:drop[2].replace(/^\[|\]$/g,''),color:c}]}); continue; }
+      const gain=/^You (?:gain|receive|obtain(?:ed)?|got)\s+([\d,.]+)\s+(EXP|experience|credits?)\b/i.exec(line);
+      if(gain){ post('events',{events:[{kind:'drop',item:`${gain[1]} ${/^c/i.test(gain[2])?'Credits':'EXP'}`,gain:/^c/i.test(gain[2])?'credit':'exp'}]}); continue; }
       const cast=/^You cast (.+?)\.?$/i.exec(line);
       if(cast){ recordSpell(cast[1]); lastSpellElement=spellElement(cast[1]); post('events',{events:[{kind:'player-action',action:'skill',element:lastSpellElement}]}); continue; }  // 시전음은 화면 쪽에서 속성별로 낸다
       // 아이템 사용: 포션(드라우트·포션·엘릭서 등)과 스크롤·인퓨전은 따로 알린다(효과음)

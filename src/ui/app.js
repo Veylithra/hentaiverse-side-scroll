@@ -1549,3 +1549,32 @@ $('#res-keep')?.addEventListener('click', e => resArm(e.currentTarget, '2직업�
   parent.postMessage({ type:'hv-side-scroll:res-keep', main:$('#res-main').value, sub:$('#res-sub').value }, '*')));
 $('#res-reset')?.addEventListener('click', e => resArm(e.currentTarget, '초기화(전부 다시 받기)', () =>
   parent.postMessage({ type:'hv-side-scroll:res-reset' }, '*')));
+
+// ── 드랍 카드(0.16.2): 아이템·경험치·크레딧을 얻으면 카드가 빙글 돌며 캐릭터 옆에 1초쯤 머물다 사라진다 ──
+const dropQueue = []; let dropShown = 0;
+function dropIcon(d) {
+  if (d.gain === 'credit' || /credit/i.test(d.item)) return '💰';
+  if (d.gain === 'exp' || /\bexp\b/i.test(d.item)) return '✦';
+  if (/draught|potion|elixir/i.test(d.item)) return '⚗';
+  if (/scroll|infusion/i.test(d.item)) return '📜';
+  if (/crystal|shard|token|catalyst/i.test(d.item)) return '💎';
+  if (/food|ration|candy|cake/i.test(d.item)) return '🍖';
+  return '⚔';
+}
+function showDrop(d) {
+  const slot = dropShown++;
+  const r = heroArt.getBoundingClientRect(), h = stage.getBoundingClientRect();
+  const x = r.left - h.left + r.width * .78, y = r.top - h.top + r.height * .32 + slot * 40;
+  const card = spawn('drop-card', '', x, y, 1500);
+  card.innerHTML = `<i>${dropIcon(d)}</i><span></span>`;
+  card.querySelector('span').textContent = d.item;
+  if (d.color) card.style.setProperty('--rc', d.color);
+  playSfx('gem', { heavy: d.gain !== 'exp' && d.gain !== 'credit' });
+  setTimeout(() => { dropShown--; pumpDrops(); }, 1500);
+}
+function pumpDrops() { while (dropQueue.length && dropShown < 5) { const d = dropQueue.shift(); setTimeout(() => showDrop(d), 0); } }
+const fxOnEvent2 = onEvent;
+onEvent = function (event) {
+  if (event.kind === 'drop') { dropQueue.push(event); setTimeout(pumpDrops, dropQueue.length * 140); return; }
+  fxOnEvent2(event);
+};

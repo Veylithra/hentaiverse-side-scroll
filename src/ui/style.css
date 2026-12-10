@@ -877,3 +877,10 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 .res-status{font-size:11px;color:#ffd0d0;min-height:14px}
 .res-box.is-busy .res-status{color:#ffe08a}
 .res-box.is-busy button{opacity:.55;pointer-events:none}
+
+/* ── 0.16.2 드랍 카드: 빙글 돌며 나타나 1초쯤 머물다 사라짐 ── */
+.drop-card{position:absolute;z-index:12;display:flex;align-items:center;gap:7px;max-width:240px;padding:6px 11px 6px 8px;border-radius:9px;background:linear-gradient(180deg,#232838f2,#151925f2);border:1px solid var(--rc,#e9c77a);box-shadow:0 4px 14px #0008;color:#fff3d8;font:700 13px/1.2 "Pretendard","Noto Sans KR",sans-serif;white-space:nowrap;pointer-events:none;transform-origin:50% 50%;transform:translateY(-50%);animation:dropSpin .45s cubic-bezier(.2,.8,.3,1) both,dropOut .35s 1.15s ease-in forwards;perspective:400px}
+.drop-card i{font-style:normal;font-size:16px;filter:drop-shadow(0 0 3px #0008)}
+.drop-card span{overflow:hidden;text-overflow:ellipsis;color:var(--rc,#fff3d8)}
+@keyframes dropSpin{0%{opacity:0;transform:translateY(-50%) rotateY(540deg) scale(.4)}60%{opacity:1}100%{opacity:1;transform:translateY(-50%) rotateY(0) scale(1)}}
+@keyframes dropOut{to{opacity:0;transform:translateY(calc(-50% - 22px)) scale(.92)}}
