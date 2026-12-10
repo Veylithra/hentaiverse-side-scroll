@@ -817,3 +817,16 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 .app.perf .hero.hurt .hero-art{filter:sepia(1) saturate(9) hue-rotate(-38deg) brightness(.95)}
 .settings-panel,.result-card{background:#12141cf7!important}
 .settings-panel{z-index:40!important}
+
+/* ── 0.15.37: 네임드 몬스터 효과 차분하게(금빛은 은은한 테두리 정도만) ── */
+.enemy--named .enemy-art{filter:drop-shadow(0 3px 0 #0007) drop-shadow(0 0 2px #ffd36acc)!important}
+.app.perf .enemy--named .enemy-art{filter:drop-shadow(0 0 2px #ffd36acc)!important}
+.enemy--named .enemy-shadow{background:radial-gradient(#0008,#0000 70%)}
+.death-flash--named{background:radial-gradient(circle at 60% 55%,#fff3 0,#ffcf6a14 35%,transparent 60%)}
+.death-wave--named{border-color:#ffe39acc;box-shadow:0 0 12px #ffcc4d88}
+.xp-gem--named{width:40px!important;height:54px!important;filter:drop-shadow(0 0 3px #ffe68c)!important}
+.xp-gem--named::after{inset:5px 19px 9px 5px!important}
+.gem-absorb--named{box-shadow:0 0 6px #ffbd4799;background:radial-gradient(circle,#fff6 0 8%,#ffdc6522 30%,transparent 60%)}
+.kill--named{font-size:22px!important;text-shadow:0 0 2px #000,0 0 6px #ffc04d!important}
+.roster-card.is-named{box-shadow:none!important}
+.mm-dot--named{box-shadow:0 0 0 1px #2a0000,0 0 0 2px #ffd36a!important}

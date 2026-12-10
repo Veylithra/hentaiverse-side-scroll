@@ -216,7 +216,7 @@ function deathSequence(el, named) {
     { transform: 'translate(18px,-12px) rotate(10deg)', filter: 'brightness(2) sepia(1) saturate(4) hue-rotate(-20deg)' },
   ], { duration: dur, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
   playSfx('thud');
-  setTimeout(() => shake(named ? 5 : 3), dur * .22);
+  setTimeout(() => shake(3), dur * .22);
   anim.onfinish = () => {
     if (!el._deadNow) { reviveEnemy(el); return; }
     const box = el.getBoundingClientRect(), host = stage.getBoundingClientRect();
@@ -224,14 +224,14 @@ function deathSequence(el, named) {
     disintegrate(el, named);
     el.classList.add('dead');
     el._dying = false;
-    shake(named ? 9 : 6);
+    shake(named ? 7 : 6);
     playSfx('kill');
     const flash = spawn('death-flash' + (named ? ' death-flash--named' : ''), '', 0, 0, 700);
     const wave = spawn('death-wave' + (named ? ' death-wave--named' : ''), '', cx, cy, 900);
     wave.style.setProperty('--size', `${Math.min(420, Math.max(box.width, box.height) * (named ? 1.3 : 1.1))}px`);
-    for (let i = 0; i < (named ? 12 : 7); i++) {
+    for (let i = 0; i < (named ? 8 : 7); i++) {
       const s = spawn('death-ember', '', cx, cy, 1300);
-      const ang = Math.random() * Math.PI * 2, dist = 40 + Math.random() * (named ? 120 : 80);
+      const ang = Math.random() * Math.PI * 2, dist = 40 + Math.random() * (named ? 90 : 80);
       s.style.setProperty('--dx', `${Math.cos(ang) * dist}px`); s.style.setProperty('--dy', `${Math.sin(ang) * dist - 60}px`);
       s.style.animationDelay = `${Math.random() * .08}s`;
     }
@@ -303,7 +303,7 @@ function spawn(className, text, x, y, life) {
 // 처치 보석은 전투 보상을 흉내 내는 장식 연출이며 실제 게임 경험치·아이템 값은 바꾸지 않는다.
 function dropGems(x, y, named = false) {
   const target = centerOf(heroArt, .5, .68);
-  const count = named ? 6 : 4;
+  const count = named ? 5 : 4;
   const travel = named ? 920 : 800;
   for (let i = 0; i < count; i++) {
     const gem = spawn(`xp-gem${named ? ' xp-gem--named' : ''}`, '', x, y, travel + i * 52 + 180);
