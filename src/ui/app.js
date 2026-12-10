@@ -1559,7 +1559,7 @@ $('#res-keep')?.addEventListener('click', e => resArm(e.currentTarget, '2직업�
 $('#res-reset')?.addEventListener('click', e => resArm(e.currentTarget, '초기화(전부 다시 받기)', () =>
   parent.postMessage({ type:'hv-side-scroll:res-reset' }, '*')));
 
-// ── 드랍 카드(0.16.2): 아이템·경험치·크레딧을 얻으면 카드가 빙글 돌며 캐릭터 옆에 1초쯤 머물다 사라진다 ──
+// ── 드랍 카드(0.16.2): 아이템·경험치·크레딧을 얻으면 카드가 빙글 돌며 나타나 잠시 머물다 사라진다 ──
 const dropQueue = []; let dropShown = 0;
 function dropIcon(d) {
   if (d.gain === 'credit' || /credit/i.test(d.item)) return '💰';
@@ -1572,8 +1572,17 @@ function dropIcon(d) {
 }
 function showDrop(d) {
   const slot = dropShown++;
-  const r = heroArt.getBoundingClientRect(), h = stage.getBoundingClientRect();
-  const x = r.left - h.left + r.width * .78, y = r.top - h.top + r.height * .32 + slot * 40;
+  // 0.16.10: 버프창 바로 아래에 왼쪽 정렬로 쌓인다(버프가 없으면 왼쪽 위 HUD 아래).
+  const h = stage.getBoundingClientRect();
+  // 버프창(+그 밑 퀵바)까지 포함한 왼쪽 위 덩어리의 맨 아래를 기준으로 삼는다.
+  let left = Infinity, bottom = 0;
+  for (const el of [document.querySelector('.hud-tl'), document.getElementById('buffs'), document.getElementById('quickbar')]) {
+    if (!el || !el.offsetParent) continue;
+    const a = el.getBoundingClientRect(); if (!a.height) continue;
+    left = Math.min(left, a.left); bottom = Math.max(bottom, a.bottom);
+  }
+  if (!bottom) { const a = heroArt.getBoundingClientRect(); left = a.left + a.width * .78; bottom = a.top + a.height * .2; }
+  const x = left - h.left, y = bottom - h.top + 24 + slot * 40;
   const card = spawn('drop-card', '', x, y, 2000);
   card.innerHTML = `<i>${dropIcon(d)}</i><span></span>`;
   card.querySelector('span').textContent = d.item;
