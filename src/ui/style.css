@@ -791,28 +791,6 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 .hud-roster{--side:max(calc((min(248px,40vw) + 28px) * var(--ui,1)),calc((clamp(150px,17vw,230px) + 28px) * var(--ui,1)))!important}
 .hud-bl{margin-top:0!important}
 
-/* ── 0.15.31: 무기 휘두르기 이펙트 ── */
-.wfx{position:absolute;width:var(--s);height:var(--s);margin:calc(var(--s) / -2) 0 0 calc(var(--s) / -2);pointer-events:none;z-index:7;transform:rotate(var(--a));filter:drop-shadow(0 0 6px var(--c)) drop-shadow(0 0 2px #fff)}
-.wfx svg{width:100%;height:100%;overflow:visible}
-.wfx path{fill:none;stroke-linecap:round;stroke-dasharray:150;stroke-dashoffset:150;animation:wSweep .11s cubic-bezier(.2,.8,.3,1) forwards,wFade .15s .11s ease-in forwards}
-.wfx .w-thick{stroke:var(--c);stroke-width:9;opacity:.45}
-.wfx .w-thin{stroke:#fff;stroke-width:2.6}
-.wfx .w-late{animation-delay:.06s,.17s}
-.wfx--slash{animation:wTurn .14s ease-out}
-.wfx--smash{animation:wTurnSmash .14s ease-in}
-@keyframes wSweep{to{stroke-dashoffset:0}}
-@keyframes wFade{to{opacity:0;stroke-width:1}}
-@keyframes wTurn{from{transform:rotate(calc(var(--a) - 35deg))}to{transform:rotate(var(--a))}}
-@keyframes wTurnSmash{from{transform:rotate(calc(var(--a) - 60deg)) scale(.9)}to{transform:rotate(var(--a)) scale(1.05)}}
-.wfx--magic{filter:none}
-.wfx--magic i{position:absolute;left:50%;top:50%;border-radius:50%;pointer-events:none}
-.wfx--magic .glow{width:60%;height:60%;margin:-30% 0 0 -30%;background:radial-gradient(circle,#fff 0 18%,var(--c) 40%,transparent 70%);animation:wGlow .24s ease-out forwards}
-.wfx--magic .ring{width:40%;height:40%;margin:-20% 0 0 -20%;border:2px solid var(--c);box-shadow:0 0 10px var(--c);animation:wRing .26s ease-out forwards}
-.wfx--magic .spark{width:6px;height:6px;margin:-3px 0 0 -3px;background:#fff;box-shadow:0 0 8px 2px var(--c);animation:wSpark .26s ease-out forwards;transform:rotate(calc(var(--k) * 60deg)) translateX(0)}
-@keyframes wGlow{0%{transform:scale(.3);opacity:1}100%{transform:scale(1.3);opacity:0}}
-@keyframes wRing{0%{transform:scale(.4);opacity:1}100%{transform:scale(2.2);opacity:0}}
-@keyframes wSpark{to{transform:rotate(calc(var(--k) * 60deg)) translateX(calc(var(--s) * .45));opacity:0}}
-
 /* ── 0.15.32: 유리 흐림 제거(가장 무거운 효과) — 흐림 대신 진한 반투명 바탕 ── */
 *,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 :root{--g-bg:rgba(16,18,27,.86);--g-bg2:rgba(24,27,38,.9)}
