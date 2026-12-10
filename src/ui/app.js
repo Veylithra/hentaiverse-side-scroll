@@ -536,9 +536,47 @@ let lastAction = 'attack';
 // ── 캐릭터 프레임: 1·2 대기, 3 스킬, 4 피격, 5·6 패배 직전(체력 30% 이하) ──
 let heroKeys = [], heroWounded = false, heroMode = 'idle', heroTick = 0, heroModeUntil = 0, heroKeySig = '';
 const heroSrc = i => assets.get(heroKeys[Math.min(i, heroKeys.length - 1)]) || '';
+const heroFootCache = new Map();
+function opaqueBottom(src) {
+  if (heroFootCache.has(src)) return heroFootCache.get(src);
+  const measured = new Promise(resolve => {
+    const image = new Image();
+    image.onload = () => {
+      try {
+        const w = image.naturalWidth, h = image.naturalHeight;
+        if (!w || !h || w * h > 1800000) return resolve(null);
+        const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(image, 0, 0);
+        const alpha = ctx.getImageData(0, 0, w, h).data;
+        let bottom = h - 1;
+        for (; bottom >= 0; bottom--) {
+          let visible = false;
+          for (let x = 0; x < w; x++) if (alpha[(bottom * w + x) * 4 + 3] > 12) { visible = true; break; }
+          if (visible) break;
+        }
+        resolve(bottom >= 0 ? { bottom, width: w, height: h } : null);
+      } catch { resolve(null); }
+    };
+    image.onerror = () => resolve(null);
+    image.src = src;
+  });
+  heroFootCache.set(src, measured);
+  return measured;
+}
+async function alignHeroFoot(src) {
+  const reference = heroSrc(0);
+  if (!src || !reference) return;
+  const [currentBox, referenceBox] = await Promise.all([opaqueBottom(src), opaqueBottom(reference)]);
+  if (heroArt.getAttribute('src') !== src || heroSrc(0) !== reference || !currentBox || !referenceBox) return;
+  const scale = Math.min(heroArt.clientWidth / currentBox.width, heroArt.clientHeight / currentBox.height);
+  const frameScale = hero.classList.contains('hero--small-set') ? .54 : 1;
+  const shift = Math.max(-36, Math.min(36, (referenceBox.bottom - currentBox.bottom) * scale * frameScale));
+  heroArt.style.setProperty('--hero-foot-shift', `${shift.toFixed(1)}px`);
+}
 function setHeroFrames(keys, hpRatio) {
   const sig = keys.join('|');
-  if (sig !== heroKeySig) { heroKeySig = sig; heroKeys = keys; heroTick = 0; hero.classList.toggle('hero--small-set', keys.length < 6); }
+  if (sig !== heroKeySig) { heroKeySig = sig; heroKeys = keys; heroTick = 0; heroArt.style.setProperty('--hero-foot-shift', '0px'); hero.classList.toggle('hero--small-set', keys.length < 6); }
   heroWounded = Number.isFinite(hpRatio) && hpRatio <= .3 && heroKeys.length >= 6;
   const face = heroSrc(0); if (face && heroFace.getAttribute('src') !== face) heroFace.src = face;
   drawHero();
@@ -552,7 +590,10 @@ function drawHero() {
   else if (heroMode === 'hit') i = six ? 3 : 1;
   else i = heroWounded ? 4 + (heroTick % 2) : (heroTick % 2);
   const src = heroSrc(i);
-  if (src && heroArt.getAttribute('src') !== src) heroArt.src = src;
+  if (src) {
+    if (heroArt.getAttribute('src') !== src) heroArt.src = src;
+    alignHeroFoot(src);
+  }
 }
 function heroPose(mode, ms) { heroMode = mode; heroModeUntil = performance.now() + ms; drawHero(); setTimeout(drawHero, ms + 20); }
 setInterval(() => { heroTick++; drawHero(); }, 480);
