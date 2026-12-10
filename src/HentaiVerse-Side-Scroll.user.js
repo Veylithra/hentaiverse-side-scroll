@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.15.3
+// @version      0.15.4
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -181,7 +181,8 @@
     const rarity = systemKey ? (systemKey.startsWith('rare-') ? 'rare' : 'elite') : 'normal';
     if (!ORDINARY_KEYS.length) return { key:'', rarity, card:'' };
     // 네임드도 같은 스프라이트 세트를 쓰고, 화면에서 금색 오라와 큰 크기로 구분한다
-    const seed = Number.isFinite(mid) ? String(mid) : String(name || '').toLowerCase();
+    // 일반 몬스터 그림은 이름으로만 고른다: MID를 늦게 알아내도 그림·크기가 중간에 바뀌지 않게(0.15.4)
+    const seed = String(name || '').toLowerCase() || (Number.isFinite(mid) ? String(mid) : '');
     const ordinary = pickOrdinary(seed);
     if (systemKey && NAMED.art[systemKey]) {
       const meta = NAMED.meta[systemKey] || {};

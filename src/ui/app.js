@@ -50,14 +50,13 @@ let entryClock = 0;
 const ENTRY_GAP = 650;    // 몬스터 사이 등장 간격(ms)
 
 let ENEMY_SCALE = 1;    // 몬스터 크기 배율 (설정에서 조절)
-// 몬스터 크기는 고정: 전투 영역 높이의 일정 비율 × 설정 배율.
-// 마릿수·처치 수·화면 배치 타이밍과 상관없이 같은 크기가 나오게 한다(0.15.2).
-// 겹침 간격만 마릿수에 맞춰 바뀐다.
-const ENEMY_HEIGHT = .34;
+// 몬스터 크기 기준: 중형 몬스터의 키 = 캐릭터 어깨선(0.15.4)
+// 캐릭터 칸 높이(설정의 캐릭터 배율 적용 전)를 기준으로 삼아 마릿수·처치·MID 확인 시점과 상관없이 같다.
+const SHOULDER = .51; // 캐릭터 칸 높이 대비 중형 몬스터 칸 높이(그림 여백 포함해서 어깨선에 맞춘 값)
 function enemySize() {
-  const zone = enemiesEl.clientHeight > 120 ? enemiesEl.clientHeight : (stage.clientHeight || innerHeight) * .75;
+  const heroBox = hero.clientHeight > 100 ? hero.clientHeight : Math.min(900, Math.max(240, (stage.clientHeight || innerHeight) * .64));
   const area = enemiesEl.clientWidth > 120 ? enemiesEl.clientWidth : (stage.clientWidth || innerWidth) * .55;
-  let h = Math.max(70, zone * ENEMY_HEIGHT * ENEMY_SCALE);
+  let h = Math.max(70, heroBox * SHOULDER * ENEMY_SCALE);
   // 아주 좁은 화면에서만: 최대 10마리가 겹쳐 서도 한 줄에 들어가게 상한(마릿수와 무관한 고정 상한)
   const tall = stage.clientHeight > stage.clientWidth;
   const maxW = area / (1 + 9 * .18) * (tall ? 1.6 : 1.15);
@@ -141,7 +140,7 @@ function updateEnemy(el, monster, size, rank, total) {
 let lastMonsters = [];
 let relayoutTimer = 0;
 function relayoutMonsters() { clearTimeout(relayoutTimer); relayoutTimer = setTimeout(() => { if (lastMonsters.length) renderMonsters(lastMonsters); }, 60); }
-new ResizeObserver(relayoutMonsters).observe(enemiesEl);
+{ const ro = new ResizeObserver(relayoutMonsters); ro.observe(enemiesEl); ro.observe(hero); }
 addEventListener('resize', relayoutMonsters);
 for (const t of [300, 1000, 2500]) setTimeout(relayoutMonsters, t);
 function renderMonsters(monsters) {
@@ -380,6 +379,14 @@ function shake(strength = 6) {
     { transform: `translate(${-strength}px,${strength / 2}px)` }, { transform: `translate(${strength / 2}px,0)` }, { transform: 'translate(0,0)' },
   ], { duration: 260, easing: 'ease-out' });
 }
+// 속성별 시전 마법진: 불은 기존 마법진 그림, 나머지는 각자 다른 모양(CSS)
+function castCircle(x, y, element) {
+  const root = spawn(`cc cc--${element}`, '', x, y, 1000);
+  let html = '<i class="floor"><b class="r1"></b><b class="r2"></b><b class="mark"></b></i><i class="rise"></i>';
+  const n = { cold: 6, elec: 5, wind: 4, holy: 7, dark: 6 }[element] || 5;
+  for (let k = 0; k < n; k++) html += `<i class="p" style="--k:${k};--x:${Math.round((Math.random() - .5) * 150)}px;animation-delay:${(Math.random() * .25).toFixed(2)}s"></i>`;
+  root.innerHTML = html;
+}
 // 속성 이펙트: 이미지 없이 CSS로만 그려 가볍다
 function elementFx(x, y, element, critical) {
   const root = spawn(`elfx elfx--${element}${critical ? ' elfx--crit' : ''}`, '', x, y, 900);
@@ -422,7 +429,53 @@ function fxImage(parent, src, size, cls, delay) {
   parent.append(img);
   return img;
 }
+// 속성마다 날아가는 모양이 다르다: 불=불덩이, 얼음=고드름 3발, 전기=번개 줄기, 바람=회전 칼날, 신성=빛기둥 낙하, 암흑=흔들리는 어둠 구체
+function elementShot(from, to, element, onHit) {
+  const dx = to.x - from.x, dy = to.y - from.y, angle = Math.atan2(dy, dx) * 180 / Math.PI, dist = Math.hypot(dx, dy);
+  const fly = (el, dur, ease, extra = '') => el.animate([
+    { transform: `translate(-50%,-50%) rotate(${angle}deg) ${extra}` },
+    { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${angle}deg) ${extra}` },
+  ], { duration: dur, easing: ease, fill: 'forwards' });
+  if (element === 'cold') {
+    for (let k = 0; k < 3; k++) {
+      const el = spawn('shot-ice', '', from.x, from.y + (k - 1) * 14, 700);
+      el.style.opacity = 0;
+      setTimeout(() => { el.style.opacity = 1; fly(el, Math.max(150, dist * .38), 'linear').onfinish = () => { el.remove(); if (k === 2) onHit(); }; }, k * 60);
+    }
+  } else if (element === 'elec') {
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const box = spawn('shot-bolt', '', 0, 0, 380);
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('width', stage.clientWidth); svg.setAttribute('height', stage.clientHeight);
+    for (let r = 0; r < 2; r++) {
+      let pts = `${from.x},${from.y}`;
+      const n = 9;
+      for (let k = 1; k < n; k++) { const t = k / n; pts += ` ${from.x + dx * t + (Math.random() - .5) * 18},${from.y + dy * t + (Math.random() - .5) * 46}`; }
+      pts += ` ${to.x},${to.y}`;
+      const pl = document.createElementNS(svgNS, 'polyline'); pl.setAttribute('points', pts); pl.setAttribute('class', r ? 'b2' : 'b1'); svg.append(pl);
+    }
+    box.append(svg);
+    setTimeout(onHit, 90);
+  } else if (element === 'wind') {
+    const el = spawn('shot-wind', '', from.x, from.y, 700);
+    el.animate([
+      { transform: 'translate(-50%,-50%) rotate(0deg) scale(.6)' },
+      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(900deg) scale(1.1)` },
+    ], { duration: Math.max(220, dist * .5), easing: 'cubic-bezier(.3,.2,.6,1)', fill: 'forwards' }).onfinish = () => { el.remove(); onHit(); };
+  } else if (element === 'holy') {
+    spawn('shot-glint', '', from.x, from.y, 500);
+    spawn('shot-pillar', '', to.x, to.y, 700);
+    setTimeout(onHit, 230);
+  } else if (element === 'dark') {
+    const el = spawn('shot-dark', '<i></i>', from.x, from.y, 900);
+    el.innerHTML = '<i></i>';
+    const wob = (t) => `translate(calc(-50% + ${dx * t}px), calc(-50% + ${dy * t + Math.sin(t * Math.PI * 3) * 22}px))`;
+    el.animate([0, .25, .5, .75, 1].map(t => ({ transform: wob(t) })), { duration: Math.max(320, dist * .7), easing: 'ease-in', fill: 'forwards' }).onfinish = () => { el.remove(); onHit(); };
+  } else return false;
+  return true;
+}
 function projectile(from, to, kind, onHit, element = 'phys') {
+  if (element && element !== 'phys' && element !== 'fire' && elementShot(from, to, element, onHit)) return;
   const magic = kind === 'magic' || kind === 'skill' || kind === 'physicalSkill';
   const elem = element && element !== 'phys' ? element : '';
   // 속성 공격은 속성 색 구슬, 물리 공격은 하얀 섬광(불덩이 그림은 불 속성일 때만 그대로)
@@ -599,7 +652,8 @@ function buildBank() {
     // 바람: '휙' 베는 바람
     wind: makeBuf(.3, (t, s) => lp(s, 'l', hp(s, 'h', rnd(), .05), .1 + .3 * Math.sin(Math.PI * Math.min(1, t / .18))) * Math.sin(Math.PI * Math.min(1, t / .22)) * 2.2 + thump(s, 'p', t, 130, 50, 30, .04) * .7),
     // 신성: 둔탁한 타격 + 낮고 부드러운 종소리
-    holy: makeBuf(.5, (t, s) => sat(crack(s, 'n', t, .3, .012) + thump(s, 'p', t, 130, 50, 25, .07) * 1.1) + (sweep(s, 'a', 523, t) + sweep(s, 'b', 784, t) * .5 + sweep(s, 'c', 1046, t) * .25) * env(t, .004, .18) * .3),
+    // 신성 타격: 부드러운 '팅' 종소리 + 가벼운 몸통
+    holy: makeBuf(.55, (t, s) => sat(crack(s, 'n', t, .25, .008) * .6 + thump(s, 'p', t, 130, 55, 28, .05) * .8) + (sweep(s, 'a', 1568, t) + sweep(s, 'b', 2093, t) * .5 + sweep(s, 'c', 3136, t) * .2) * Math.min(1, t / .004) * Math.exp(-t * 7) * .35),
     // 암흑: 깊은 '쿠웅'
     dark: makeBuf(.45, (t, s) => sat(thump(s, 'p', t, 80, 30, 8, .2) * 1.6 + lp(s, 'l', rnd(), .03) * env(t, .002, .1) * 3)),
     // 시전음: 기를 모으는 '우웅~' 결에 속성 색만 다르게 (고음 비프 없음)
@@ -607,7 +661,15 @@ function buildBank() {
     castCold: makeBuf(.6, (t, s) => lp(s, 'l', hp(s, 'h', rnd(), .1), .25) * Math.min(1, t / .25) * Math.exp(-Math.max(0, t - .3) * 9) * 1.6 + (sweep(s, 'a', 392, t) + sweep(s, 'b', 587, t) * .6) * Math.min(1, t / .2) * Math.exp(-Math.max(0, t - .3) * 8) * .25),
     castElec: makeBuf(.55, (t, s) => sat(lp(s, 'l', rnd(), .4) * (Math.random() < .2 + .3 * t ? 1 : .1) * Math.min(1, t / .25) * Math.exp(-Math.max(0, t - .35) * 10) * 1.4 + sweep(s, 'p', 60 + 50 * t, t) * .3 * Math.exp(-Math.max(0, t - .4) * 10))),
     castWind: makeBuf(.6, (t, s) => lp(s, 'l', rnd(), .02 + .12 * Math.sin(Math.PI * t / .6)) * Math.sin(Math.PI * t / .6) * 3),
-    castHoly: makeBuf(.75, (t, s) => (sweep(s, 'a', 262, t) + sweep(s, 'b', 392, t) * .7 + sweep(s, 'c', 523, t) * .4) * Math.min(1, t / .25) * Math.exp(-Math.max(0, t - .3) * 5) * .35 + lp(s, 'l', rnd(), .05) * Math.min(1, t / .3) * Math.exp(-t * 3) * .8),
+    // 성녀(신성) 시전: 위로 올라가는 맑은 종소리 '뾰로롱' + 은은한 화음 바탕
+    castHoly: makeBuf(1.1, (t, s) => {
+      const notes = [1047, 1319, 1568, 2093, 2637, 3136];
+      let v = 0;
+      notes.forEach((f, k) => { const t0 = k * .055; if (t > t0) { const u = t - t0; v += (sweep(s, 'n' + k, f, t) + sweep(s, 'h' + k, f * 2, t) * .18) * Math.min(1, u / .006) * Math.exp(-u * 5.5) * (1 - k * .08); } });
+      const pad = (sweep(s, 'pa', 523, t) + sweep(s, 'pb', 784, t) * .7 + sweep(s, 'pc', 659, t) * .5) * Math.min(1, t / .25) * Math.exp(-Math.max(0, t - .3) * 3) * .35;
+      const shimmer = hp(s, 'sh', rnd(), .5) * Math.min(1, t / .1) * Math.exp(-t * 4) * .08;
+      return v * .32 + pad + shimmer;
+    }),
     castDark: makeBuf(.7, (t, s) => sat(sweep(s, 'a', 45 + 20 * Math.sin(t * 6), t) * Math.min(1, t / .25) * Math.exp(-Math.max(0, t - .4) * 7) * 1.3 + lp(s, 'l', rnd(), .02) * Math.min(1, t / .3) * Math.exp(-Math.max(0, t - .4) * 7) * 2.5)),
     castPhys: makeBuf(.32, (t, s) => lp(s, 'l', rnd(), .05 + .25 * Math.min(1, t / .15)) * Math.sin(Math.PI * Math.min(1, t / .3)) * 2.4),
   };
@@ -642,7 +704,7 @@ function hitSound(element, critical, heavy) {
 }
 function castSound(element) {
   const map = { fire:'castFire', cold:'castCold', elec:'castElec', wind:'castWind', holy:'castHoly', dark:'castDark' };
-  playBuf(map[element] || 'castPhys', .5);
+  playBuf(map[element] || 'castPhys', element === 'holy' ? .6 : .5);
 }
 
 function playSfx(name, opts = {}) {
@@ -791,8 +853,11 @@ function onEvent(event) {
     if (event.action === 'skill') {
       restart(hero, 'casting', 560);
       const p = centerOf(heroArt, .5, .95);
-      const c = spawn(`magic-circle el-${event.element && event.element !== 'phys' ? event.element : 'arcane'}`, '', p.x, p.y, 900);
-      if (FX.magiccircle) { c.classList.add('has-img'); fxImage(c, FX.magiccircle, 240, 'fx-circle', 0); }
+      const ce = event.element && event.element !== 'phys' ? event.element : 'arcane';
+      if (ce === 'fire' || ce === 'arcane') {
+        const c = spawn(`magic-circle el-${ce}`, '', p.x, p.y, 900);
+        if (FX.magiccircle) { c.classList.add('has-img'); fxImage(c, FX.magiccircle, 240, 'fx-circle', 0); }
+      } else castCircle(p.x, p.y, ce);
     }
     else restart(hero, 'attacking', 360);
     attackCount += 1;
