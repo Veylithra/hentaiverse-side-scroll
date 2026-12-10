@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.16.13
+// @version      0.16.14
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -911,13 +911,19 @@
   function inside(host,el){ for(let cur=el;cur;cur=cur.parentElement||(cur.getRootNode&&cur.getRootNode().host)||null){ if(cur===host) return true; } return false; }
   function setImp(el,k,v){ if(el.style.getPropertyValue(k)!==v||el.style.getPropertyPriority(k)!=='important') el.style.setProperty(k,v,'important'); }
   function liftJpx(){
-    const node=findJpxText();
-    const host=node?outerHost(node.parentElement):null;
+    const node=findJpxText()||jpxModeEl;
+    const host=node?outerHost(node.nodeType===Node.TEXT_NODE?node.parentElement:node):null;
     if(host!==jpxHost){ dropJpx(); }
     if(!host||host.id==='csp'||host.closest?.('#csp')) return null;
     if(host!==jpxHost){
       jpxHost=host; jpxHostStyle=host.getAttribute('style');
-      host.addEventListener('pointerdown',()=>{ if(jpxView==='embed') post('jpx-press'); },true);
+      host.addEventListener('pointerdown',()=>{
+        if(jpxView!=='embed') return;
+        const before=jpxStatus()?.mode;
+        post('jpx-press');
+        // 실제 포인터 클릭이 JPX 위젯의 변경 이벤트로 이어지지 않은 경우에만 DOM 클릭으로 복구한다.
+        if(before) setTimeout(()=>{ if(jpxHost===host&&jpxStatus()?.mode===before) toggleJpx(); },900);
+      },true);
       // 눌러서 Manual↔Auto 글자 폭이 바뀌면 다시 맞춘다
       host.addEventListener('click',()=>{ for(const t of [60,250,700]) setTimeout(()=>{ liftJpx(); scheduleSync(); },t); },true);
     }
@@ -996,16 +1002,14 @@
   }
   function jpxStatus(){
     const box=findJpxBlock();
-    if(!box){ jpxModeEl=null; return null; }
-    const text=(box.innerText||box.textContent||'').replace(/\s+/g,' ');
-    const rawMode=/(?:Active|활성(?:\s*상태)?)\s*[:：]\s*(Auto|Manual|자동|수동|오토|메뉴얼)/i.exec(text)?.[1]||'';
-    const mode=/^(?:Auto|자동|오토)$/i.test(rawMode)?'AUTO':/^(?:Manual|수동|메뉴얼)$/i.test(rawMode)?'MANUAL':'';
-    const delay=/(?:Network delay|네트워크\s*지연)\s*[:：]\s*(\d+)/i.exec(text)?.[1]||'';
+    const text=(box?.innerText||box?.textContent||'').replace(/\s+/g,' ');
+    let rawMode=/(?:Active|활성(?:\s*상태)?)\s*[:：]\s*(Auto|Manual|자동|수동|오토|메뉴얼)/i.exec(text)?.[1]||'';
+    let mode=/^(?:Auto|자동|오토)$/i.test(rawMode)?'AUTO':/^(?:Manual|수동|메뉴얼)$/i.test(rawMode)?'MANUAL':'';
     // 누를 곳: 'Auto'/'Manual' 글자만 가진 가장 안쪽 요소 → 없으면 'Active:' 줄 전체
     // 'Active:' 줄 안의 Auto/Manual 글자를 먼저 고른다. AUTO일 때 다른 곳(설정 목록 등)에도 'Auto' 글자가 생겨
     // 엉뚱한 글자를 우리 버튼 위에 덮어 MANUAL로 못 돌아오던 문제를 막는다(0.15.35)
     let target=null, line=null, anyMode=null;
-    for(const el of queryOpenRoots('*',box)){
+    for(const el of box?queryOpenRoots('*',box):[]){
       const own=(el.innerText||el.textContent||'').trim();
       if(!line && /^(?:Active|활성(?:\s*상태)?)\s*[:：]/i.test(own) && own.length<40) line=el;
       if(!anyMode && /^(Auto|Manual|자동|수동|오토|메뉴얼)$/i.test(own)) anyMode=el;
@@ -1016,7 +1020,28 @@
       // 'Active:' 와 모드 글자가 형제로 나뉜 경우: 같은 줄(부모) 안에서 찾는다
       for(const el of [...lineParent.children,...queryOpenRoots('*',lineParent)]){ if(el!==line && /^(Auto|Manual|자동|수동|오토|메뉴얼)$/i.test((el.innerText||el.textContent||'').trim())){ target=el; break; } }
     }
-    jpxModeEl=target||line||anyMode||box;
+    jpxModeEl=target||line||anyMode||box||null;
+    let delay=/(?:Network delay|네트워크\s*지연)\s*[:：]\s*(\d+)/i.exec(text)?.[1]||'';
+    // JPX가 상태 문구를 숨기거나 바꿔도, 위젯 안의 실제 Auto/Manual 컨트롤로 연결을 복구한다.
+    if(!mode){
+      const widget=findJpxWidget();
+      const controls=widget?jpxModeButtons(widget):[];
+      const active=controls.find(({el})=>{
+        const node=el.closest('button,[role="button"],label,[onclick],a')||el;
+        return Boolean(node.matches?.('[aria-pressed="true"],.active,.selected,.on,.checked,[class*="active" i],[class*="selected" i]') || node.querySelector?.('input:checked') || (el.matches('input')&&el.checked));
+      });
+      if(active){
+        rawMode=active.text;
+        mode=/auto|자동|오토/i.test(rawMode)?'AUTO':'MANUAL';
+        jpxModeEl=active.el.closest('button,[role="button"],label,[onclick],a')||active.el;
+      } else if(!jpxModeEl && controls.length===1){
+        rawMode=controls[0].text;
+        mode=/auto|자동|오토/i.test(rawMode)?'AUTO':'MANUAL';
+        jpxModeEl=controls[0].el.closest('button,[role="button"],label,[onclick],a')||controls[0].el;
+      }
+      if(!delay&&widget) delay=/(?:Network delay|네트워크\s*지연)\s*[:：]\s*(\d+)/i.exec((widget.innerText||widget.textContent||'').replace(/\s+/g,' '))?.[1]||'';
+    }
+    if(!jpxModeEl){ jpxModeEl=null; return null; }
     return {mode:mode.toUpperCase(), delay};
   }
   // (이전) JPX 수동 모드의 주 행동 버튼(가장 큰 버튼)을 찾는다.
@@ -1146,7 +1171,9 @@
     previousLogRows=readLogRows();
     dockJpx(); sync();
     // 0.5초 폴링 대신 전투 화면이 실제로 바뀔 때만 갱신한다. 횡스크롤 화면은 body 밖에 있어 자기 변경에는 반응하지 않는다.
-    pageObserver=new MutationObserver(()=>{ invalidateOpenRoots(); scheduleSync(); });
+    // 전투 로그/HP/스타일 변화마다 전체 Shadow DOM을 다시 훑지 않는다.
+    // 열린 루트는 2초 TTL, JPX 자체 갱신 이벤트, 위젯 추가 시 재탐색한다.
+    pageObserver=new MutationObserver(()=>{ scheduleSync(); });
     pageObserver.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['style','width','src','class']});
     window.addEventListener('jpx_ctrlWidget_update',jpxUpdated);
     // 놓친 변경을 대비한 느린 안전 갱신(변화가 없으면 메시지를 보내지 않음)
