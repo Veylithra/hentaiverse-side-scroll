@@ -284,30 +284,29 @@ function spawn(className, text, x, y, life) {
   return el;
 }
 
-const stackCount = new Map();
-// 데미지 숫자: 몬스터 머리 위에서 나타나 폭포수처럼 아래로 쏟아져 내린다(연타는 조금씩 시간차를 두고 줄줄이)
+// 피해 숫자는 짧게만 간격을 두고 겹침을 줄이며, 타격 지점에서 위로 떠오른다.
 const dmgQueue = new Map();
 function damageAt(el, amount, critical, kind) {
   const now = performance.now();
   const at = Math.max(now, (dmgQueue.get(el) || 0));
-  dmgQueue.set(el, at + 120);
-  const side = (el._dmgSide = -(el._dmgSide || 1));  // 좌우 번갈아 떨어져 숫자가 겹치지 않게
+  dmgQueue.set(el, at + 55);
+  const side = (el._dmgSide = -(el._dmgSide || 1));
   setTimeout(() => {
     const box = el.getBoundingClientRect(), host = stage.getBoundingClientRect();
-    const x = box.left - host.left + box.width / 2 + side * (18 + Math.random() * 22);
-    const y = box.top - host.top + box.height * .05;
-    const fall = Math.max(120, box.height * .55);
+    const x = box.left - host.left + box.width / 2 + side * Math.min(15, box.width * .045);
+    const y = box.top - host.top + box.height * .12;
+    const d = spawn(`dmg-float${critical ? ' is-crit' : ''}${kind === 'taken' ? ' is-taken' : ''}`, '', x, y, 1050);
     if (critical) {
-      // 크리티컬: 별 모양 말풍선 안에 숫자
-      const w = spawn(`dmg-crit ${kind === 'taken' ? 'taken' : ''}`, '', x, y, 1500);
-      // 숫자를 별 모양 말풍선이 감싼다(말풍선 크기가 숫자 길이에 맞춰 늘어남), 숫자는 한 자리씩 톡톡 튀어나옴(메이플·테일즈위버풍)
-      const digits = [...fmt(amount)].map((ch, k) => `<span class="cd" style="animation-delay:${k * 35}ms">${ch}</span>`).join('');
-      w.innerHTML = `<div class="crit-box"><i class="burst"></i><i class="burst2"></i><b class="dmg-crit-label">CRITICAL</b><span class="dmg-num">${digits}</span></div>`;
-      w.style.setProperty('--fall', `${fall}px`);
-    } else {
-      const d = spawn(`dmg ${kind === 'taken' ? 'taken' : ''}`, fmt(amount), x, y, 1300);
-      d.style.setProperty('--fall', `${fall}px`);
+      const label = document.createElement('span');
+      label.className = 'dmg-label';
+      label.textContent = 'CRITICAL';
+      d.append(label);
     }
+    const value = document.createElement('span');
+    value.className = 'dmg-value';
+    value.textContent = fmt(amount);
+    d.append(value);
+    d.style.setProperty('--rise', `${Math.min(58, Math.max(34, box.height * .14))}px`);
   }, at - now);
 }
 
