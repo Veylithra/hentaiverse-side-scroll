@@ -697,15 +697,15 @@ function buildBank() {
     voiceUt: voice({ dur: .13, f0: arc(720, 800, 640), F: () => [320, 2400, 3300], A: [1, .12, .08], oq: .5 }),
     voiceIta: voice({ dur: .2, f0: arc(860, 960, 760), F: u => u < .4 ? [380, 2900, 3600] : [1100, 1800, 3400], A: [1, .55, .3] }),
     voiceKya: voice({ dur: .24, f0: arc(950, 1120, 820), F: u => [400 + 700 * Math.min(1, u / .3), 2700 - 900 * Math.min(1, u / .3), 3500], A: [1, .65, .3], burst: .014 }),
-    // 포션: '꿀꺽 꿀꺽' + 보글보글 + 회복 반짝임
-    potion: () => { const bub = []; for (let k = 0; k < 9; k++) bub.push([.32 + Math.random() * .3, 500 + Math.random() * 700]);
-      return makeBuf(1.05, (t, s) => {
-        let v = 0;
-        for (const g0 of [0, .17]) if (t >= g0 && t < g0 + .14) { const u = t - g0; v += Math.sin(2 * Math.PI * (210 - 500 * u) * u) * Math.exp(-u * 22) * .9 + (u < .006 ? rnd() * .5 : 0); }
-        for (const [b0, f] of bub) if (t >= b0 && t < b0 + .05) { const u = t - b0; v += Math.sin(2 * Math.PI * f * (1 + 6 * u) * u) * Math.exp(-u * 70) * .35; }
-        [880, 1108.7, 1318.5, 1760].forEach((f, k) => { const t0 = .5 + k * .07; if (t > t0) { const u = t - t0; v += Math.sin(2 * Math.PI * f * u) * Math.exp(-u * 6) * .16; } });
-        return v;
-      }); },
+    // 포션(메이플스토리풍 아이템 사용음): 부드러운 '뽁' + 짧은 한 모금 + 맑게 올라가는 세 음 '띠리링'
+    potion: () => makeBuf(.75, (t, s) => {
+      let v = 0;
+      if (t < .06) v += Math.sin(2 * Math.PI * (520 - 3000 * t) * t) * Math.exp(-t * 60) * .7;               // 뽁(마개)
+      if (t > .05 && t < .2) { const u = t - .05; v += lp(s, 'g', Math.sin(2 * Math.PI * (300 - 600 * u) * u), .3) * Math.exp(-u * 18) * .5; }  // 꿀꺽 한 번(부드럽게)
+      [[.12, 1318.5], [.19, 1760], [.26, 2217.5]].forEach(([t0, f], k) => { if (t > t0) { const u = t - t0;  // 띠리링(A장조, 둥근 종소리)
+        v += (Math.sin(2 * Math.PI * f * u) + .25 * Math.sin(4 * Math.PI * f * u)) * Math.min(1, u / .004) * Math.exp(-u * (k === 2 ? 5 : 9)) * .3; } });
+      return v;
+    }),
     // 스크롤: '사락' 종이 펼침 + 위로 번지는 마법 반짝임
     scroll: () => makeBuf(1.1, (t, s) => {
       const rustle = t < .35 ? lp(s, 'l', hp(s, 'h', rnd(), .15), .5) * (Math.random() < .35 ? 1 : .25) * Math.sin(Math.PI * t / .35) * .9 : 0;
