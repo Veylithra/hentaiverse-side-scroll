@@ -57,7 +57,7 @@ function enemySize(count) {
   // 화면이 클수록 몬스터도 커지게: 고정 픽셀 상한 대신 전투 영역 높이 기준
   const base = Math.max(64, Math.min(zone * .62, area / (1 + Math.max(0, count - 1) * .45)));
   // 기본 크기 1.5배(0.14.5)
-  const BOOST = 1.05; // 0.14.5의 1.5배에서 30% 줄임(0.14.6)
+  const BOOST = .8; // 0.15.1: 화면 배치를 제대로 잰 뒤로 커 보여서 약 25% 줄임
   let h = Math.min(zone * 1.15, Math.max(70, Math.min(zone * .7, base * 1.1)) * BOOST * ENEMY_SCALE);
   // 한 줄(최대 82% 겹침)이 영역 밖으로 나가지 않게 상한을 둔다
   const fitW = area / (1 + Math.max(0, count - 1) * .18);
@@ -582,27 +582,48 @@ const env = (t, a, d) => t < a ? t / a : Math.exp(-(t - a) / d);
 const sat = x => Math.tanh(x * 1.6);
 function sweep(st, key, f, t) { st[key] = (st[key] || 0) + 2 * Math.PI * f / SR; return Math.sin(st[key]); }
 function buildBank() {
+  // 게임에서 흔히 쓰는 결: 짧은 노이즈 '탁' + 낮은 '쿵', 고음은 걸러서 둔탁하게
   const lp = (st, k, x, c) => (st[k] = (st[k] || 0) + c * (x - (st[k] || 0)));
+  const hp = (st, k, x, c) => x - lp(st, k, x, c);
+  const thump = (s, k, t, f0, f1, rate, dec) => sweep(s, k, f1 + (f0 - f1) * Math.exp(-t * rate), t) * env(t, .002, dec);
+  const crack = (s, k, t, cut, dec) => lp(s, k, rnd(), cut) * env(t, .0005, dec);
   bank = {
-    // 물리 타격: 딱 하는 어택 + 쫀득한 저음 몸통
-    hit: makeBuf(.16, (t, s) => sat(rnd() * env(t, .0008, .006) * .9 + sweep(s, 'p', 190 * Math.exp(-t * 22) + 55, t) * env(t, .002, .05) * 1.1)),
-    hitHeavy: makeBuf(.22, (t, s) => sat(rnd() * env(t, .001, .01) * .8 + sweep(s, 'p', 140 * Math.exp(-t * 16) + 40, t) * env(t, .002, .08) * 1.3)),
-    crit: makeBuf(.34, (t, s) => sat(rnd() * env(t, .0008, .008) + sweep(s, 'p', 220 * Math.exp(-t * 20) + 60, t) * env(t, .002, .06) * 1.2 + (sweep(s, 'a', 2093, t) + sweep(s, 'b', 3136, t) * .6) * env(t, .01, .09) * .35)),
-    fire: makeBuf(.3, (t, s) => sat(lp(s, 'l', rnd(), .08 + .5 * Math.exp(-t * 12)) * env(t, .002, .09) * 2 + sweep(s, 'p', 120 * Math.exp(-t * 10) + 40, t) * env(t, .003, .07) * .9)),
-    cold: makeBuf(.28, (t, s) => (sweep(s, 'a', 2637, t) * .5 + sweep(s, 'b', 3520, t) * .4 + sweep(s, 'c', 4699, t) * .3) * env(t, .001, .05) + rnd() * env(t, .0005, .004) * .5 + sweep(s, 'p', 180 * Math.exp(-t * 25) + 70, t) * env(t, .002, .04) * .7),
-    elec: makeBuf(.24, (t, s) => sat((Math.sign(sweep(s, 'a', 90 + 400 * Math.random(), t)) * .6 + rnd() * .5) * env(t, .001, .06) * (Math.random() < .7 ? 1 : .2))),
-    wind: makeBuf(.32, (t, s) => lp(s, 'l', rnd(), .05 + .35 * Math.sin(Math.PI * Math.min(1, t / .32))) * env(t, .03, .1) * 2.4 + sweep(s, 'p', 160 * Math.exp(-t * 18) + 60, t) * env(t, .002, .04) * .6),
-    holy: makeBuf(.4, (t, s) => (sweep(s, 'a', 1319, t) + sweep(s, 'b', 1976, t) * .7 + sweep(s, 'c', 2637, t) * .45) * env(t, .002, .13) * .6 + rnd() * env(t, .0006, .005) * .4),
-    dark: makeBuf(.34, (t, s) => sat(sweep(s, 'p', 70 + 30 * Math.sin(t * 40), t) * env(t, .01, .12) * 1.4 + lp(s, 'l', rnd(), .04) * env(t, .002, .06) * 2)),
-    // 속성별 시전음
-    castFire: makeBuf(.55, (t, s) => sat(lp(s, 'l', rnd(), .02 + .3 * t) * Math.min(1, t / .25) * Math.exp(-Math.max(0, t - .3) * 9) * 2.4 + sweep(s, 'p', 80 + 220 * t, t) * .3 * Math.exp(-t * 3))),
-    castCold: makeBuf(.55, (t, s) => [1568, 2093, 2637, 3136].reduce((v, f, k) => v + (t > k * .06 ? sweep(s, 'k' + k, f, t) * Math.exp(-(t - k * .06) * 7) : 0), 0) * .35),
-    castElec: makeBuf(.5, (t, s) => sat(Math.sign(sweep(s, 'a', 60 + 900 * t, t)) * .5 * (Math.random() < .55 ? 1 : 0) * Math.exp(-t * 4) + rnd() * .25 * Math.exp(-t * 6))),
-    castWind: makeBuf(.6, (t, s) => lp(s, 'l', rnd(), .03 + .25 * Math.sin(Math.PI * t / .6)) * Math.sin(Math.PI * t / .6) * 2.6),
-    castHoly: makeBuf(.7, (t, s) => [1047, 1319, 1568, 2093].reduce((v, f, k) => v + (t > k * .07 ? sweep(s, 'k' + k, f, t) * Math.exp(-(t - k * .07) * 4) : 0), 0) * .3 + lp(s, 'l', rnd(), .3) * .06 * Math.exp(-t * 3)),
-    castDark: makeBuf(.65, (t, s) => sat(sweep(s, 'a', 55 + 40 * Math.sin(t * 9), t) * Math.min(1, t / .2) * Math.exp(-Math.max(0, t - .35) * 6) * 1.3 + sweep(s, 'b', 110 * (1 - t * .5), t) * .25)),
-    castPhys: makeBuf(.3, (t, s) => lp(s, 'l', rnd(), .15 + .6 * Math.min(1, t / .12)) * Math.sin(Math.PI * Math.min(1, t / .3)) * 1.8),
+    // 물리: 고기 때리는 듯한 둔탁한 타격
+    hit: makeBuf(.2, (t, s) => sat(crack(s, 'n', t, .35, .012) * 1.6 + thump(s, 'p', t, 150, 48, 30, .07) * 1.3 + thump(s, 'q', t, 320, 140, 40, .025) * .35)),
+    hitHeavy: makeBuf(.26, (t, s) => sat(crack(s, 'n', t, .25, .018) * 1.8 + thump(s, 'p', t, 120, 40, 22, .1) * 1.5)),
+    // 크리티컬: 묵직한 저음 + 짧은 금속성 '캉'(낮은 음, 금방 사라짐)
+    crit: makeBuf(.45, (t, s) => sat(crack(s, 'n', t, .4, .02) * 1.8 + thump(s, 'p', t, 110, 36, 14, .16) * 1.7 + (sweep(s, 'a', 740, t) * .5 + sweep(s, 'b', 1110, t) * .3 + sweep(s, 'c', 1630, t) * .2) * env(t, .002, .05) * .45)),
+    // 불: '퍼엉' 폭발
+    fire: makeBuf(.38, (t, s) => sat(lp(s, 'l', rnd(), .06 + .3 * Math.exp(-t * 14)) * env(t, .003, .12) * 3 + thump(s, 'p', t, 90, 35, 12, .12) * 1.2)),
+    // 얼음: '쩍' 깨지는 소리 + 둔탁한 몸통
+    cold: makeBuf(.3, (t, s) => sat(hp(s, 'h', rnd(), .2) * env(t, .0005, .02) * 1.2 * (Math.random() < .6 ? 1 : .3) + thump(s, 'p', t, 180, 60, 30, .06) * 1 + sweep(s, 'a', 1240, t) * env(t, .002, .03) * .15)),
+    // 전기: '파직'
+    elec: makeBuf(.28, (t, s) => sat(lp(s, 'l', rnd(), .5) * env(t, .001, .07) * (Math.random() < .35 ? 1.6 : .15) + thump(s, 'p', t, 140, 50, 30, .05) * .9)),
+    // 바람: '휙' 베는 바람
+    wind: makeBuf(.3, (t, s) => lp(s, 'l', hp(s, 'h', rnd(), .05), .1 + .3 * Math.sin(Math.PI * Math.min(1, t / .18))) * Math.sin(Math.PI * Math.min(1, t / .22)) * 2.2 + thump(s, 'p', t, 130, 50, 30, .04) * .7),
+    // 신성: 둔탁한 타격 + 낮고 부드러운 종소리
+    holy: makeBuf(.5, (t, s) => sat(crack(s, 'n', t, .3, .012) + thump(s, 'p', t, 130, 50, 25, .07) * 1.1) + (sweep(s, 'a', 523, t) + sweep(s, 'b', 784, t) * .5 + sweep(s, 'c', 1046, t) * .25) * env(t, .004, .18) * .3),
+    // 암흑: 깊은 '쿠웅'
+    dark: makeBuf(.45, (t, s) => sat(thump(s, 'p', t, 80, 30, 8, .2) * 1.6 + lp(s, 'l', rnd(), .03) * env(t, .002, .1) * 3)),
+    // 시전음: 기를 모으는 '우웅~' 결에 속성 색만 다르게 (고음 비프 없음)
+    castFire: makeBuf(.6, (t, s) => sat(lp(s, 'l', rnd(), .02 + .12 * t) * Math.min(1, t / .3) * Math.exp(-Math.max(0, t - .35) * 10) * 3 + sweep(s, 'p', 70 + 60 * t, t) * .35 * Math.min(1, t / .2) * Math.exp(-Math.max(0, t - .4) * 10))),
+    castCold: makeBuf(.6, (t, s) => lp(s, 'l', hp(s, 'h', rnd(), .1), .25) * Math.min(1, t / .25) * Math.exp(-Math.max(0, t - .3) * 9) * 1.6 + (sweep(s, 'a', 392, t) + sweep(s, 'b', 587, t) * .6) * Math.min(1, t / .2) * Math.exp(-Math.max(0, t - .3) * 8) * .25),
+    castElec: makeBuf(.55, (t, s) => sat(lp(s, 'l', rnd(), .4) * (Math.random() < .2 + .3 * t ? 1 : .1) * Math.min(1, t / .25) * Math.exp(-Math.max(0, t - .35) * 10) * 1.4 + sweep(s, 'p', 60 + 50 * t, t) * .3 * Math.exp(-Math.max(0, t - .4) * 10))),
+    castWind: makeBuf(.6, (t, s) => lp(s, 'l', rnd(), .02 + .12 * Math.sin(Math.PI * t / .6)) * Math.sin(Math.PI * t / .6) * 3),
+    castHoly: makeBuf(.75, (t, s) => (sweep(s, 'a', 262, t) + sweep(s, 'b', 392, t) * .7 + sweep(s, 'c', 523, t) * .4) * Math.min(1, t / .25) * Math.exp(-Math.max(0, t - .3) * 5) * .35 + lp(s, 'l', rnd(), .05) * Math.min(1, t / .3) * Math.exp(-t * 3) * .8),
+    castDark: makeBuf(.7, (t, s) => sat(sweep(s, 'a', 45 + 20 * Math.sin(t * 6), t) * Math.min(1, t / .25) * Math.exp(-Math.max(0, t - .4) * 7) * 1.3 + lp(s, 'l', rnd(), .02) * Math.min(1, t / .3) * Math.exp(-Math.max(0, t - .4) * 7) * 2.5)),
+    castPhys: makeBuf(.32, (t, s) => lp(s, 'l', rnd(), .05 + .25 * Math.min(1, t / .15)) * Math.sin(Math.PI * Math.min(1, t / .3)) * 2.4),
   };
+}
+// 공간감: 짧은 잔향 하나를 모든 효과음이 함께 쓴다(노드 1개)
+let verb = null;
+function reverb() {
+  if (verb) return verb;
+  const len = Math.round(audio.sampleRate * .7), ir = audio.createBuffer(2, len, audio.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let l = 0; for (let i = 0; i < len; i++) { l += .25 * ((Math.random() * 2 - 1) - l); d[i] = l * Math.pow(1 - i / len, 3); } }
+  const conv = audio.createConvolver(); conv.buffer = ir;
+  verb = audio.createGain(); verb.gain.value = .22; verb.connect(conv).connect(master());
+  return verb;
 }
 let voices = 0;
 function playBuf(name, vol = .8, rate = 1) {
@@ -613,18 +634,18 @@ function playBuf(name, vol = .8, rate = 1) {
   if (now - (lastSfx.get('buf:' + name) ?? -1) < .035) return;   // 같은 소리가 너무 촘촘하면 하나로
   lastSfx.set('buf:' + name, now);
   const src = audio.createBufferSource(), g = audio.createGain();
-  src.buffer = buf; src.playbackRate.value = rate * (.94 + Math.random() * .12); g.gain.value = vol;
-  src.connect(g).connect(master()); voices++; src.onended = () => { voices--; g.disconnect(); };
+  src.buffer = buf; src.playbackRate.value = rate * (.96 + Math.random() * .08); g.gain.value = vol;
+  src.connect(g); g.connect(master()); g.connect(reverb()); voices++; src.onended = () => { voices--; g.disconnect(); };
   src.start(now);
 }
 function hitSound(element, critical, heavy) {
-  if (critical) playBuf('crit', .9);
+  if (critical) playBuf('crit', .75);
   const name = element && element !== 'phys' ? element : heavy ? 'hitHeavy' : 'hit';
-  playBuf(name, element && element !== 'phys' ? .75 : .85);
+  playBuf(name, element && element !== 'phys' ? .6 : .7);
 }
 function castSound(element) {
   const map = { fire:'castFire', cold:'castCold', elec:'castElec', wind:'castWind', holy:'castHoly', dark:'castDark' };
-  playBuf(map[element] || 'castPhys', .7);
+  playBuf(map[element] || 'castPhys', .5);
 }
 
 function playSfx(name, opts = {}) {
