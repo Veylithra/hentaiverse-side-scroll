@@ -1342,3 +1342,136 @@ document.querySelectorAll('#quality-seg button').forEach(b => b.addEventListener
   applyQuality(b.dataset.q);
   parent.postMessage({ type:'hv-side-scroll:setting', key:'quality', value:b.dataset.q }, '*');
 }));
+
+// ══════════ 0.15.38 타격감: 기술별 모션·효과 ══════════
+// 원칙: 효과마다 색은 한 가지. 행동 간격이 0.3초보다 짧으면(AUTO 연타) 멈칫·돌진·확대는 생략해 화면이 밀리지 않게 한다.
+// 성능 모드에서는 입자(불씨·얼음 조각·잔상·바람 줄)를 빼고 움직임만 남긴다.
+let fxLastAction = 0, fxFast = false, fxLastShake = 0, fxLastStop = 0, fxLastElec = null;
+const fxHit = new WeakMap();                     // 몬스터 그림 → 지금 처리 중인 타격 정보
+const fxPerf = () => app.classList.contains('perf');
+const fxSprite = el => el?.querySelector?.('.enemy-sprite');
+const fxRaw = { onEvent, damageAt, shake };
+
+// 화면 흔들림은 0.18초 안에 한 번만(광역 마법이 여러 번 흔들던 것 정리)
+shake = function (strength = 6) {
+  const now = performance.now();
+  if (now - fxLastShake < 180) return;
+  fxLastShake = now; fxRaw.shake(strength);
+};
+// 맞는 순간 멈칫: 맞은 몬스터의 움직임을 잠깐 멈춘다
+function hitStop(el, ms) {
+  if (fxFast || !el) return;
+  const now = performance.now();
+  if (now - fxLastStop < 120) return;
+  fxLastStop = now;
+  const list = el.getAnimations({ subtree: true }).filter(a => a.playState === 'running');
+  list.forEach(a => a.pause());
+  setTimeout(() => list.forEach(a => { try { a.play(); } catch {} }), ms);
+}
+function knock(sprite, x, y = 0, ms = 180) {
+  sprite.animate([{ translate: '0 0' }, { translate: `${x}px ${y}px`, offset: .35 }, { translate: '0 0' }], { duration: ms, easing: 'cubic-bezier(.2,.8,.3,1)', composite: 'add' });
+}
+function fxBits(cls, x, y, n, life, setup) {
+  if (fxPerf()) return;
+  const root = spawn(`fxb ${cls}`, '', x, y, life);
+  let html = '';
+  for (let i = 0; i < n; i++) html += `<i style="${setup(i)}"></i>`;
+  root.innerHTML = html;
+}
+function zoomPunch() {
+  if (fxFast) return;
+  stage.animate([{ scale: '1' }, { scale: '1.03', offset: .35 }, { scale: '1' }], { duration: 120, easing: 'ease-out' });
+}
+
+function hitFx(ev, sprite) {
+  const el = sprite.closest('.enemy');
+  const b = sprite.getBoundingClientRect(), h = stage.getBoundingClientRect();
+  const cx = b.left - h.left + b.width / 2, cy = b.top - h.top + b.height * .55, feet = b.top - h.top + b.height * .97;
+  const elem = ev.element && ev.element !== 'phys' ? ev.element : '';
+  if (!elem) {
+    // 물리: 멈칫 + 뒤로 밀림. 치명타는 더 길게 멈추고 화면이 살짝 확대, 금색 한 줄
+    hitStop(el, ev.critical ? 80 : ev.action === 'skill' ? 60 : 50);
+    knock(sprite, ev.critical ? 12 : 7);
+    if (ev.critical) { zoomPunch(); const l = spawn('crit-line', '', cx, cy, 260); l.style.setProperty('--w', `${Math.max(140, b.width * 1.4)}px`); }
+    return;
+  }
+  if (ev.critical) zoomPunch();
+  if (elem === 'fire') {
+    knock(sprite, 5);
+    fxBits('fxb--ember', cx, feet, 16, 700, () => `--x:${Math.round((Math.random() - .5) * b.width * .8)}px;--h:${Math.round(60 + Math.random() * 90)}px;animation-delay:${Math.round(Math.random() * 120)}ms`);
+    restart(el, 'fx-burn', 420);
+  } else if (elem === 'cold') {
+    // 얼어붙음: 0.3초 멈춤 + 푸른빛, 풀릴 때 얼음 조각
+    const list = el.getAnimations({ subtree: true }).filter(a => a.playState === 'running');
+    list.forEach(a => a.pause());
+    restart(el, 'fx-frozen', 320);
+    setTimeout(() => {
+      list.forEach(a => { try { a.play(); } catch {} });
+      fxBits('fxb--shard', cx, cy, 7, 520, i => `--a:${Math.round(i / 7 * 360 + Math.random() * 30)}deg;--d:${Math.round(30 + Math.random() * 40)}px`);
+    }, 300);
+  } else if (elem === 'elec') {
+    // 하늘에서 곧게 내리꽂는 번개 한 줄. 광역이면 바로 앞 대상에서 이어지는 연쇄선
+    const now = performance.now();
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const box = spawn('fx-sky-bolt', '', 0, 0, 260);
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('width', stage.clientWidth); svg.setAttribute('height', stage.clientHeight);
+    const line = (x0, y0, x1, y1, n) => { let p = `${x0},${y0}`; for (let k = 1; k < n; k++) { const t = k / n; p += ` ${x0 + (x1 - x0) * t + (Math.random() - .5) * 16},${y0 + (y1 - y0) * t + (Math.random() - .5) * 10}`; } return p + ` ${x1},${y1}`; };
+    const add = pts => { const pl = document.createElementNS(svgNS, 'polyline'); pl.setAttribute('points', pts); svg.append(pl); };
+    add(line(cx + (Math.random() - .5) * 30, 0, cx, cy, 10));
+    if (fxLastElec && now - fxLastElec.t < 200) add(line(fxLastElec.x, fxLastElec.y, cx, cy, 6));
+    fxLastElec = { t: now, x: cx, y: cy };
+    box.append(svg);
+    knock(sprite, 4);
+  } else if (elem === 'wind') {
+    // 띄웠다 떨어뜨림 + 바람 줄
+    sprite.animate([{ translate: '0 0' }, { translate: '6px -20px', offset: .4 }, { translate: '0 0' }], { duration: 300, easing: 'cubic-bezier(.3,.9,.4,1)', composite: 'add' });
+    fxBits('fxb--gust', cx, cy, 3, 420, i => `--y:${(i - 1) * 22}px;animation-delay:${i * 40}ms`);
+  } else if (elem === 'dark') {
+    // 안쪽으로 빨려 들었다 되돌아옴 + 검은 고리
+    sprite.animate([{ scale: '1' }, { scale: '.95', offset: .4 }, { scale: '1' }], { duration: 200, easing: 'ease-in-out' });
+    spawn('fx-dark-ring', '', cx, cy, 420).style.setProperty('--s', `${Math.max(90, b.width * .9)}px`);
+  } else if (elem === 'holy') {
+    knock(sprite, 0, 4, 160);
+  }
+}
+function takenFx() {
+  if (!fxFast) hero.animate([{ translate: '0 0' }, { translate: '-10px 0', offset: .3 }, { translate: '0 0' }], { duration: 260, easing: 'ease-out', composite: 'add' });
+  spawn('fx-vignette', '', 0, 0, 260);
+}
+function lunge() {
+  if (fxFast) return;
+  hero.animate([{ translate: '0 0' }, { translate: '40px 0', offset: .35 }, { translate: '0 0' }], { duration: 250, easing: 'cubic-bezier(.2,.8,.3,1)', composite: 'add' });
+  if (fxPerf()) return;
+  const src = heroArt.currentSrc || heroArt.src;
+  if (!src) return;
+  const r = heroArt.getBoundingClientRect(), h = stage.getBoundingClientRect();
+  [0, 1].forEach(k => setTimeout(() => {
+    const g = document.createElement('img');
+    g.className = 'fx-ghost'; g.src = src; g.alt = '';
+    Object.assign(g.style, { left: `${r.left - h.left + 14 + k * 14}px`, top: `${r.top - h.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    stage.append(g); setTimeout(() => g.remove(), 260);
+  }, 30 + k * 40));
+}
+
+onEvent = function (event) {
+  if (event.kind === 'player-action') {
+    const now = performance.now();
+    fxFast = now - fxLastAction < 300;
+    fxLastAction = now;
+    if (event.action === 'skill' && (!event.element || event.element === 'phys')) lunge();
+  }
+  if (event.kind === 'monster-hit') { const sp = fxSprite(enemies.get(event.id)); if (sp) fxHit.set(sp, event); }
+  fxRaw.onEvent(event);
+};
+damageAt = function (el, amount, critical, kind) {
+  fxRaw.damageAt(el, amount, critical, kind);
+  if (kind === 'taken') { takenFx(); return; }
+  const ev = fxHit.get(el);
+  if (ev) { fxHit.delete(el); try { hitFx(ev, el); } catch {} }
+};
+// 방어·집중·스피릿: 몸 주위로 짧게 고리 한 번
+document.querySelectorAll('.act[data-cmd="defend"],.act[data-cmd="focus"],.act[data-cmd="spirit"]').forEach(b => b.addEventListener('click', () => {
+  const p = centerOf(heroArt, .5, .6);
+  spawn(`fx-self-ring fx-self-ring--${b.dataset.cmd}`, '', p.x, p.y, 420).style.setProperty('--s', `${Math.max(120, heroArt.getBoundingClientRect().width * .7)}px`);
+}));

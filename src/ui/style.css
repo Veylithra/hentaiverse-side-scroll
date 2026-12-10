@@ -830,3 +830,33 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 .kill--named{font-size:22px!important;text-shadow:0 0 2px #000,0 0 6px #ffc04d!important}
 .roster-card.is-named{box-shadow:none!important}
 .mm-dot--named{box-shadow:0 0 0 1px #2a0000,0 0 0 2px #ffd36a!important}
+/* ══ 0.15.38 타격감: 기술별 효과(효과마다 한 가지 색) ══ */
+.crit-line{position:absolute;width:var(--w,160px);height:3px;margin:-1.5px 0 0 calc(var(--w,160px) / -2);background:linear-gradient(90deg,transparent,#ffe08a 20%,#fff6d0 50%,#ffe08a 80%,transparent);transform:rotate(-24deg) scaleX(.2);pointer-events:none;z-index:8;animation:critLine .26s ease-out forwards}
+@keyframes critLine{0%{transform:rotate(-24deg) scaleX(.2);opacity:1}60%{transform:rotate(-24deg) scaleX(1);opacity:1}100%{transform:rotate(-24deg) scaleX(1.05);opacity:0}}
+.fxb{position:absolute;width:0;height:0;pointer-events:none;z-index:7}
+.fxb i{position:absolute;left:0;top:0}
+.fxb--ember i{left:var(--x);width:5px;height:5px;margin:-2.5px;border-radius:50%;background:#ffb04a;opacity:0;animation:ember .7s ease-out forwards}
+@keyframes ember{0%{opacity:0;transform:translateY(0) scale(1)}15%{opacity:1}100%{opacity:0;transform:translateY(calc(var(--h) * -1)) scale(.4)}}
+.enemy.fx-burn .enemy-art{filter:drop-shadow(0 0 3px #ff7a2a)}
+.enemy.fx-frozen .enemy-art{filter:saturate(.35) brightness(1.18) drop-shadow(0 0 2px #bfeaff)}
+.fxb--shard i{width:6px;height:10px;margin:-5px -3px;background:#d8f4ff;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);animation:shard .52s ease-out forwards;transform:rotate(var(--a)) translateX(0)}
+@keyframes shard{to{transform:rotate(var(--a)) translateX(var(--d));opacity:0}}
+.fx-sky-bolt{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:8}
+.fx-sky-bolt svg{position:absolute;left:0;top:0;overflow:visible}
+.fx-sky-bolt polyline{fill:none;stroke:#fff27a;stroke-width:3;stroke-linejoin:round;animation:skyBolt .26s ease-out forwards}
+@keyframes skyBolt{0%{opacity:1;stroke-width:4}100%{opacity:0;stroke-width:1}}
+.fxb--gust i{top:var(--y);width:70px;height:2px;margin-left:-35px;border-radius:2px;background:#d8ffe8;opacity:0;animation:gust .42s ease-out forwards}
+@keyframes gust{0%{opacity:0;transform:translateX(-30px) scaleX(.3)}30%{opacity:.9}100%{opacity:0;transform:translateX(40px) scaleX(1)}}
+.fx-dark-ring{position:absolute;width:var(--s,100px);height:var(--s,100px);margin:calc(var(--s,100px) / -2) 0 0 calc(var(--s,100px) / -2);border-radius:50%;border:3px solid #3a1458;pointer-events:none;z-index:7;animation:darkRing .42s ease-in forwards}
+@keyframes darkRing{0%{transform:scale(1.4);opacity:0}30%{opacity:1}100%{transform:scale(.4);opacity:0}}
+.fx-vignette{position:absolute;inset:0!important;left:0!important;top:0!important;width:auto!important;height:auto!important;pointer-events:none;z-index:30;box-shadow:inset 0 0 90px #c0101099;animation:vig .26s ease-out forwards}
+@keyframes vig{0%{opacity:1}100%{opacity:0}}
+.fx-ghost{position:absolute;pointer-events:none;z-index:2;opacity:.3;animation:ghost .26s ease-out forwards}
+@keyframes ghost{to{opacity:0}}
+.fx-self-ring{position:absolute;width:var(--s,140px);height:var(--s,140px);margin:calc(var(--s,140px) / -2) 0 0 calc(var(--s,140px) / -2);border-radius:50%;border:2px solid;pointer-events:none;z-index:6;animation:selfRing .42s ease-out forwards}
+.fx-self-ring--defend{border-color:#9fd2ff}.fx-self-ring--focus{border-color:#c7b8ff}.fx-self-ring--spirit{border-color:#ffd36a}
+@keyframes selfRing{0%{transform:scale(.6);opacity:1}100%{transform:scale(1.25);opacity:0}}
+/* 번개 마법진의 계속 깜빡이던 무늬는 멈추고, 신성 빛기둥의 흐림은 뺀다 */
+.cc--elec .mark{animation:none!important;opacity:.7}
+.cc--holy .rise{filter:none!important}
+.shot-pillar{filter:none!important;width:44px!important}
