@@ -56,7 +56,7 @@ function enemySize(count) {
   // 화면이 클수록 몬스터도 커지게: 고정 픽셀 상한 대신 전투 영역 높이 기준
   const base = Math.max(64, Math.min(zone * .62, area / (1 + Math.max(0, count - 1) * .45)));
   // 기본 크기 1.5배(0.14.5)
-  const BOOST = 1.5;
+  const BOOST = 1.05; // 0.14.5의 1.5배에서 30% 줄임(0.14.6)
   let h = Math.min(zone * 1.15, Math.max(70, Math.min(zone * .7, base * 1.1)) * BOOST * ENEMY_SCALE);
   // 한 줄(최대 82% 겹침)이 영역 밖으로 나가지 않게 상한을 둔다
   const fitW = area / (1 + Math.max(0, count - 1) * .18);
