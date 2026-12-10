@@ -220,6 +220,7 @@ function deathSequence(el, named) {
       s.style.setProperty('--dx', `${Math.cos(ang) * dist}px`); s.style.setProperty('--dy', `${Math.sin(ang) * dist - 60}px`);
       s.style.animationDelay = `${Math.random() * .08}s`;
     }
+    dropGems(cx, cy, named);
     spawn('kill' + (named ? ' kill--named' : ''), named ? 'ELITE DOWN' : 'KILL', cx, box.top - host.top - 6, 1500);
   };
 }
@@ -282,6 +283,34 @@ function spawn(className, text, x, y, life) {
   fx.append(el);
   setTimeout(() => el.remove(), life);
   return el;
+}
+
+// 처치 보석은 전투 보상을 흉내 내는 장식 연출이며 실제 게임 경험치·아이템 값은 바꾸지 않는다.
+function dropGems(x, y, named = false) {
+  const target = centerOf(heroArt, .5, .68);
+  const count = named ? 6 : 4;
+  const travel = named ? 920 : 800;
+  for (let i = 0; i < count; i++) {
+    const gem = spawn(`xp-gem${named ? ' xp-gem--named' : ''}`, '', x, y, travel + i * 52 + 180);
+    const dx = (Math.random() - .5) * (named ? 108 : 82);
+    const dy = -(24 + Math.random() * (named ? 78 : 58));
+    const homeX = target.x - x, homeY = target.y - y;
+    const at = (px, py, scale, rotate) => `translate(calc(-50% + ${px.toFixed(1)}px),calc(-50% + ${py.toFixed(1)}px)) scale(${scale}) rotate(${rotate}deg)`;
+    const animation = gem.animate([
+      { opacity: 0, transform: at(0, 0, .2, 0), offset: 0 },
+      { opacity: 1, transform: at(dx * .58, dy * .58, 1.18, 125), offset: .18, easing: 'cubic-bezier(.15,.8,.25,1)' },
+      { opacity: 1, transform: at(dx, dy, .92, 220), offset: .34, easing: 'cubic-bezier(.2,.8,.3,1)' },
+      { opacity: .95, transform: at(homeX, homeY, .18, 720), offset: 1 },
+    ], { duration: travel + Math.random() * 140, delay: i * 52, easing: 'cubic-bezier(.35,0,.2,1)', fill: 'forwards' });
+    animation.onfinish = () => {
+      gem.remove();
+      if (i === count - 1) {
+        const now = centerOf(heroArt, .5, .68);
+        spawn(`gem-absorb${named ? ' gem-absorb--named' : ''}`, '', now.x, now.y, 520);
+        playSfx('gem', { heavy: named });
+      }
+    };
+  }
 }
 
 // 피해 숫자는 짧게만 간격을 두고 겹침을 줄이며, 타격 지점에서 위로 떠오른다.
@@ -931,6 +960,9 @@ function playSfx(name, opts = {}) {
       [1568, 2093, 2637].forEach((f, k) => tone('triangle', f, f, t + .12 + k * .09, .25, .08)); break;
     case 'thud': tone('sine', 180, 40, t, .22, .6); hiss('lowpass', 1800, 300, .6, t, .12, .4); break;
     case 'round': [523, 659, 784, 1047].forEach((f, k) => tone('square', f, f, t + k * .07, .12, .07)); break;
+    case 'gem':
+      tone('sine', opts.heavy ? 1397 : 1175, opts.heavy ? 1760 : 1568, t, .13, .14);
+      tone('triangle', opts.heavy ? 2093 : 1976, opts.heavy ? 2093 : 1976, t + .045, .17, .11); break;
   }
 }
 

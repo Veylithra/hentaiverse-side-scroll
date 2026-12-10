@@ -380,6 +380,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 @keyframes deathWave{0%{opacity:1;transform:translate(-50%,-50%) scale(.1)}100%{opacity:0;transform:translate(-50%,-50%) scale(1) }}
 .death-ember{position:absolute;width:6px;height:6px;border-radius:50%;background:#fff3c4;box-shadow:0 0 10px #ff9a2e,0 0 3px #fff;pointer-events:none;animation:deathEmber 1.1s cubic-bezier(.15,.8,.3,1) forwards}
 @keyframes deathEmber{0%{opacity:1;transform:translate(-50%,-50%) scale(1.4)}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) scale(.2)}}
+.xp-gem{position:absolute;z-index:11;left:0;top:0;width:12px;height:16px;transform:translate(-50%,-50%);pointer-events:none;clip-path:polygon(50% 0,92% 28%,82% 78%,50% 100%,18% 78%,8% 28%);background:linear-gradient(135deg,#ecffff 0 18%,#7cf4e5 19% 42%,#21b9c8 43% 70%,#087089 71%);filter:drop-shadow(0 0 3px #5fffe5) drop-shadow(0 0 8px #22d9eaaa)}
+.xp-gem::after{content:"";position:absolute;inset:2px 6px 3px 2px;background:linear-gradient(150deg,#fff 0 25%,#d9ffffaa 26% 55%,transparent 56%);clip-path:polygon(0 0,100% 0,100% 100%,0 70%);opacity:.88}
+.xp-gem--named{width:15px;height:20px;background:linear-gradient(135deg,#fff5cf 0 17%,#ffd35a 18% 45%,#ff9e32 46% 68%,#c45029 69%);filter:drop-shadow(0 0 4px #ffe68c) drop-shadow(0 0 10px #ff9d35cc)}
+.xp-gem--named::after{background:linear-gradient(150deg,#fff 0 24%,#fff2bdaa 25% 56%,transparent 57%)}
+.gem-absorb{position:absolute;z-index:10;width:58px;height:58px;border:2px solid #9ffff0;border-radius:50%;transform:translate(-50%,-50%) scale(.25);box-shadow:0 0 12px #59ffeb,inset 0 0 12px #36e4d9;background:radial-gradient(circle,#fff9 0 8%,#76fff344 30%,transparent 68%);pointer-events:none;animation:gemAbsorb .48s ease-out forwards}
+.gem-absorb--named{border-color:#ffe59b;box-shadow:0 0 16px #ffbd47,inset 0 0 14px #ffc44b;background:radial-gradient(circle,#fff9 0 8%,#ffdc6544 30%,transparent 68%)}
+@keyframes gemAbsorb{0%{opacity:0;transform:translate(-50%,-50%) scale(.25)}35%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.45)}}
 .kill{font:800 italic 24px/1 var(--num)!important;letter-spacing:.12em;color:#fff3d6!important;-webkit-text-stroke:0!important;background:none!important;text-shadow:0 0 2px #000,0 0 14px #ff6a2a,0 0 30px #ff3a1a!important}
 .kill--named{font-size:30px!important;color:#ffe6a6!important;text-shadow:0 0 2px #000,0 0 16px #ffc04d,0 0 40px #ff8a00!important}
 
