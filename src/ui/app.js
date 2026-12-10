@@ -420,6 +420,7 @@ function applyState(state) {
   hero.classList.toggle('spirit-active', spiritActive);
   const auraColors = { 'fire-mage':'#ff793d', 'lightning-mage':'#ffe66d', 'wind-mage':'#8effc1', 'ice-mage':'#78dcff', 'dark-witch':'#bd82ff', saint:'#fff0a8' };
   hero.style.setProperty('--spirit-aura-color', auraColors[state.player?.char] || '#78dcff');
+  saintMode = state.player?.char === 'saint';
   if (state.player?.name) { setText($('#hero-name'), state.player.name); setText(hero.querySelector('.nameplate'), state.player.name); }
   if (state.player?.frameKeys) setHeroFrames(state.player.frameKeys, state.player.hp?.ratio);
   if (state.heroOptions) renderHeroOptions(state.heroOptions, state.heroSetting || {});
@@ -1025,11 +1026,13 @@ function hitSound(element, critical, heavy) {
   playBuf(name, element && element !== 'phys' ? .6 : .7);
 }
 function castSound(element) {
+  if (saintMode && packFile('holy1')) return;   // 성녀는 오르간 화음이 대신 난다
   const map = { fire:'castFire', cold:'castCold', elec:'castElec', wind:'castWind', holy:'castHoly', dark:'castDark' };
   playBuf(map[element] || 'castPhys', element === 'holy' ? .7 : .5);
 }
 
 function playSfx(name, opts = {}) {
+  if (name === 'swing' && saintMode && packFile('holy1')) return;
   if (!soundEnabled || !audio || audio.state !== 'running') return;
   const now = audio.currentTime;
   if (now - (lastSfx.get(name) ?? -1) < .04) return;
@@ -1655,3 +1658,27 @@ function placeResult() {
     card.style.top = `${Math.max(70, Math.min(h.height - card.offsetHeight - 20, (r.top - h.top) + r.height * .2))}px`;
   });
 }
+
+// ── 성녀 공격음(0.16.8): 장엄한 파이프 오르간 + 성가대 4화음(G → A → F#m → Bm)을 돌려 쓴다 ──
+// 두 번 칠 때마다 다음 화음으로, 연타가 쌓일수록 하나하나는 작게(시끄러워지지 않고 두꺼워짐), 1.5초 쉬면 첫 화음부터.
+var saintMode = false;
+let holyHit = 0, holyLast = 0;
+const holyRecent = [];
+function holyChord() {
+  if (!packFile('holy1')) return;
+  const now = performance.now();
+  if (now - holyLast > 1500) holyHit = 0;
+  holyLast = now;
+  while (holyRecent.length && now - holyRecent[0] > 1000) holyRecent.shift();
+  const stack = holyRecent.length; holyRecent.push(now);
+  const name = `holy${(Math.floor(holyHit / 2) % 4) + 1}`;
+  holyHit++;
+  const prev = lastSfx.get('buf:' + name); lastSfx.delete('buf:' + name);   // 같은 화음 두 번째 타격도 울리게
+  playBuf(name, .55 / Math.sqrt(1 + Math.min(stack, 3) * .6));
+  if (prev === undefined) {}
+}
+const saintOnEvent0 = onEvent;
+onEvent = function (event) {
+  if (event.kind === 'player-action' && saintMode) holyChord();
+  saintOnEvent0(event);
+};
