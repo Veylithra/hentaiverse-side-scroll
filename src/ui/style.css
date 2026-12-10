@@ -914,3 +914,21 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 @keyframes resultIn{from{opacity:0;transform:translateX(-30px)}to{opacity:1;transform:none}}
 /* 0.16.7: 공격·시전 때 무기 앞에 번지던 주황 불꽃(.slash) 제거 */
 .slash{display:none!important}
+
+/* 0.16.10: 동굴 역광. 뒤쪽 위에서 비스듬히 내려오는 빛줄기가 천천히 일렁인다.
+   그라데이션 판의 transform/opacity만 움직여서 GPU 합성만 쓴다(가벼움). 가벼움 모드에선 멈춘 채로 아주 옅게. */
+.godrays{position:absolute;inset:0;overflow:hidden;pointer-events:none;
+  background:radial-gradient(ellipse 55% 38% at 52% -4%,#ffe6b440,#ffe6b414 55%,transparent 80%)}
+.godrays i{position:absolute;top:-18%;height:120%;transform-origin:50% 0;will-change:transform,opacity;
+  background:linear-gradient(180deg,#fff4d8a8 0%,#ffe4ac5c 42%,#ffe2a81c 74%,transparent 92%);
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 35%,#000 65%,transparent);mask-image:linear-gradient(90deg,transparent,#000 35%,#000 65%,transparent);
+  animation:godray 11s ease-in-out infinite alternate}
+.godrays i:nth-child(1){left:30%;width:9%;--r:18deg;animation-duration:12s}
+.godrays i:nth-child(2){left:44%;width:14%;--r:9deg;animation-duration:9.5s;animation-delay:-3s}
+.godrays i:nth-child(3){left:57%;width:7%;--r:-4deg;animation-duration:13s;animation-delay:-6s}
+.godrays i:nth-child(4){left:66%;width:11%;--r:-14deg;animation-duration:10.5s;animation-delay:-2s}
+@keyframes godray{
+  0%{transform:rotate(var(--r)) translateX(-6%) scaleX(.85);opacity:.55}
+  50%{opacity:1}
+  100%{transform:rotate(calc(var(--r) + 3deg)) translateX(8%) scaleX(1.1);opacity:.7}}
+.app.perf .godrays i{animation:none;opacity:.5;will-change:auto;transform:rotate(var(--r))}
