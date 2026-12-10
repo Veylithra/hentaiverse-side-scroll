@@ -422,10 +422,12 @@ function fxImage(parent, src, size, cls, delay) {
   parent.append(img);
   return img;
 }
-function projectile(from, to, kind, onHit) {
+function projectile(from, to, kind, onHit, element = 'phys') {
   const magic = kind === 'magic' || kind === 'skill' || kind === 'physicalSkill';
-  const el = spawn(`bolt ${magic ? 'bolt--fire' : 'bolt--spark'}`, '', from.x, from.y, 600);
-  if (FX.fireball) { const ball = fxImage(el, FX.fireball, magic ? 110 : 64, 'fx-orb', 0); if (ball) el.classList.add('has-img'); }
+  const elem = element && element !== 'phys' ? element : '';
+  // 속성 공격은 속성 색 구슬, 물리 공격은 하얀 섬광(불덩이 그림은 불 속성일 때만 그대로)
+  const el = spawn(`bolt ${elem ? `bolt--fire el-${elem}` : magic ? 'bolt--fire el-arcane' : 'bolt--spark'}`, '', from.x, from.y, 600);
+  if (FX.fireball && (elem || magic)) { const ball = fxImage(el, FX.fireball, magic ? 110 : 64, 'fx-orb', 0); if (ball) el.classList.add('has-img'); }
   const dx = to.x - from.x, dy = to.y - from.y, angle = Math.atan2(dy, dx) * 180 / Math.PI;
   const duration = Math.max(160, Math.min(340, Math.hypot(dx, dy) * .45));
   el.animate([
@@ -789,7 +791,7 @@ function onEvent(event) {
     if (event.action === 'skill') {
       restart(hero, 'casting', 560);
       const p = centerOf(heroArt, .5, .95);
-      const c = spawn('magic-circle', '', p.x, p.y, 900);
+      const c = spawn(`magic-circle el-${event.element && event.element !== 'phys' ? event.element : 'arcane'}`, '', p.x, p.y, 900);
       if (FX.magiccircle) { c.classList.add('has-img'); fxImage(c, FX.magiccircle, 240, 'fx-circle', 0); }
     }
     else restart(hero, 'attacking', 360);
@@ -818,7 +820,7 @@ function onEvent(event) {
       hitSound(event.element, event.critical, event.action === 'normal');
       damageAt(sprite, event.amount, event.critical, event.action);
       bumpCombo();
-    });
+    }, event.element);
     setText(logLine, `${el.querySelector('.nameplate').textContent}에게 ${fmt(event.amount)} 피해${event.critical ? ' (치명타)' : ''}`);
   }
 }
