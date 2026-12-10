@@ -385,6 +385,17 @@ function shake(strength = 6) {
     { transform: `translate(${-strength}px,${strength / 2}px)` }, { transform: `translate(${strength / 2}px,0)` }, { transform: 'translate(0,0)' },
   ], { duration: 260, easing: 'ease-out' });
 }
+// 속성 이펙트: 이미지 없이 CSS로만 그려 가볍다
+function elementFx(x, y, element, critical) {
+  const root = spawn(`elfx elfx--${element}${critical ? ' elfx--crit' : ''}`, '', x, y, 900);
+  const n = { fire: 9, cold: 7, elec: 3, wind: 3, holy: 6, dark: 6 }[element] || 6;
+  let html = '<i class="core"></i><i class="ring"></i>';
+  for (let i = 0; i < n; i++) {
+    const ang = (i / n) * 360 + Math.random() * 30, dist = 30 + Math.random() * 50;
+    html += `<i class="bit" style="--a:${ang}deg;--d:${dist}px;--s:${(.6 + Math.random() * .8).toFixed(2)};animation-delay:${(Math.random() * .08).toFixed(2)}s"></i>`;
+  }
+  root.innerHTML = html;
+}
 function impact(x, y, kind, critical) {
   const magic = kind === 'magic' || kind === 'skill' || kind === 'physicalSkill';
   const root = spawn(`impact ${magic ? 'impact--fire' : 'impact--hit'} ${critical ? 'impact--crit' : ''}`, '', x, y, 800);
@@ -556,6 +567,66 @@ function hiss(type, f0, f1, q, at, dur, vol) {
   f.frequency.setValueAtTime(f0, at); f.frequency.exponentialRampToValueAtTime(Math.max(40, f1), at + dur);
   g.gain.exponentialRampToValueAtTime(.0001, at + dur); src.connect(f).connect(g); src.start(at, Math.random() * .3, dur + .05);
 }
+// ── 미리 만들어 둔 효과음(버퍼): 타격음은 데미지 숫자가 뜰 때마다 나므로 재생할 때 노드 2개만 쓴다 ──
+const SR = 44100;
+let bank = null;
+function makeBuf(dur, fn) {
+  const n = Math.round(dur * SR), b = audio.createBuffer(1, n, audio.sampleRate === SR ? SR : audio.sampleRate);
+  const d = b.getChannelData(0), sr = b.sampleRate; let st = {};
+  for (let i = 0; i < d.length; i++) d[i] = fn(i / sr, st);
+  let peak = 0; for (const v of d) peak = Math.max(peak, Math.abs(v)); if (peak > 0) for (let i = 0; i < d.length; i++) d[i] /= peak;
+  return b;
+}
+const rnd = () => Math.random() * 2 - 1;
+const env = (t, a, d) => t < a ? t / a : Math.exp(-(t - a) / d);
+const sat = x => Math.tanh(x * 1.6);
+function sweep(st, key, f, t) { st[key] = (st[key] || 0) + 2 * Math.PI * f / SR; return Math.sin(st[key]); }
+function buildBank() {
+  const lp = (st, k, x, c) => (st[k] = (st[k] || 0) + c * (x - (st[k] || 0)));
+  bank = {
+    // 물리 타격: 딱 하는 어택 + 쫀득한 저음 몸통
+    hit: makeBuf(.16, (t, s) => sat(rnd() * env(t, .0008, .006) * .9 + sweep(s, 'p', 190 * Math.exp(-t * 22) + 55, t) * env(t, .002, .05) * 1.1)),
+    hitHeavy: makeBuf(.22, (t, s) => sat(rnd() * env(t, .001, .01) * .8 + sweep(s, 'p', 140 * Math.exp(-t * 16) + 40, t) * env(t, .002, .08) * 1.3)),
+    crit: makeBuf(.34, (t, s) => sat(rnd() * env(t, .0008, .008) + sweep(s, 'p', 220 * Math.exp(-t * 20) + 60, t) * env(t, .002, .06) * 1.2 + (sweep(s, 'a', 2093, t) + sweep(s, 'b', 3136, t) * .6) * env(t, .01, .09) * .35)),
+    fire: makeBuf(.3, (t, s) => sat(lp(s, 'l', rnd(), .08 + .5 * Math.exp(-t * 12)) * env(t, .002, .09) * 2 + sweep(s, 'p', 120 * Math.exp(-t * 10) + 40, t) * env(t, .003, .07) * .9)),
+    cold: makeBuf(.28, (t, s) => (sweep(s, 'a', 2637, t) * .5 + sweep(s, 'b', 3520, t) * .4 + sweep(s, 'c', 4699, t) * .3) * env(t, .001, .05) + rnd() * env(t, .0005, .004) * .5 + sweep(s, 'p', 180 * Math.exp(-t * 25) + 70, t) * env(t, .002, .04) * .7),
+    elec: makeBuf(.24, (t, s) => sat((Math.sign(sweep(s, 'a', 90 + 400 * Math.random(), t)) * .6 + rnd() * .5) * env(t, .001, .06) * (Math.random() < .7 ? 1 : .2))),
+    wind: makeBuf(.32, (t, s) => lp(s, 'l', rnd(), .05 + .35 * Math.sin(Math.PI * Math.min(1, t / .32))) * env(t, .03, .1) * 2.4 + sweep(s, 'p', 160 * Math.exp(-t * 18) + 60, t) * env(t, .002, .04) * .6),
+    holy: makeBuf(.4, (t, s) => (sweep(s, 'a', 1319, t) + sweep(s, 'b', 1976, t) * .7 + sweep(s, 'c', 2637, t) * .45) * env(t, .002, .13) * .6 + rnd() * env(t, .0006, .005) * .4),
+    dark: makeBuf(.34, (t, s) => sat(sweep(s, 'p', 70 + 30 * Math.sin(t * 40), t) * env(t, .01, .12) * 1.4 + lp(s, 'l', rnd(), .04) * env(t, .002, .06) * 2)),
+    // 속성별 시전음
+    castFire: makeBuf(.55, (t, s) => sat(lp(s, 'l', rnd(), .02 + .3 * t) * Math.min(1, t / .25) * Math.exp(-Math.max(0, t - .3) * 9) * 2.4 + sweep(s, 'p', 80 + 220 * t, t) * .3 * Math.exp(-t * 3))),
+    castCold: makeBuf(.55, (t, s) => [1568, 2093, 2637, 3136].reduce((v, f, k) => v + (t > k * .06 ? sweep(s, 'k' + k, f, t) * Math.exp(-(t - k * .06) * 7) : 0), 0) * .35),
+    castElec: makeBuf(.5, (t, s) => sat(Math.sign(sweep(s, 'a', 60 + 900 * t, t)) * .5 * (Math.random() < .55 ? 1 : 0) * Math.exp(-t * 4) + rnd() * .25 * Math.exp(-t * 6))),
+    castWind: makeBuf(.6, (t, s) => lp(s, 'l', rnd(), .03 + .25 * Math.sin(Math.PI * t / .6)) * Math.sin(Math.PI * t / .6) * 2.6),
+    castHoly: makeBuf(.7, (t, s) => [1047, 1319, 1568, 2093].reduce((v, f, k) => v + (t > k * .07 ? sweep(s, 'k' + k, f, t) * Math.exp(-(t - k * .07) * 4) : 0), 0) * .3 + lp(s, 'l', rnd(), .3) * .06 * Math.exp(-t * 3)),
+    castDark: makeBuf(.65, (t, s) => sat(sweep(s, 'a', 55 + 40 * Math.sin(t * 9), t) * Math.min(1, t / .2) * Math.exp(-Math.max(0, t - .35) * 6) * 1.3 + sweep(s, 'b', 110 * (1 - t * .5), t) * .25)),
+    castPhys: makeBuf(.3, (t, s) => lp(s, 'l', rnd(), .15 + .6 * Math.min(1, t / .12)) * Math.sin(Math.PI * Math.min(1, t / .3)) * 1.8),
+  };
+}
+let voices = 0;
+function playBuf(name, vol = .8, rate = 1) {
+  if (!soundEnabled || !audio || audio.state !== 'running') return;
+  if (!bank) buildBank();
+  const buf = bank[name]; if (!buf || voices > 10) return;
+  const now = audio.currentTime;
+  if (now - (lastSfx.get('buf:' + name) ?? -1) < .035) return;   // 같은 소리가 너무 촘촘하면 하나로
+  lastSfx.set('buf:' + name, now);
+  const src = audio.createBufferSource(), g = audio.createGain();
+  src.buffer = buf; src.playbackRate.value = rate * (.94 + Math.random() * .12); g.gain.value = vol;
+  src.connect(g).connect(master()); voices++; src.onended = () => { voices--; g.disconnect(); };
+  src.start(now);
+}
+function hitSound(element, critical, heavy) {
+  if (critical) playBuf('crit', .9);
+  const name = element && element !== 'phys' ? element : heavy ? 'hitHeavy' : 'hit';
+  playBuf(name, element && element !== 'phys' ? .75 : .85);
+}
+function castSound(element) {
+  const map = { fire:'castFire', cold:'castCold', elec:'castElec', wind:'castWind', holy:'castHoly', dark:'castDark' };
+  playBuf(map[element] || 'castPhys', .7);
+}
+
 function playSfx(name, opts = {}) {
   if (!soundEnabled || !audio || audio.state !== 'running') return;
   const now = audio.currentTime;
@@ -698,6 +769,7 @@ function onEvent(event) {
   if (event.kind === 'player-action') {
     lastAction = event.action;
     heroPose('skill', event.action === 'skill' ? 620 : 420);
+    if (event.action === 'skill') castSound(event.element);
     if (event.action === 'skill') {
       restart(hero, 'casting', 560);
       const p = centerOf(heroArt, .5, .95);
@@ -725,7 +797,9 @@ function onEvent(event) {
     const to = centerOf(sprite, .5, .55);
     projectile(from, to, event.action, () => {
       restart(el, 'hit', 400);
-      impact(to.x, to.y, event.action, event.critical);
+      if (event.element && event.element !== 'phys') elementFx(to.x, to.y, event.element, event.critical);
+      else impact(to.x, to.y, event.action, event.critical);
+      hitSound(event.element, event.critical, event.action === 'normal');
       damageAt(sprite, event.amount, event.critical, event.action);
       bumpCombo();
     });

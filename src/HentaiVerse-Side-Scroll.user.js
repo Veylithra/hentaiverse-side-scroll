@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.14.9
+// @version      0.15.0
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -88,6 +88,17 @@
   function sfx(name, opts = {}) {
     if (!settings.sound) return;
     post('sfx', { name, delay: opts.delay || 0, heavy: Boolean(opts.heavy) });
+  }
+  // 속성: 피해 종류 단어나 주문 이름으로 판단 (fire·cold·elec·wind·holy·dark, 그 밖은 물리)
+  function elementOf(text) {
+    const t = String(text || '').toLowerCase();
+    if (/fire|fiery|flame|inferno|burn|loki/.test(t)) return 'fire';
+    if (/cold|ice|frost|freez|blizzard|fimbul/.test(t)) return 'cold';
+    if (/elec|lightning|thunder|shock|spark|thor/.test(t)) return 'elec';
+    if (/wind|gale|storm|downburst|njord|air/.test(t)) return 'wind';
+    if (/holy|smite|banish|paradise|divine/.test(t)) return 'holy';
+    if (/dark|corrupt|disintegrat|ragnarok|void|soul/.test(t)) return 'dark';
+    return 'phys';
   }
   function playCombatTone(kind, element = '') {
     const heavy = /crush|slam|smash|slash|pierc|blunt|physical|melee/i.test(element);
@@ -558,7 +569,7 @@
     previousLogRows=rows;
     for(const {line} of fresh){
       const cast=/^You cast (.+?)\.?$/i.exec(line);
-      if(cast){ post('events',{events:[{kind:'player-action',action:'skill'}]}); playCombatTone('magic'); continue; }
+      if(cast){ post('events',{events:[{kind:'player-action',action:'skill',element:elementOf(cast[1])}]}); continue; }  // 시전음은 화면 쪽에서 속성별로 낸다
       const use=/^You (?:use|perform|execute|activate)\b/i.test(line);
       const didAttack=/^You (?:hit|crit(?:ically hit)?|counter(?:-attack)?|glance|strike)\b/i.test(line);
       if(use || didAttack){ post('events',{events:[{kind:'player-action',action:use?'skill':'attack'}]}); if(didAttack||use) playCombatTone(use?'skill':'normal'); }
@@ -578,7 +589,7 @@
       const target=(active?.[2] || passive?.[1] || effect?.[1] || '').replace(/[,;]?\s+(?:causing|dealing)\s*$/i,'').replace(/[,:;]+$/,'').trim();
       if(!target || /^(?:you|yourself)(?:\s|$)/i.test(target)) continue;
       const card=findTargetCard(target);
-      if(card){ post('events',{events:[{kind:'monster-hit',id:card.id,amount:amount[1],critical:/\b(?:crit\w*|blasts)\b/i.test(clause),action:use?'skill':didAttack?'normal':'magic'}]}); const kind=use?'skill':didAttack?'normal':'magic'; const crit=/\b(?:crit\w*|blasts)\b/i.test(clause); if(kind==='normal') sfx('hit',{delay:.22,heavy:/crush|slam|smash|slash|pierc|blunt|physical/i.test(amount[2]||'')}); else sfx('boom',{delay:.26}); if(crit) sfx('crit',{delay:.26}); }
+      if(card){ post('events',{events:[{kind:'monster-hit',id:card.id,amount:amount[1],critical:/\b(?:crit\w*|blasts)\b/i.test(clause),action:use?'skill':didAttack?'normal':'magic',element:elementOf(amount[2]||clause)}]}); /* 타격음은 화면에서 데미지가 뜨는 순간 낸다 */ }
     }
   }
 

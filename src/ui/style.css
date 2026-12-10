@@ -422,3 +422,49 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 /* 소리 안내는 터치를 가로막지 않는다 */
 .sound-hint{pointer-events:none}
+
+/* 캐릭터 숨쉬기: 발을 기준으로 아주 살짝 늘었다 줄었다 */
+.hero-art{animation:breathe 2.6s ease-in-out infinite;transform-origin:50% 100%}
+@keyframes breathe{0%,100%{scale:1 1}50%{scale:.994 1.018}}
+
+/* ── 속성 이펙트 ── */
+.elfx{position:absolute;width:0;height:0;pointer-events:none;z-index:8}
+.elfx i{position:absolute;left:0;top:0;transform:translate(-50%,-50%);border-radius:50%}
+.elfx .core{width:70px;height:70px;animation:elCore .38s ease-out forwards}
+.elfx .ring{width:40px;height:40px;border:3px solid;animation:elRing .5s ease-out forwards}
+.elfx .bit{width:10px;height:10px;animation:elBit .6s cubic-bezier(.2,.7,.3,1) forwards}
+.elfx--crit .core{width:110px;height:110px}.elfx--crit .ring{border-width:5px}
+@keyframes elCore{0%{opacity:1;transform:translate(-50%,-50%) scale(.3)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.4)}}
+@keyframes elRing{0%{opacity:1;transform:translate(-50%,-50%) scale(.4)}100%{opacity:0;transform:translate(-50%,-50%) scale(3.2)}}
+@keyframes elBit{0%{opacity:1;transform:translate(-50%,-50%) rotate(var(--a)) translateX(0) scale(var(--s))}100%{opacity:0;transform:translate(-50%,-50%) rotate(var(--a)) translateX(var(--d)) scale(calc(var(--s)*.3))}}
+/* 불: 주황 폭발 + 위로 튀는 불씨 */
+.elfx--fire .core{background:radial-gradient(#fff6c0,#ff9a2a 45%,#e0401a 70%,transparent 72%);filter:blur(1px)}
+.elfx--fire .ring{border-color:#ffb040;box-shadow:0 0 14px #ff6a1a}
+.elfx--fire .bit{background:#ffd27a;box-shadow:0 0 8px #ff6a1a;animation-name:elEmber}
+@keyframes elEmber{0%{opacity:1;transform:translate(-50%,-50%) rotate(var(--a)) translateX(0)}100%{opacity:0;transform:translate(-50%,calc(-50% - 40px)) rotate(var(--a)) translateX(var(--d)) scale(.3)}}
+/* 얼음: 하늘색 결정 조각 */
+.elfx--cold .core{background:radial-gradient(#ffffff,#bfeaff 40%,#5cc4ff 65%,transparent 68%)}
+.elfx--cold .ring{border-color:#d8f4ff;box-shadow:0 0 12px #6fd0ff}
+.elfx--cold .bit{width:7px;height:18px;border-radius:1px;background:linear-gradient(#ffffff,#8fdcff);box-shadow:0 0 6px #8fdcff;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+/* 전기: 노란 번개 줄기 */
+.elfx--elec .core{background:radial-gradient(#ffffff,#fff27a 35%,#ffd000 55%,transparent 60%);animation:elFlick .4s steps(4) forwards}
+.elfx--elec .ring{border-color:#fff27a;box-shadow:0 0 16px #ffe600}
+.elfx--elec .bit{width:90px;height:4px;border-radius:0;background:#fffbe0;box-shadow:0 0 8px #ffe600,0 0 2px #fff;clip-path:polygon(0 40%,30% 0,45% 60%,70% 10%,100% 50%,70% 100%,45% 70%,30% 100%,0 60%);transform-origin:0 50%;animation:elBolt .32s steps(3) forwards}
+@keyframes elFlick{0%,50%{opacity:1;transform:translate(-50%,-50%) scale(1)}25%,75%{opacity:.3}100%{opacity:0;transform:translate(-50%,-50%) scale(1.3)}}
+@keyframes elBolt{0%{opacity:1;transform:translate(0,-50%) rotate(var(--a)) scaleX(.3)}60%{opacity:1;transform:translate(0,-50%) rotate(var(--a)) scaleX(1)}100%{opacity:0;transform:translate(0,-50%) rotate(var(--a)) scaleX(1)}}
+/* 바람: 초록 회오리 호 */
+.elfx--wind .core{background:radial-gradient(#e8fff2,#9ff5c4 40%,transparent 62%);opacity:.7}
+.elfx--wind .ring{border-color:#a8ffd0 transparent #a8ffd0 transparent;animation:elSwirl .55s ease-out forwards}
+.elfx--wind .bit{width:60px;height:60px;background:none;border:3px solid transparent;border-top-color:#c8ffe0;box-shadow:none;animation:elSwirl .55s ease-out forwards}
+@keyframes elSwirl{0%{opacity:1;transform:translate(-50%,-50%) rotate(var(--a,0deg)) scale(.4)}100%{opacity:0;transform:translate(-50%,-50%) rotate(calc(var(--a,0deg) + 300deg)) scale(2)}}
+/* 신성: 금빛 기둥 + 링 */
+.elfx--holy .core{width:46px;height:220px;border-radius:24px;top:-60px;background:linear-gradient(transparent,#fff6d0 30%,#ffe28a 60%,transparent);filter:blur(2px);animation:elPillar .5s ease-out forwards}
+.elfx--holy .ring{border-color:#ffe7a0;box-shadow:0 0 16px #ffd45a}
+.elfx--holy .bit{width:8px;height:8px;background:#fff3c4;box-shadow:0 0 10px #ffd45a}
+@keyframes elPillar{0%{opacity:0;transform:translate(-50%,-50%) scaleY(.2)}30%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scaleY(1.2) scaleX(.6)}}
+/* 암흑: 보라 소용돌이가 안으로 빨려듦 */
+.elfx--dark .core{background:radial-gradient(#1a0024,#5a1a8a 45%,#a04dff 62%,transparent 66%);animation:elVoid .5s ease-in forwards}
+.elfx--dark .ring{border-color:#c48aff;box-shadow:0 0 14px #8a2be2;animation:elImplode .5s ease-in forwards}
+.elfx--dark .bit{background:#d6a8ff;box-shadow:0 0 8px #8a2be2;animation-direction:reverse}
+@keyframes elVoid{0%{opacity:0;transform:translate(-50%,-50%) scale(1.5)}40%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(.2)}}
+@keyframes elImplode{0%{opacity:0;transform:translate(-50%,-50%) scale(3)}100%{opacity:1;transform:translate(-50%,-50%) scale(.3)}}
