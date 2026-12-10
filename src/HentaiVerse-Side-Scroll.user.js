@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.15.33
+// @version      0.15.34
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -728,13 +728,7 @@
     for(const el of document.querySelectorAll('*')) if(el.shadowRoot) roots.push(el.shadowRoot);
     return roots;
   }
-  // 찾은 JPX 글자 노드를 기억해 매번 페이지 전체 글자를 훑지 않는다
-  let jpxTextCache=null;
   function findJpxText(){
-    if(jpxTextCache?.isConnected && /\bActive\s*:/i.test(jpxTextCache.nodeValue||'')) return jpxTextCache;
-    jpxTextCache=findJpxTextSlow(); return jpxTextCache;
-  }
-  function findJpxTextSlow(){
     for(const root of textRoots()){
       const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
       let node;
