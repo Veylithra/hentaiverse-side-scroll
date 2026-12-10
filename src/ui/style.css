@@ -774,3 +774,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 .enemies{right:calc(1% + 296px)!important}
 @media(max-width:1100px),(max-height:620px){.hud-br{transform:scale(.8)}.enemies{right:calc(1% + 240px)!important}}
 @media(max-width:800px){.hud-br{transform:scale(.62)}.enemies{right:calc(1% + 186px)!important}}
+/* ── 0.15.27b: 버프칸·위쪽 몬스터 썸네일·AUTO 원 ── */
+.hud-tl .hud-buffs,.hud-buffs{gap:5px!important;padding:4px 5px!important;border-radius:10px;background:#0b0d14!important;isolation:isolate;width:max-content;max-width:100%}
+.buff{width:24px!important;height:24px!important;background:#0b0d14!important;isolation:isolate}
+.buff img{display:block;width:100%!important;height:100%!important;object-fit:cover}
+.hud-roster{--side:max(calc(min(248px,40vw) + 26px),calc(clamp(150px,17vw,230px) + 26px));width:calc(100vw - 2 * var(--side))!important;max-width:none!important;justify-content:safe center!important}
+.hud-roster .roster-card{flex:1 1 0!important;min-width:96px!important;max-width:300px!important}
+.act--jpx::before{transform:none}
+.act--jpx.mode-auto::before{animation:jpxRing 6s linear infinite!important;transform-origin:50% 50%}
+@keyframes jpxRing{to{transform:rotate(360deg)}}
+.hud-tc .hud-roster{zoom:1!important;width:calc((100vw - 2 * var(--side)) / var(--ui,1))!important}

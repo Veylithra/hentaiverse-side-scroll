@@ -2,7 +2,10 @@
 $ErrorActionPreference = 'Continue'
 Add-Type -AssemblyName Microsoft.VisualBasic
 $root = Split-Path -Parent $PSScriptRoot
-$latest = '0.15.26'
+$latest = '0.15.27'
+$m = Select-String -LiteralPath (Join-Path $PSScriptRoot 'package-release.ps1') -Pattern '^\$version\s*=\s*''([^'']+)''' | Select-Object -First 1
+if ($m) { $latest = $m.Matches[0].Groups[1].Value }
+Write-Output "남길 버전: $latest"
 function Trash($p) {
   if (Test-Path -LiteralPath $p -PathType Container) {
     [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory($p, 'OnlyErrorDialogs', 'SendToRecycleBin'); Write-Output "폴더 정리: $p"
