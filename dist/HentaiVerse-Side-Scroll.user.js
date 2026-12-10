@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.14.7
+// @version      0.14.8
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -290,6 +290,27 @@
   function readLogRows() {
     return [...(document.querySelector('#textlog')?.querySelectorAll('tr') || [])].slice(0,100).map(row=>({row,line:row.textContent.trim().replace(/\s+/g,' ')}));
   }
+  // MID 기억: 전투 로그의 "Spawned Monster" 줄은 싸우는 동안 밀려 사라지므로, 칸(A~)별 MID를 그 라운드 동안 기억한다.
+  // 같은 칸에 다른 이름의 몬스터가 나오면(새 라운드) 기억을 버린다. 그래서 네임드가 도중에 일반으로 바뀌지 않는다.
+  const MID_KEY = `hvss-mids:${REALM}`;
+  const midCache = (() => { try { return new Map(JSON.parse(sessionStorage.getItem(MID_KEY) || '[]')); } catch { return new Map(); } })();
+  const saveMids = () => { try { sessionStorage.setItem(MID_KEY, JSON.stringify([...midCache])); } catch {} };
+  // 네임드가 나오는 곳(아레나·링 오브 블러드)에서는 MID를 못 읽어도 공식 이름이 정확히 같으면 네임드로 먼저 본다
+  const SYSTEM_BY_NAME = new Map(Object.entries(SYSTEM_NAMES).map(([mid, n]) => [plainName(n), Number(mid)]));
+  const namedArena = () => /[?&]ss=(ar|rb)\b/i.test(location.search);
+  function resolveMid(slot, name, logged) {
+    const key = plainName(name);
+    if (Number.isFinite(logged)) {
+      const prev = midCache.get(slot);
+      if (!prev || prev.mid !== logged || prev.name !== key) { midCache.set(slot, { mid: logged, name: key }); saveMids(); }
+      return logged;
+    }
+    const prev = midCache.get(slot);
+    if (prev && (!key || prev.name === key)) return prev.mid;
+    if (prev && key && prev.name !== key) { midCache.delete(slot); saveMids(); }
+    if (namedArena() && SYSTEM_BY_NAME.has(key)) return SYSTEM_BY_NAME.get(key);
+    return undefined;
+  }
   function parseSpawnedMonsters(rows) {
     const spawned = new Map();
     for (const {line} of rows) {
@@ -445,7 +466,7 @@
       const slotIndex = match ? Number(match[1]) - 1 : index;
       const slot = slotIndex >= 0 && slotIndex < 26 ? String.fromCharCode(65 + slotIndex) : String.fromCharCode(65 + index);
       const name = nativeMonsterName(card);
-      const image = portraitFor(spawned.get(slot), name);
+      const image = portraitFor(resolveMid(slot, name, spawned.get(slot)), name);
       return {
         id:card.id, name, hp:readHp(card), portraitKey:image.key, cardKey:image.card, sizeClass:image.sizeClass||'', aspect:image.aspect||0,
         rarity:image.rarity, slot, defeated:isDefeated(card),
