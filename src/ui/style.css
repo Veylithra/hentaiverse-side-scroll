@@ -912,3 +912,5 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 .result .result-actions{flex-direction:column;gap:6px}
 .result .result-actions button{width:100%}
 @keyframes resultIn{from{opacity:0;transform:translateX(-30px)}to{opacity:1;transform:none}}
+/* 0.16.7: 공격·시전 때 무기 앞에 번지던 주황 불꽃(.slash) 제거 */
+.slash{display:none!important}
