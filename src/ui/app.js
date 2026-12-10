@@ -406,6 +406,7 @@ function applyState(state) {
     jb.classList.toggle('mode-manual', mode === 'MANUAL');
   }
   soundEnabled = state.soundEnabled !== false;
+  applyQuality(state.quality);
   updateSoundHint();
   updateHeroLevel(state.player?.level);
   const spiritActive = Boolean(state.commands?.find(c => c.key === 'spirit')?.active || state.buffs?.some(b => /spirit|스피릿/i.test(b.name || '')));
@@ -1125,6 +1126,7 @@ for (const [id, key] of [['monster-scale', 'monsterScale'], ['hero-scale', 'hero
 }
 $('#settings-reset').addEventListener('click', () => {
   for (const key of ['monsterScale', 'heroScale']) parent.postMessage({ type:'hv-side-scroll:setting', key, value: 1 }, '*');
+  parent.postMessage({ type:'hv-side-scroll:setting', key:'quality', value:'performance' }, '*');
 });
 
 let quickSignature = '';
@@ -1363,3 +1365,18 @@ function weaponSwing(skill) {
   else if (kind === 'twin') root.innerHTML = svg(`<path class="w-thick" d="${arc}"/><path class="w-thin" d="${arc}"/><g transform="rotate(180) scale(.8)"><path class="w-thick w-late" d="${arc}"/><path class="w-thin w-late" d="${arc}"/></g>`);
   else root.innerHTML = svg(`<path class="w-thick" d="${arc}"/><path class="w-thin" d="${arc}"/>`);
 }
+
+// ── 그래픽 성능/품질(0.15.32): 기본은 성능(가벼움) ──
+let qualityMode = '';
+function applyQuality(q) {
+  const mode = q === 'quality' ? 'quality' : 'performance';
+  if (mode === qualityMode) return;
+  qualityMode = mode;
+  app.classList.toggle('perf', mode === 'performance');
+  document.querySelectorAll('#quality-seg button').forEach(b => b.classList.toggle('on', b.dataset.q === mode));
+}
+applyQuality('performance');
+document.querySelectorAll('#quality-seg button').forEach(b => b.addEventListener('click', () => {
+  applyQuality(b.dataset.q);
+  parent.postMessage({ type:'hv-side-scroll:setting', key:'quality', value:b.dataset.q }, '*');
+}));

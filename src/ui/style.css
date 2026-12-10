@@ -812,3 +812,30 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 @keyframes wGlow{0%{transform:scale(.3);opacity:1}100%{transform:scale(1.3);opacity:0}}
 @keyframes wRing{0%{transform:scale(.4);opacity:1}100%{transform:scale(2.2);opacity:0}}
 @keyframes wSpark{to{transform:rotate(calc(var(--k) * 60deg)) translateX(calc(var(--s) * .45));opacity:0}}
+
+/* ── 0.15.32: 유리 흐림 제거(가장 무거운 효과) — 흐림 대신 진한 반투명 바탕 ── */
+*,*::before,*::after{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+:root{--g-bg:rgba(16,18,27,.86);--g-bg2:rgba(24,27,38,.9)}
+/* 스피릿 불꽃은 켜졌을 때만 그린다(꺼져 있어도 흐림·애니메이션이 돌고 있었음) */
+.hero:not(.spirit-active) .spirit-aura{display:none}
+/* 성능 모드: 계속 도는 장식 애니메이션과 무거운 발광 필터를 끈다 */
+.app.perf .hero-art{animation:none!important}
+.app.perf .enemy-sprite{animation:none}
+.app.perf .enemy.walking .enemy-sprite{animation:walk .32s ease-in-out infinite}
+.app.perf .enemy.hit .enemy-sprite{animation:enemyHit .38s ease-out}
+.app.perf .hero-art,.app.perf .enemy-art{filter:none}
+.app.perf .enemy--named .enemy-art{filter:drop-shadow(0 0 4px #ffd36a)}
+.app.perf .enemy.hit .enemy-art{filter:brightness(2.2) saturate(.2)}
+.app.perf .act--jpx,.app.perf .act--jpx::before,.app.perf .act--jpx.mode-auto::before{animation:none!important}
+.app.perf .spirit-aura,.app.perf .spirit-aura::before,.app.perf .spirit-aura::after{animation:none!important;filter:none!important}
+.app.perf .act:not(.act--jpx) i{filter:none!important}
+.app.perf .roster-card,.app.perf .act,.app.perf .icon-button,.app.perf .profile,.app.perf .hero-opts{box-shadow:none!important}
+.quality-set{display:grid;gap:5px;margin:8px 0}
+.quality-set small{font-size:11px;opacity:.7;line-height:1.35}
+.seg{display:flex;gap:4px;padding:3px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid var(--g-line,#ffffff22)}
+.seg button{flex:1;padding:6px 0;border:0;border-radius:8px;background:transparent;color:inherit;font:700 12px/1 inherit;cursor:pointer}
+.seg button.on{background:var(--g-acc,#7c6cff);color:#fff}
+.app.perf .hero.hit .hero-art{filter:brightness(1.8) saturate(.3)}
+.app.perf .hero.hurt .hero-art{filter:sepia(1) saturate(9) hue-rotate(-38deg) brightness(.95)}
+.settings-panel,.result-card{background:#12141cf7!important}
+.settings-panel{z-index:40!important}
