@@ -574,3 +574,19 @@ button{font:inherit;color:inherit;cursor:pointer}
 .cc--arcane .mark{background:repeating-conic-gradient(#9ac8ff55 0 6deg,transparent 6deg 30deg);border-radius:50%}
 .cc--arcane .rise{background:linear-gradient(transparent,#7ab0ff44)}
 .cc--arcane .p{background:#cfe4ff;box-shadow:0 0 8px #4a8aff}
+
+/* ── 데미지 숫자: 폭포수처럼 떨어짐 ── */
+.dmg{animation:dmgFall 1.2s cubic-bezier(.45,0,.9,.55) forwards!important}
+@keyframes dmgFall{0%{opacity:0;transform:translate(-50%,-24px) scale(.5)}9%{opacity:1;transform:translate(-50%,0) scale(1.2)}18%{transform:translate(-50%,6px) scale(1)}78%{opacity:1}100%{opacity:0;transform:translate(-50%,var(--fall,140px)) scale(.92)}}
+/* ── 크리티컬: 별 모양 말풍선 ── */
+.dmg-crit{position:absolute;width:0;height:0;pointer-events:none;z-index:9;animation:dmgFall 1.45s cubic-bezier(.45,0,.9,.55) forwards}
+.dmg-crit .burst{position:absolute;left:0;top:0;width:clamp(120px,13vw,170px);height:clamp(120px,13vw,170px);transform:translate(-50%,-50%) rotate(-8deg);
+  clip-path:polygon(50.0% 0.0%,57.8% 21.0%,75.0% 6.7%,71.2% 28.8%,93.3% 25.0%,79.0% 42.2%,100.0% 50.0%,79.0% 57.8%,93.3% 75.0%,71.2% 71.2%,75.0% 93.3%,57.8% 79.0%,50.0% 100.0%,42.2% 79.0%,25.0% 93.3%,28.8% 71.2%,6.7% 75.0%,21.0% 57.8%,0.0% 50.0%,21.0% 42.2%,6.7% 25.0%,28.8% 28.8%,25.0% 6.7%,42.2% 21.0%);
+  background:radial-gradient(#fffbe0 0 30%,#ffe15a 55%,#ff9a1a 80%,#e8580a);filter:drop-shadow(0 0 2px #3b1300) drop-shadow(0 0 12px #ffb02088);animation:burstPop .5s cubic-bezier(.2,1.6,.4,1) both,burstSpin 1.45s linear}
+.dmg-crit .burst::after{content:"";position:absolute;inset:7px;clip-path:inherit;background:radial-gradient(#ffffff 0 35%,#fff0a0 60%,#ffc93a)}
+.dmg-crit .dmg-num{position:absolute;left:0;top:0;transform:translate(-50%,-52%);font:900 italic clamp(34px,4.8vw,56px)/1 "Arial Black","Pretendard",sans-serif;letter-spacing:-.04em;white-space:nowrap;
+  background:linear-gradient(#ff5a7a 0%,#e0123c 55%,#7a0018 100%);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:2px #2a0008;paint-order:stroke fill;filter:drop-shadow(0 2px 0 #2a0008)}
+.dmg-crit .dmg-crit-label{position:absolute;left:0;top:0;transform:translate(-50%,calc(-50% - clamp(30px,3.6vw,44px)));font:900 13px/1 "Arial Black",sans-serif;letter-spacing:.06em;color:#7a2a00;white-space:nowrap}
+.dmg-crit.taken .burst{background:radial-gradient(#f4ecff 0 30%,#c9b0ff 60%,#7b4dff)}
+@keyframes burstPop{0%{transform:translate(-50%,-50%) rotate(-30deg) scale(.2)}100%{transform:translate(-50%,-50%) rotate(-8deg) scale(1)}}
+@keyframes burstSpin{to{rotate:14deg}}

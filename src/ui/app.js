@@ -277,16 +277,28 @@ function spawn(className, text, x, y, life) {
 }
 
 const stackCount = new Map();
+// 데미지 숫자: 몬스터 머리 위에서 나타나 폭포수처럼 아래로 쏟아져 내린다(연타는 조금씩 시간차를 두고 줄줄이)
+const dmgQueue = new Map();
 function damageAt(el, amount, critical, kind) {
-  const box = el.getBoundingClientRect();
-  const host = stage.getBoundingClientRect();
-  const key = el;
-  const stack = stackCount.get(key) || 0;
-  stackCount.set(key, stack + 1);
-  setTimeout(() => stackCount.set(key, Math.max(0, (stackCount.get(key) || 1) - 1)), 700);
-  const x = box.left - host.left + box.width / 2 + (Math.random() * 16 - 8);
-  const y = box.top - host.top + box.height * .15 - stack * 46;
-  spawn(`dmg ${critical ? 'crit' : ''} ${kind === 'taken' ? 'taken' : ''}`, fmt(amount), x, y, 1100);
+  const now = performance.now();
+  const at = Math.max(now, (dmgQueue.get(el) || 0));
+  dmgQueue.set(el, at + 120);
+  const side = (el._dmgSide = -(el._dmgSide || 1));  // 좌우 번갈아 떨어져 숫자가 겹치지 않게
+  setTimeout(() => {
+    const box = el.getBoundingClientRect(), host = stage.getBoundingClientRect();
+    const x = box.left - host.left + box.width / 2 + side * (18 + Math.random() * 22);
+    const y = box.top - host.top + box.height * .05;
+    const fall = Math.max(120, box.height * .55);
+    if (critical) {
+      // 크리티컬: 별 모양 말풍선 안에 숫자
+      const w = spawn(`dmg-crit ${kind === 'taken' ? 'taken' : ''}`, '', x, y, 1500);
+      w.innerHTML = `<i class="burst"></i><b class="dmg-crit-label">CRITICAL!</b><span class="dmg-num">${fmt(amount)}</span>`;
+      w.style.setProperty('--fall', `${fall}px`);
+    } else {
+      const d = spawn(`dmg ${kind === 'taken' ? 'taken' : ''}`, fmt(amount), x, y, 1300);
+      d.style.setProperty('--fall', `${fall}px`);
+    }
+  }, at - now);
 }
 
 function resolveAssets(state) {
