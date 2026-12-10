@@ -1010,8 +1010,8 @@ function onEvent(event) {
       playBuf('monsterHit', .7);
       // 피격 목소리: 세게 맞거나 체력이 적으면 '꺄앗', 아니면 '앗'/'읏'
       const low = heroWounded;
-      // 합성 목소리는 사람 소리처럼 안 나서 끔(0.15.11). 실제 녹음 목소리 파일을 넣으면 여기서 재생한다.
-      void low;
+      // 내 목소리 파일이 있으면 재생(합성 목소리는 사람 소리처럼 안 나서 쓰지 않음)
+      playVoice(event.critical || low ? 'heavy' : 'light');
     };
     if (attacker) charge(attacker, land); else { heroHurt(); land(); }
     setText(logLine, `피격 · ${fmt(event.amount)} 피해`);
@@ -1062,6 +1062,44 @@ enemiesEl.addEventListener('click', event => {
 $('#sound-toggle').addEventListener('click', () => parent.postMessage({ type:'hv-side-scroll:sound-toggle' }, '*'));
 $('#close-button').addEventListener('click', () => parent.postMessage({ type:'hv-side-scroll-test:close' }, '*'));
 // 결과창 버튼은 핸버스의 원래 '계속' 버튼을 눌러 다음 라운드나 메인으로 넘어간다
+// ── 내 목소리 파일: 부모 페이지(핸버스 쪽 저장소)에 보관하고, 받아서 재생한다 ──
+const voiceRaw = { light: [], heavy: [] }, voiceBuf = { light: [], heavy: [] };
+let lastVoice = -1;
+function setVoices(v) {
+  for (const g of ['light', 'heavy']) { voiceRaw[g] = (v?.[g] || []).map(x => x.buf); voiceBuf[g] = []; }
+  const n = voiceRaw.light.length + voiceRaw.heavy.length;
+  setText($('#voice-count'), n ? `약하게 ${voiceRaw.light.length}개 · 세게 ${voiceRaw.heavy.length}개` : '없음');
+}
+async function voiceList(g) {
+  if (!audio) return [];
+  if (voiceBuf[g].length !== voiceRaw[g].length) {
+    voiceBuf[g] = (await Promise.all(voiceRaw[g].map(b => audio.decodeAudioData(b.slice(0)).catch(() => null)))).filter(Boolean);
+    if (!voiceBuf[g].length) voiceRaw[g] = [];
+  }
+  return voiceBuf[g];
+}
+async function playVoice(group, force = false) {
+  if (!soundEnabled || !audio || audio.state !== 'running') return;
+  const now = audio.currentTime;
+  if (!force && now - lastVoice < .55) return;   // 연달아 맞아도 목소리는 0.55초에 한 번
+  let list = await voiceList(group);
+  if (!list.length) list = await voiceList(group === 'heavy' ? 'light' : 'heavy');
+  if (!list.length) return;
+  lastVoice = now;
+  const src = audio.createBufferSource(), g = audio.createGain();
+  src.buffer = list[Math.floor(Math.random() * list.length)]; g.gain.value = .9;
+  src.connect(g); g.connect(master()); src.onended = () => g.disconnect(); src.start();
+}
+document.querySelectorAll('input[data-voice]').forEach(input => input.addEventListener('change', async () => {
+  const files = [...input.files].filter(f => f.size <= 2 * 1024 * 1024).slice(0, 12);
+  if (input.files.length && !files.length) { setText($('#voice-count'), '파일이 너무 커요(2MB 이하)'); return; }
+  const list = await Promise.all(files.map(async f => ({ name: f.name, buf: await f.arrayBuffer() })));
+  parent.postMessage({ type: 'hv-side-scroll:voice-save', group: input.dataset.voice, files: list }, '*');
+  input.value = '';
+}));
+$('#voice-clear').addEventListener('click', () => parent.postMessage({ type: 'hv-side-scroll:voice-save', clear: true }, '*'));
+$('#voice-test').addEventListener('click', () => { unlockAudio(); setTimeout(() => playVoice(Math.random() < .5 ? 'light' : 'heavy', true), 80); });
+
 // 원래 결과창: 횡스크롤을 잠시 닫고 핸버스 원래 화면(획득 아이템·경험치 등)을 보여 준다. 결과 문구를 눌러도 된다.
 const showNative = () => parent.postMessage({ type:'hv-side-scroll:show-native' }, '*');
 $('#result-native').addEventListener('click', showNative);
@@ -1073,6 +1111,7 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape') pare
 window.addEventListener('message', event => {
   if (event.source !== parent || !event.data || typeof event.data !== 'object') return;
   const { type } = event.data;
+  if (type === 'hv-side-scroll:voices') { setVoices(event.data); return; }
   if (type === 'hv-side-scroll:asset' && typeof event.data.key === 'string') {
     const src = String(event.data.src || ''); assets.set(event.data.key, src);
     // 그림을 받자마자 미리 풀어 둔다: 새 라운드에 몬스터가 나올 때 그림 푸는 렉이 없게

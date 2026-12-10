@@ -52,6 +52,13 @@
         <h3>설정</h3>
         <label>몬스터 크기 <b id="monster-scale-text">100%</b><input type="range" id="monster-scale" min="50" max="300" step="10" value="100"></label>
         <label>캐릭터 크기 <b id="hero-scale-text">100%</b><input type="range" id="hero-scale" min="50" max="200" step="10" value="100"></label>
+        <div class="voice-set">
+          <b>내 목소리 파일 (피격)</b>
+          <small>각자 가진 목소리 파일(wav·ogg·mp3)을 넣으면 맞을 때 재생돼요. 이 브라우저에만 저장되고 다른 사람에게 공유되지 않아요.</small>
+          <label class="voice-pick">약하게 맞을 때 <input type="file" accept="audio/*" multiple data-voice="light"></label>
+          <label class="voice-pick">세게 맞을 때·체력 낮을 때 <input type="file" accept="audio/*" multiple data-voice="heavy"></label>
+          <div class="voice-row"><span id="voice-count">없음</span><button type="button" id="voice-test">들어보기</button><button type="button" id="voice-clear">지우기</button></div>
+        </div>
         <button type="button" id="settings-reset">기본값으로</button>
       </div>
       <div class="hud hud-roster" id="roster" aria-label="몬스터 목록"></div>

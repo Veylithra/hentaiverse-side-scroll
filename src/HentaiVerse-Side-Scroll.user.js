@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.15.11
+// @version      0.15.12
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -855,13 +855,25 @@
     if(audioContext?.state==='running') audioContext.suspend().catch(()=>{});
     button?.classList.remove('is-open');
   }
-  function onFrameLoad(){sentAssets=new Set();lastPostedSignature='';sync();}
+  // ── 내 목소리 파일: 핸버스 쪽 브라우저 저장소(IndexedDB)에 보관 ──
+  function voiceDb(){ return new Promise((ok,no)=>{ const r=indexedDB.open('hvss-voices',1); r.onupgradeneeded=()=>r.result.createObjectStore('v'); r.onsuccess=()=>ok(r.result); r.onerror=()=>no(r.error); }); }
+  async function voiceGet(){ try{ const db=await voiceDb(); return await new Promise(ok=>{ const q=db.transaction('v').objectStore('v').get('all'); q.onsuccess=()=>ok(q.result||{light:[],heavy:[]}); q.onerror=()=>ok({light:[],heavy:[]}); }); }catch{ return {light:[],heavy:[]}; } }
+  async function voicePut(v){ try{ const db=await voiceDb(); await new Promise(ok=>{ const t=db.transaction('v','readwrite'); t.objectStore('v').put(v,'all'); t.oncomplete=ok; t.onerror=ok; }); }catch{} }
+  async function sendVoices(){ const v=await voiceGet(); post('voices',{light:v.light||[],heavy:v.heavy||[]}); }
+  async function saveVoices(data){
+    let v=await voiceGet();
+    if(data.clear) v={light:[],heavy:[]};
+    else if(data.group==='light'||data.group==='heavy') v[data.group]=(Array.isArray(data.files)?data.files:[]).filter(f=>f&&f.buf instanceof ArrayBuffer&&f.buf.byteLength<=2*1024*1024).slice(0,12).map(f=>({name:String(f.name||''),buf:f.buf}));
+    await voicePut(v); sendVoices();
+  }
+  function onFrameLoad(){sentAssets=new Set();lastPostedSignature='';sync();sendVoices();}
   function onMessage(event){
     if(event.source!==frame?.contentWindow||!event.data||typeof event.data!=='object') return;
     if(event.data.type==='hv-side-scroll:ready') onFrameLoad();
     if(event.data.type==='hv-side-scroll-test:close') closeOverlay();
     if(event.data.type==='hv-side-scroll:refresh') { closeOverlay(); location.reload(); return; }
     if(event.data.type==='hv-side-scroll:continue') { continueBattle(); return; }
+    if(event.data.type==='hv-side-scroll:voice-save') { saveVoices(event.data); return; }
     // 원래 결과창 보기: 횡스크롤을 닫고, 다음 라운드(결과창이 사라지면)에는 다시 자동으로 연다
     if(event.data.type==='hv-side-scroll:show-native') { closeOverlay(); nativeResultView=true; window.scrollTo(0,0); return; }
     if(event.data.type==='hv-side-scroll:command') { runCommand(String(event.data.key)); return; }
