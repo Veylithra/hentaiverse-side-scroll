@@ -101,24 +101,28 @@ function moveEnemy(el) {
 }
 
 function updateEnemy(el, monster, size, rank, total) {
-  el.classList.toggle('enemy--named', isNamed(monster));
   // 네임드 크기: S(소형) 0.62 · M(인간 기준) 1 · L(대형) 1.45, 가로 비율은 그림 그대로
-  const cls = monster.sizeClass;
+  // 한 번 나온 그림·크기는 그 몬스터가 있는 동안 바꾸지 않는다(때리는 도중 바뀌는 문제 방지)
+  if (!el._lock && monster.portrait) el._lock = { portrait: monster.portrait, sizeClass: monster.sizeClass, aspect: monster.aspect, name: monster.name, rarity: monster.rarity };
+  el._name = monster.name;
+  const lock = el._lock || monster;
+  el.classList.toggle('enemy--named', isNamed(lock));
+  const cls = lock.sizeClass;
   const zoneH = enemiesEl.clientHeight || stage.clientHeight * .7;
   let h = size.h, w = size.w;
   if (cls) {
     h = Math.min(zoneH * (cls === 'L' ? 1.4 : 1.2), size.h * (cls === 'S' ? .62 : cls === 'L' ? 1.3 : 1));
-    w = monster.aspect > 0 ? h * monster.aspect : h / 1.1;
+    w = lock.aspect > 0 ? h * lock.aspect : h / 1.1;
   }
   el.classList.toggle('enemy--sized', Boolean(cls));
   el.style.setProperty('--w', `${w}px`);
   el.style.setProperty('--h', `${h}px`);
   el.style.setProperty('--slot', `${Math.min(size.w, size.step) - 4}px`);
   el.style.zIndex = String(100 + total - rank);
-  el._target = Math.round(rank * size.step);
+  el._target = Math.round((size.offset || 0) + rank * size.step);
   moveEnemy(el);
   const img = el.querySelector('.enemy-art');
-  if (monster.portrait && img.getAttribute('src') !== monster.portrait) img.src = monster.portrait;
+  if (lock.portrait && img.getAttribute('src') !== lock.portrait) img.src = lock.portrait;
   const hp = Number.isFinite(monster.hp) ? Math.max(0, Math.min(100, monster.hp)) : null;
   el.querySelector('.unit-hp').style.setProperty('--r', hp === null ? 1 : hp / 100);
   setText(el.querySelector('.unit-hp b'), hp === null ? '—' : `${hp}%`);
@@ -129,7 +133,7 @@ function updateEnemy(el, monster, size, rank, total) {
   el._deadNow = dead;
   // 쓰러짐은 0.35초 뒤에도 그대로일 때만 연출한다(순간적인 오판으로 몬스터가 사라졌다 돌아오는 것 방지)
   if (dead && !el.classList.contains('dead') && !el._dying && !el._deathTimer) {
-    el._deathTimer = setTimeout(() => { el._deathTimer = 0; if (el._deadNow && !el._dying && !el.classList.contains('dead')) deathSequence(el, isNamed(monster)); }, 350);
+    el._deathTimer = setTimeout(() => { el._deathTimer = 0; if (el._deadNow && !el._dying && !el.classList.contains('dead')) deathSequence(el, isNamed(el._lock || monster)); }, 350);
   } else if (!dead) {
     if (el._deathTimer) { clearTimeout(el._deathTimer); el._deathTimer = 0; }
     if (el.classList.contains('dead') || el._dying) reviveEnemy(el);
@@ -147,6 +151,8 @@ function renderMonsters(monsters) {
   lastMonsters = monsters;
   const incoming = new Set(monsters.map(m => m.id));
   for (const [id, el] of enemies) if (!incoming.has(id)) { el.remove(); enemies.delete(id); }
+  // 같은 칸에 다른 이름이 나오면 새 몬스터로 보고 새로 소환한다
+  for (const m of monsters) { const el = enemies.get(m.id); if (el && el._name && el._name !== m.name) { el.remove(); enemies.delete(m.id); } }
   if (!monsters.length) { entryClock = 0; return; }
   const ordered = [...monsters].sort(priority);
   const alive = ordered.filter(m => !isDead(m)).length || 1;
@@ -155,6 +161,9 @@ function renderMonsters(monsters) {
   const size = enemySize();
   const area = enemiesEl.clientWidth || stage.clientWidth * .58;
   size.step = alive > 1 ? Math.max(size.w * .18, Math.min(size.w * .55, (area - size.w) / (alive - 1))) : 0;
+  // 캐릭터에서 멀리: 남는 자리만큼 무리를 오른쪽으로 민다
+  const span = size.w + (alive - 1) * size.step;
+  size.offset = Math.max(0, (area - span) * .8);
   ordered.forEach((monster, rank) => {
     const el = enemies.get(monster.id) || createEnemy(monster);
     updateEnemy(el, monster, size, rank, ordered.length);
@@ -348,6 +357,10 @@ function applyState(state) {
   if (state.round && state.round !== lastRound) {
     if (lastRound) showBanner(`라운드 ${state.round}`);
     lastRound = state.round;
+    // 라운드가 바뀌면 화면의 몬스터·이펙트를 싹 비우고 새로 소환한다
+    for (const el of enemies.values()) el.remove();
+    enemies.clear(); lastMonsters = [];
+    fx.querySelectorAll('.bolt,.shot-ice,.shot-bolt,.shot-wind,.shot-dark,.shot-pillar,.elfx,.impact,.dmg').forEach(n => n.remove());
     entryClock = 0;
     attackCount = 0;
   }
@@ -585,6 +598,7 @@ function unlockAudio() {
   if (audio.state === 'suspended') audio.resume().then(updateSoundHint).catch(() => {});
   updateSoundHint();
 }
+setTimeout(warmSounds, 400); // 화면이 열리면 쉬는 시간에 효과음 데이터를 하나씩 만든다
 function updateSoundHint() {
   const locked = soundEnabled && (!audio || audio.state !== 'running');
   $('#sound-hint').hidden = !locked;
@@ -618,60 +632,71 @@ function hiss(type, f0, f1, q, at, dur, vol) {
   g.gain.exponentialRampToValueAtTime(.0001, at + dur); src.connect(f).connect(g); src.start(at, Math.random() * .3, dur + .05);
 }
 // ── 미리 만들어 둔 효과음(버퍼): 타격음은 데미지 숫자가 뜰 때마다 나므로 재생할 때 노드 2개만 쓴다 ──
-const SR = 44100;
+const SR = 22050; // 효과음 버퍼는 22kHz로 만든다(만드는 시간 절반, 소리 차이는 거의 없음)
 let bank = null;
 function makeBuf(dur, fn) {
-  const n = Math.round(dur * SR), b = audio.createBuffer(1, n, audio.sampleRate === SR ? SR : audio.sampleRate);
-  const d = b.getChannelData(0), sr = b.sampleRate; let st = {};
-  for (let i = 0; i < d.length; i++) d[i] = fn(i / sr, st);
+  // 소리 데이터만 만든다(오디오 장치 없이도 가능 → 화면이 열리자마자 쉬는 시간에 미리 만들어 둠)
+  const d = new Float32Array(Math.round(dur * SR)); let st = {};
+  for (let i = 0; i < d.length; i++) d[i] = fn(i / SR, st);
   let peak = 0; for (const v of d) peak = Math.max(peak, Math.abs(v)); if (peak > 0) for (let i = 0; i < d.length; i++) d[i] /= peak;
-  return b;
+  return d;
 }
 const rnd = () => Math.random() * 2 - 1;
 const env = (t, a, d) => t < a ? t / a : Math.exp(-(t - a) / d);
 const sat = x => Math.tanh(x * 1.6);
 function sweep(st, key, f, t) { st[key] = (st[key] || 0) + 2 * Math.PI * f / SR; return Math.sin(st[key]); }
+let recipes = null;
 function buildBank() {
   // 게임에서 흔히 쓰는 결: 짧은 노이즈 '탁' + 낮은 '쿵', 고음은 걸러서 둔탁하게
   const lp = (st, k, x, c) => (st[k] = (st[k] || 0) + c * (x - (st[k] || 0)));
   const hp = (st, k, x, c) => x - lp(st, k, x, c);
   const thump = (s, k, t, f0, f1, rate, dec) => sweep(s, k, f1 + (f0 - f1) * Math.exp(-t * rate), t) * env(t, .002, dec);
   const crack = (s, k, t, cut, dec) => lp(s, k, rnd(), cut) * env(t, .0005, dec);
-  bank = {
+  recipes = {
     // 물리: 고기 때리는 듯한 둔탁한 타격
-    hit: makeBuf(.2, (t, s) => sat(crack(s, 'n', t, .35, .012) * 1.6 + thump(s, 'p', t, 150, 48, 30, .07) * 1.3 + thump(s, 'q', t, 320, 140, 40, .025) * .35)),
-    hitHeavy: makeBuf(.26, (t, s) => sat(crack(s, 'n', t, .25, .018) * 1.8 + thump(s, 'p', t, 120, 40, 22, .1) * 1.5)),
+    hit: () => makeBuf(.2, (t, s) => sat(crack(s, 'n', t, .35, .012) * 1.6 + thump(s, 'p', t, 150, 48, 30, .07) * 1.3 + thump(s, 'q', t, 320, 140, 40, .025) * .35)),
+    hitHeavy: () => makeBuf(.26, (t, s) => sat(crack(s, 'n', t, .25, .018) * 1.8 + thump(s, 'p', t, 120, 40, 22, .1) * 1.5)),
     // 크리티컬: 묵직한 저음 + 짧은 금속성 '캉'(낮은 음, 금방 사라짐)
-    crit: makeBuf(.45, (t, s) => sat(crack(s, 'n', t, .4, .02) * 1.8 + thump(s, 'p', t, 110, 36, 14, .16) * 1.7 + (sweep(s, 'a', 740, t) * .5 + sweep(s, 'b', 1110, t) * .3 + sweep(s, 'c', 1630, t) * .2) * env(t, .002, .05) * .45)),
+    crit: () => makeBuf(.45, (t, s) => sat(crack(s, 'n', t, .4, .02) * 1.8 + thump(s, 'p', t, 110, 36, 14, .16) * 1.7 + (sweep(s, 'a', 740, t) * .5 + sweep(s, 'b', 1110, t) * .3 + sweep(s, 'c', 1630, t) * .2) * env(t, .002, .05) * .45)),
     // 불: '퍼엉' 폭발
-    fire: makeBuf(.38, (t, s) => sat(lp(s, 'l', rnd(), .06 + .3 * Math.exp(-t * 14)) * env(t, .003, .12) * 3 + thump(s, 'p', t, 90, 35, 12, .12) * 1.2)),
+    fire: () => makeBuf(.38, (t, s) => sat(lp(s, 'l', rnd(), .06 + .3 * Math.exp(-t * 14)) * env(t, .003, .12) * 3 + thump(s, 'p', t, 90, 35, 12, .12) * 1.2)),
     // 얼음: '쩍' 깨지는 소리 + 둔탁한 몸통
-    cold: makeBuf(.3, (t, s) => sat(hp(s, 'h', rnd(), .2) * env(t, .0005, .02) * 1.2 * (Math.random() < .6 ? 1 : .3) + thump(s, 'p', t, 180, 60, 30, .06) * 1 + sweep(s, 'a', 1240, t) * env(t, .002, .03) * .15)),
+    cold: () => makeBuf(.3, (t, s) => sat(hp(s, 'h', rnd(), .2) * env(t, .0005, .02) * 1.2 * (Math.random() < .6 ? 1 : .3) + thump(s, 'p', t, 180, 60, 30, .06) * 1 + sweep(s, 'a', 1240, t) * env(t, .002, .03) * .15)),
     // 전기: '파직'
-    elec: makeBuf(.28, (t, s) => sat(lp(s, 'l', rnd(), .5) * env(t, .001, .07) * (Math.random() < .35 ? 1.6 : .15) + thump(s, 'p', t, 140, 50, 30, .05) * .9)),
+    elec: () => makeBuf(.28, (t, s) => sat(lp(s, 'l', rnd(), .5) * env(t, .001, .07) * (Math.random() < .35 ? 1.6 : .15) + thump(s, 'p', t, 140, 50, 30, .05) * .9)),
     // 바람: '휙' 베는 바람
-    wind: makeBuf(.3, (t, s) => lp(s, 'l', hp(s, 'h', rnd(), .05), .1 + .3 * Math.sin(Math.PI * Math.min(1, t / .18))) * Math.sin(Math.PI * Math.min(1, t / .22)) * 2.2 + thump(s, 'p', t, 130, 50, 30, .04) * .7),
+    wind: () => makeBuf(.3, (t, s) => lp(s, 'l', hp(s, 'h', rnd(), .05), .1 + .3 * Math.sin(Math.PI * Math.min(1, t / .18))) * Math.sin(Math.PI * Math.min(1, t / .22)) * 2.2 + thump(s, 'p', t, 130, 50, 30, .04) * .7),
     // 신성: 둔탁한 타격 + 낮고 부드러운 종소리
     // 신성 타격: 부드러운 '팅' 종소리 + 가벼운 몸통
-    holy: makeBuf(.55, (t, s) => sat(crack(s, 'n', t, .25, .008) * .6 + thump(s, 'p', t, 130, 55, 28, .05) * .8) + (sweep(s, 'a', 1568, t) + sweep(s, 'b', 2093, t) * .5 + sweep(s, 'c', 3136, t) * .2) * Math.min(1, t / .004) * Math.exp(-t * 7) * .35),
+    holy: () => makeBuf(.55, (t, s) => sat(crack(s, 'n', t, .25, .008) * .6 + thump(s, 'p', t, 130, 55, 28, .05) * .8) + (sweep(s, 'a', 1568, t) + sweep(s, 'b', 2093, t) * .5 + sweep(s, 'c', 3136, t) * .2) * Math.min(1, t / .004) * Math.exp(-t * 7) * .35),
     // 암흑: 깊은 '쿠웅'
-    dark: makeBuf(.45, (t, s) => sat(thump(s, 'p', t, 80, 30, 8, .2) * 1.6 + lp(s, 'l', rnd(), .03) * env(t, .002, .1) * 3)),
+    dark: () => makeBuf(.45, (t, s) => sat(thump(s, 'p', t, 80, 30, 8, .2) * 1.6 + lp(s, 'l', rnd(), .03) * env(t, .002, .1) * 3)),
     // 시전음: 기를 모으는 '우웅~' 결에 속성 색만 다르게 (고음 비프 없음)
-    castFire: makeBuf(.6, (t, s) => sat(lp(s, 'l', rnd(), .02 + .12 * t) * Math.min(1, t / .3) * Math.exp(-Math.max(0, t - .35) * 10) * 3 + sweep(s, 'p', 70 + 60 * t, t) * .35 * Math.min(1, t / .2) * Math.exp(-Math.max(0, t - .4) * 10))),
-    castCold: makeBuf(.6, (t, s) => lp(s, 'l', hp(s, 'h', rnd(), .1), .25) * Math.min(1, t / .25) * Math.exp(-Math.max(0, t - .3) * 9) * 1.6 + (sweep(s, 'a', 392, t) + sweep(s, 'b', 587, t) * .6) * Math.min(1, t / .2) * Math.exp(-Math.max(0, t - .3) * 8) * .25),
-    castElec: makeBuf(.55, (t, s) => sat(lp(s, 'l', rnd(), .4) * (Math.random() < .2 + .3 * t ? 1 : .1) * Math.min(1, t / .25) * Math.exp(-Math.max(0, t - .35) * 10) * 1.4 + sweep(s, 'p', 60 + 50 * t, t) * .3 * Math.exp(-Math.max(0, t - .4) * 10))),
-    castWind: makeBuf(.6, (t, s) => lp(s, 'l', rnd(), .02 + .12 * Math.sin(Math.PI * t / .6)) * Math.sin(Math.PI * t / .6) * 3),
+    castFire: () => makeBuf(.6, (t, s) => sat(lp(s, 'l', rnd(), .02 + .12 * t) * Math.min(1, t / .3) * Math.exp(-Math.max(0, t - .35) * 10) * 3 + sweep(s, 'p', 70 + 60 * t, t) * .35 * Math.min(1, t / .2) * Math.exp(-Math.max(0, t - .4) * 10))),
+    castCold: () => makeBuf(.6, (t, s) => lp(s, 'l', hp(s, 'h', rnd(), .1), .25) * Math.min(1, t / .25) * Math.exp(-Math.max(0, t - .3) * 9) * 1.6 + (sweep(s, 'a', 392, t) + sweep(s, 'b', 587, t) * .6) * Math.min(1, t / .2) * Math.exp(-Math.max(0, t - .3) * 8) * .25),
+    castElec: () => makeBuf(.55, (t, s) => sat(lp(s, 'l', rnd(), .4) * (Math.random() < .2 + .3 * t ? 1 : .1) * Math.min(1, t / .25) * Math.exp(-Math.max(0, t - .35) * 10) * 1.4 + sweep(s, 'p', 60 + 50 * t, t) * .3 * Math.exp(-Math.max(0, t - .4) * 10))),
+    castWind: () => makeBuf(.6, (t, s) => lp(s, 'l', rnd(), .02 + .12 * Math.sin(Math.PI * t / .6)) * Math.sin(Math.PI * t / .6) * 3),
     // 성녀(신성) 시전: 위로 올라가는 맑은 종소리 '뾰로롱' + 은은한 화음 바탕
-    castHoly: makeBuf(1.1, (t, s) => {
-      const notes = [1047, 1319, 1568, 2093, 2637, 3136];
-      let v = 0;
-      notes.forEach((f, k) => { const t0 = k * .055; if (t > t0) { const u = t - t0; v += (sweep(s, 'n' + k, f, t) + sweep(s, 'h' + k, f * 2, t) * .18) * Math.min(1, u / .006) * Math.exp(-u * 5.5) * (1 - k * .08); } });
-      const pad = (sweep(s, 'pa', 523, t) + sweep(s, 'pb', 784, t) * .7 + sweep(s, 'pc', 659, t) * .5) * Math.min(1, t / .25) * Math.exp(-Math.max(0, t - .3) * 3) * .35;
-      const shimmer = hp(s, 'sh', rnd(), .5) * Math.min(1, t / .1) * Math.exp(-t * 4) * .08;
-      return v * .32 + pad + shimmer;
-    }),
-    castDark: makeBuf(.7, (t, s) => sat(sweep(s, 'a', 45 + 20 * Math.sin(t * 6), t) * Math.min(1, t / .25) * Math.exp(-Math.max(0, t - .4) * 7) * 1.3 + lp(s, 'l', rnd(), .02) * Math.min(1, t / .3) * Math.exp(-Math.max(0, t - .4) * 7) * 2.5)),
-    castPhys: makeBuf(.32, (t, s) => lp(s, 'l', rnd(), .05 + .25 * Math.min(1, t / .15)) * Math.sin(Math.PI * Math.min(1, t / .3)) * 2.4),
+    // 성녀(신성) 시전: 낮은 오르간 화음 + 은은한 합창 숨결 + 멀리서 울리는 성당 종(중후하고 성스럽게)
+    castHoly: () => {
+      const F = [131, 196, 262, 330, 392], G = [1, .8, .7, .45, .35], ph = new Float64Array(15), bp = new Float64Array(4), BF = [262, 524.5, 311, 786], BG = [1, .6, .4, .25];
+      const w = 2 * Math.PI / SR;
+      return makeBuf(1.6, (t, s) => {
+        const att = Math.min(1, t / .12), rel = Math.exp(-Math.max(0, t - .75) * 3.2);
+        const vib = 1 + .003 * Math.sin(t * 31.4);
+        let organ = 0;
+        for (let k = 0; k < 5; k++) {
+          ph[k] += w * F[k] * vib; ph[k + 5] += w * F[k] * 2 * vib; ph[k + 10] += w * F[k] * 3;
+          organ += G[k] * (Math.sin(ph[k]) + .35 * Math.sin(ph[k + 5]) + .12 * Math.sin(ph[k + 10]));
+        }
+        const choir = lp(s, 'ch', lp(s, 'cb', rnd(), .08), .05) * 2.2;
+        let bell = 0;
+        if (t > .05) { const bt = t - .05; for (let k = 0; k < 4; k++) { bp[k] += w * BF[k]; bell += BG[k] * Math.sin(bp[k]); } bell *= Math.exp(-bt * 2.2) * Math.min(1, bt / .004); }
+        return (organ * .22 + choir * .35) * att * rel + bell * .28;
+      });
+    },
+    castDark: () => makeBuf(.7, (t, s) => sat(sweep(s, 'a', 45 + 20 * Math.sin(t * 6), t) * Math.min(1, t / .25) * Math.exp(-Math.max(0, t - .4) * 7) * 1.3 + lp(s, 'l', rnd(), .02) * Math.min(1, t / .3) * Math.exp(-Math.max(0, t - .4) * 7) * 2.5)),
+    castPhys: () => makeBuf(.32, (t, s) => lp(s, 'l', rnd(), .05 + .25 * Math.min(1, t / .15)) * Math.sin(Math.PI * Math.min(1, t / .3)) * 2.4),
   };
 }
 // 공간감: 짧은 잔향 하나를 모든 효과음이 함께 쓴다(노드 1개)
@@ -684,11 +709,31 @@ function reverb() {
   verb = audio.createGain(); verb.gain.value = .22; verb.connect(conv).connect(master());
   return verb;
 }
+// 소리는 처음 쓸 때 하나씩 만들고, 남은 것은 쉬는 시간에 하나씩 미리 만든다(라운드 시작 순간 렉 방지)
+const pcm = {};
+const predecoded = new Map();
+function sound(name) {
+  if (!recipes) buildBank();
+  if (!bank) bank = {};
+  if (!bank[name]) {
+    if (!pcm[name] && recipes[name]) pcm[name] = recipes[name]();
+    if (!pcm[name] || !audio) return null;
+    const b = audio.createBuffer(1, pcm[name].length, SR); b.copyToChannel(pcm[name], 0); bank[name] = b;
+  }
+  return bank[name];
+}
+function warmSounds() {
+  if (!recipes) buildBank();
+  if (!bank) bank = {};
+  const left = Object.keys(recipes).filter(k => !pcm[k]);
+  if (!left.length) return;
+  const idle = window.requestIdleCallback || (fn => setTimeout(fn, 120));
+  idle(() => { pcm[left[0]] = recipes[left[0]](); warmSounds(); }, { timeout: 3000 });
+}
 let voices = 0;
 function playBuf(name, vol = .8, rate = 1) {
   if (!soundEnabled || !audio || audio.state !== 'running') return;
-  if (!bank) buildBank();
-  const buf = bank[name]; if (!buf || voices > 10) return;
+  const buf = sound(name); if (!buf || voices > 10) return;
   const now = audio.currentTime;
   if (now - (lastSfx.get('buf:' + name) ?? -1) < .035) return;   // 같은 소리가 너무 촘촘하면 하나로
   lastSfx.set('buf:' + name, now);
@@ -704,7 +749,7 @@ function hitSound(element, critical, heavy) {
 }
 function castSound(element) {
   const map = { fire:'castFire', cold:'castCold', elec:'castElec', wind:'castWind', holy:'castHoly', dark:'castDark' };
-  playBuf(map[element] || 'castPhys', element === 'holy' ? .6 : .5);
+  playBuf(map[element] || 'castPhys', element === 'holy' ? .7 : .5);
 }
 
 function playSfx(name, opts = {}) {
@@ -923,7 +968,11 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape') pare
 window.addEventListener('message', event => {
   if (event.source !== parent || !event.data || typeof event.data !== 'object') return;
   const { type } = event.data;
-  if (type === 'hv-side-scroll:asset' && typeof event.data.key === 'string') assets.set(event.data.key, String(event.data.src || ''));
+  if (type === 'hv-side-scroll:asset' && typeof event.data.key === 'string') {
+    const src = String(event.data.src || ''); assets.set(event.data.key, src);
+    // 그림을 받자마자 미리 풀어 둔다: 새 라운드에 몬스터가 나올 때 그림 푸는 렉이 없게
+    if (src && !predecoded.has(event.data.key)) { const im = new Image(); im.src = src; im.decode?.().catch(() => {}); predecoded.set(event.data.key, im); }
+  }
   if (type === 'hv-side-scroll:state') applyState(event.data);
   if (type === 'hv-side-scroll:sfx') playSfx(String(event.data.name), event.data);
   if (type === 'hv-side-scroll:jpx-press') { restart($('#jpx-main'), 'pressed', 220); unlockAudio(); }
