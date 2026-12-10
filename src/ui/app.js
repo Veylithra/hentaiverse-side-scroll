@@ -300,7 +300,9 @@ function damageAt(el, amount, critical, kind) {
     if (critical) {
       // 크리티컬: 별 모양 말풍선 안에 숫자
       const w = spawn(`dmg-crit ${kind === 'taken' ? 'taken' : ''}`, '', x, y, 1500);
-      w.innerHTML = `<i class="burst"></i><b class="dmg-crit-label">CRITICAL!</b><span class="dmg-num">${fmt(amount)}</span>`;
+      // 숫자를 별 모양 말풍선이 감싼다(말풍선 크기가 숫자 길이에 맞춰 늘어남), 숫자는 한 자리씩 톡톡 튀어나옴(메이플·테일즈위버풍)
+      const digits = [...fmt(amount)].map((ch, k) => `<span class="cd" style="animation-delay:${k * 35}ms">${ch}</span>`).join('');
+      w.innerHTML = `<div class="crit-box"><i class="burst"></i><i class="burst2"></i><b class="dmg-crit-label">CRITICAL</b><span class="dmg-num">${digits}</span></div>`;
       w.style.setProperty('--fall', `${fall}px`);
     } else {
       const d = spawn(`dmg ${kind === 'taken' ? 'taken' : ''}`, fmt(amount), x, y, 1300);
