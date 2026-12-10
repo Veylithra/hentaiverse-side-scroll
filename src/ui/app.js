@@ -1033,7 +1033,7 @@ function playSfx(name, opts = {}) {
   lastSfx.set(name, now);
   const t = now + (opts.delay || 0);
   // 예전 합성음 대신 새 버퍼 소리(라그풍)로 낸다. 타격·시전·피격은 화면 이벤트에서 따로 낸다.
-  if (['swing', 'thud', 'kill', 'round'].includes(name)) { setTimeout(() => playBuf(name, name === 'round' ? .35 : .6), (opts.delay || 0) * 1000); return; }
+  if (['swing', 'thud', 'kill', 'round'].includes(name)) { setTimeout(() => playBuf(name, name === 'round' ? .7 : .6), (opts.delay || 0) * 1000); return; }
   if (['cast', 'hit', 'boom', 'crit', 'hurt'].includes(name)) return;
   switch (name) {
     case 'swing': hiss('bandpass', 600, 3000, 1.1, t, .18, .3); break;
@@ -1568,12 +1568,12 @@ function showDrop(d) {
   const slot = dropShown++;
   const r = heroArt.getBoundingClientRect(), h = stage.getBoundingClientRect();
   const x = r.left - h.left + r.width * .78, y = r.top - h.top + r.height * .32 + slot * 40;
-  const card = spawn('drop-card', '', x, y, 1500);
+  const card = spawn('drop-card', '', x, y, 2000);
   card.innerHTML = `<i>${dropIcon(d)}</i><span></span>`;
   card.querySelector('span').textContent = d.item;
   if (d.color) card.style.setProperty('--rc', d.color);
   playSfx('gem', { heavy: d.gain !== 'exp' && d.gain !== 'credit' });
-  setTimeout(() => { dropShown--; pumpDrops(); }, 1500);
+  setTimeout(() => { dropShown--; pumpDrops(); }, 2000);
 }
 function pumpDrops() { while (dropQueue.length && dropShown < 5) { const d = dropQueue.shift(); setTimeout(() => showDrop(d), 0); } }
 const fxOnEvent2 = onEvent;
