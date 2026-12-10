@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.16.5
+// @version      0.16.6
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -583,6 +583,27 @@
     }
     return '';
   }
+  // ── 스태미나 계산(0.16.6): 페이지에 스태미나가 보일 때 그 값을 기준으로 잡고, 라운드가 시작될 때마다
+  //    일반 서버 0.03, 이세계 0.06씩 빼서 매 라운드 보여 준다(단판 전투도 1라운드로 셈). 다시 보이면 실제 값으로 맞춘다.
+  const STAM_KEY = `hvss-stamina:${REALM}`, STAM_COST = REALM === 'isekai' ? .06 : .03;
+  const stam = (() => { try { return JSON.parse(localStorage.getItem(STAM_KEY) || 'null') || { base:null, rounds:0 }; } catch { return { base:null, rounds:0 }; } })();
+  const saveStam = () => { try { localStorage.setItem(STAM_KEY, JSON.stringify(stam)); } catch {} };
+  function syncStaminaBase(){
+    const v = parseFloat(readStamina());
+    // 보이는 값이 '바뀌었을 때'만 기준을 새로 잡는다(전투 화면의 값이 라운드마다 갱신되지 않아도 계산이 이어지게)
+    if (Number.isFinite(v) && v !== stam.seen) { stam.seen = v; stam.base = v; stam.rounds = 0; stam.at = Date.now(); saveStam(); }
+  }
+  setTimeout(() => { try { syncStaminaBase(); } catch {} }, 800);   // 전투가 아닌 화면(메인 등)에서도 한 번 읽어 둔다
+  function countStaminaRound(key){
+    if (stam.base === null || key === stam.lastKey) return;   // 같은 라운드를 새로고침해도 두 번 빼지 않음
+    stam.lastKey = key; stam.rounds += 1; saveStam();
+  }
+  function staminaText(){
+    syncStaminaBase();
+    if (stam.base === null) return '';
+    const v = Math.max(0, stam.base - stam.rounds * STAM_COST);
+    return v.toFixed(2);
+  }
   // 랜덤 인카운터 남은 시간: 화면 위쪽 가운데의 "12:34 [5]" 또는 "Ready [5]" 표시를 찾는다
   const CLOCK=/^(?:ready(?:\s*\[\d{1,3}\])?|\d{1,2}:\d{2}(?::\d{2})?\s*\[\d{1,3}\])$/i;
   let clockSource;
@@ -648,7 +669,7 @@
       ...readRound(rows), player:(()=>{const h=heroChoice();return {name:h.name,style:h.style,char:h.id,job:h.job,size:h.size,frameKeys:h.frames,level:readPlayerLevel(),...readVitals()};})(), heroOptions:heroChoice().options, heroSetting:{style:settings.heroStyle,char:settings.heroChar}, monsters,
       completion:readCompletion(cards.length>0),
       completionAction:completionControl()?.kind || '',
-      encounter:readEncounterClock(), stamina:readStamina(), commands:readCommands(),
+      encounter:readEncounterClock(), stamina:staminaText(), staminaInfo:{cost:STAM_COST, rounds:stam.rounds, base:stam.base}, commands:readCommands(),
       quick:quickSlots().map(q=>({src:q.src,title:q.title})), menuOpen:raiseMenus(), dock:dockHeight(), jpx:jpxStatus(), jpxPanel:jpxPanelBox(), buffs:readBuffs(), scale:{monster:settings.monsterScale, hero:settings.heroScale},
       battleType:REALM_LABEL, realm:REALM, soundEnabled:settings.sound, quality:settings.quality, soundPack:settings.soundPack, res:resState(),
     };
@@ -727,6 +748,7 @@
       if(drop){ const c=row?.querySelector?.('[style*="color"]')?.style?.color||''; post('events',{events:[{kind:'drop',item:drop[2].replace(/^\[|\]$/g,''),color:c}]}); continue; }
       const gain=/^You (?:gain|receive|obtain(?:ed)?|got)\s+([\d,.]+)\s+(EXP|experience|credits?)\b/i.exec(line);
       if(gain){ post('events',{events:[{kind:'drop',item:`${gain[1]} ${/^c/i.test(gain[2])?'Credits':'EXP'}`,gain:/^c/i.test(gain[2])?'credit':'exp'}]}); continue; }
+      if(/^Initializing\b/i.test(line)){ const i=rows.findIndex(r=>r.row===row); countStaminaRound(rows.slice(Math.max(0,i-6),i+1).map(r=>r.line).join('|')); continue; }   // 라운드(단판 포함) 시작 = 스태미나 소모
       const cast=/^You cast (.+?)\.?$/i.exec(line);
       if(cast){ recordSpell(cast[1]); lastSpellElement=spellElement(cast[1]); post('events',{events:[{kind:'player-action',action:'skill',element:lastSpellElement}]}); continue; }  // 시전음은 화면 쪽에서 속성별로 낸다
       // 아이템 사용: 포션(드라우트·포션·엘릭서 등)과 스크롤·인퓨전은 따로 알린다(효과음)

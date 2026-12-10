@@ -371,6 +371,9 @@ function applyState(state) {
   setText($('#encounter-time'), enc ? enc.replace(/^ready/i, '준비 완료') : '—');
   $('#encounter').classList.toggle('ready', /^ready/i.test(enc));
   setText($('#stamina'), state.stamina || '—');
+  { const si = state.staminaInfo || {}, st = $('#stamina')?.parentElement;
+    if (st) st.title = si.base == null ? '스태미나가 보이는 핸버스 화면(메인 등)을 한 번 열면 그 값을 기준으로 계산해요'
+      : `기준 ${si.base} − 라운드 ${si.rounds}회 × ${si.cost} (라운드마다 자동 계산, 스태미나가 보이면 실제 값으로 다시 맞춤)`; }
   app.style.setProperty('--dock', `${Number(state.dock) || 0}px`);
   app.classList.toggle('menu-open', Boolean(state.menuOpen));
   for (const cmd of state.commands || []) {
