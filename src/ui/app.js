@@ -1674,7 +1674,7 @@ function holyChord() {
   const name = `holy${(Math.floor(holyHit / 2) % 4) + 1}`;
   holyHit++;
   const prev = lastSfx.get('buf:' + name); lastSfx.delete('buf:' + name);   // 같은 화음 두 번째 타격도 울리게
-  playBuf(name, .55 / Math.sqrt(1 + Math.min(stack, 3) * .6));
+  playBuf(name, .75 / Math.sqrt(1 + Math.min(stack, 3) * .25));
   if (prev === undefined) {}
 }
 const saintOnEvent0 = onEvent;
