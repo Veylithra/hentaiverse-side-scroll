@@ -145,7 +145,11 @@ function renderMonsters(monsters) {
   if (!monsters.length) { entryClock = 0; return; }
   const ordered = [...monsters].sort(priority);
   const alive = ordered.filter(m => !isDead(m)).length || 1;
-  const size = enemySize(alive);
+  // 크기는 이번 라운드 전체 마릿수로 정해서, 몬스터가 죽어 줄어도 남은 몬스터가 커지지 않게 한다.
+  // 간격만 살아 있는 마릿수에 맞춰 다시 좁힌다.
+  const size = enemySize(monsters.length);
+  const area = enemiesEl.clientWidth || stage.clientWidth * .58;
+  size.step = alive > 1 ? Math.max(size.w * .18, Math.min(size.w * .55, (area - size.w) / (alive - 1))) : 0;
   ordered.forEach((monster, rank) => {
     const el = enemies.get(monster.id) || createEnemy(monster);
     updateEnemy(el, monster, size, rank, ordered.length);
