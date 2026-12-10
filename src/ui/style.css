@@ -902,3 +902,13 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 @keyframes coinFade{to{opacity:0}}
 .ni-band{top:16%!important}
 .ni-portrait{margin-top:6vh!important}
+
+/* ── 0.16.4 결과창: 화면 가운데를 덮지 않고 캐릭터 왼쪽에 좁은 카드로 ── */
+.result{background:linear-gradient(90deg,#000a,#0003 45%,transparent 70%)!important;display:block!important}
+.result[hidden]{display:none!important}
+.result .result-card{position:absolute;min-width:0!important;width:min(230px,40vw);max-width:none!important;padding:16px 16px 14px!important;border-radius:14px!important;animation:resultIn .35s cubic-bezier(.2,.8,.3,1) both}
+.result .result-card h2{font-size:22px;margin:0 0 6px}
+.result .result-card p{font-size:12px;line-height:1.4;margin:0 0 10px;max-height:5.6em;overflow:hidden}
+.result .result-actions{flex-direction:column;gap:6px}
+.result .result-actions button{width:100%}
+@keyframes resultIn{from{opacity:0;transform:translateX(-30px)}to{opacity:1;transform:none}}

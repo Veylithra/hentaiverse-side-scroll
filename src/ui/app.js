@@ -453,7 +453,7 @@ function applyState(state) {
       setText($('#result-text'), state.completion);
     }
     setText($('#result-close'), state.completionAction === 'next' ? '다음 라운드' : '전투 마치기');
-    result.hidden = false;
+    if (result.hidden) { result.hidden = false; placeResult(); }
   } else if (!ckey) {
     result.hidden = true;
     resultDismissedFor = '';
@@ -1033,7 +1033,7 @@ function playSfx(name, opts = {}) {
   lastSfx.set(name, now);
   const t = now + (opts.delay || 0);
   // 예전 합성음 대신 새 버퍼 소리(라그풍)로 낸다. 타격·시전·피격은 화면 이벤트에서 따로 낸다.
-  if (['swing', 'thud', 'kill', 'round'].includes(name)) { setTimeout(() => playBuf(name, name === 'round' ? .5 : .6), (opts.delay || 0) * 1000); return; }
+  if (['swing', 'thud', 'kill', 'round'].includes(name)) { setTimeout(() => playBuf(name, name === 'round' ? .35 : .6), (opts.delay || 0) * 1000); return; }
   if (['cast', 'hit', 'boom', 'crit', 'hurt'].includes(name)) return;
   switch (name) {
     case 'swing': hiss('bandpass', 600, 3000, 1.1, t, .18, .3); break;
@@ -1641,3 +1641,14 @@ onEvent = function (event) {
   if (event.kind === 'drop' && (event.gain === 'credit' || /credits?\b/i.test(event.item || ''))) coinShower(Number(String(event.item).replace(/[^\d.]/g, '')) || 100);
   dropOnEvent0(event);
 };
+
+// 결과창은 캐릭터 왼쪽에(0.16.4): 캐릭터와 몬스터를 가리지 않게 좁은 카드로 붙인다
+function placeResult() {
+  const card = result.querySelector('.result-card');
+  requestAnimationFrame(() => {
+    const r = heroArt.getBoundingClientRect(), h = stage.getBoundingClientRect(), w = card.offsetWidth;
+    const heroLeft = r.width ? r.left - h.left + r.width * .18 : h.width * .3;
+    card.style.left = `${Math.max(10, heroLeft - w - 8)}px`;
+    card.style.top = `${Math.max(70, Math.min(h.height - card.offsetHeight - 20, (r.top - h.top) + r.height * .2))}px`;
+  });
+}
