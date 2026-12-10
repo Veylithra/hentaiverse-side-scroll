@@ -55,12 +55,14 @@ function enemySize(count) {
   const zone = enemiesEl.clientHeight || stage.clientHeight * .6;
   // 화면이 클수록 몬스터도 커지게: 고정 픽셀 상한 대신 전투 영역 높이 기준
   const base = Math.max(64, Math.min(zone * .62, area / (1 + Math.max(0, count - 1) * .45)));
-  let h = Math.min(zone, Math.max(70, Math.min(zone * .7, base * 1.1)) * ENEMY_SCALE);
+  // 기본 크기 1.5배(0.14.5)
+  const BOOST = 1.5;
+  let h = Math.min(zone * 1.15, Math.max(70, Math.min(zone * .7, base * 1.1)) * BOOST * ENEMY_SCALE);
   // 한 줄(최대 82% 겹침)이 영역 밖으로 나가지 않게 상한을 둔다
   const fitW = area / (1 + Math.max(0, count - 1) * .18);
   const tall = stage.clientHeight > stage.clientWidth; // 세로 화면은 더 겹쳐서라도 크게
   const fitMul = tall ? 1.8 : 1.25;
-  if (h / 1.1 > fitW * fitMul) h = fitW * fitMul * 1.1;
+  if (h / 1.1 > fitW * fitMul * BOOST) h = fitW * fitMul * BOOST * 1.1;
   const w = h / 1.1;
   // 커진 만큼 더 겹치게 해서 한 줄이 영역 안에 들어가도록 간격을 다시 계산
   const step = count > 1 ? Math.max(w * .18, Math.min(w * .55, (area - w) / (count - 1))) : 0;
@@ -110,7 +112,7 @@ function updateEnemy(el, monster, size, rank, total) {
   const zoneH = enemiesEl.clientHeight || stage.clientHeight * .7;
   let h = size.h, w = size.w;
   if (cls) {
-    h = Math.min(zoneH * (cls === 'L' ? 1 : .92), size.h * (cls === 'S' ? .62 : cls === 'L' ? 1.3 : 1));
+    h = Math.min(zoneH * (cls === 'L' ? 1.4 : 1.2), size.h * (cls === 'S' ? .62 : cls === 'L' ? 1.3 : 1));
     w = monster.aspect > 0 ? h * monster.aspect : h / 1.1;
   }
   el.classList.toggle('enemy--sized', Boolean(cls));
