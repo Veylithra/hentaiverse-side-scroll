@@ -51,8 +51,9 @@ const ENTRY_GAP = 650;    // 몬스터 사이 등장 간격(ms)
 
 let ENEMY_SCALE = 1;    // 몬스터 크기 배율 (설정에서 조절)
 function enemySize(count) {
-  const area = enemiesEl.clientWidth || stage.clientWidth * .58;
-  const zone = enemiesEl.clientHeight || stage.clientHeight * .6;
+  // 아직 화면 배치가 안 끝났으면(0이나 아주 작은 값) 창 크기로 대신 계산한다
+  const area = enemiesEl.clientWidth > 120 ? enemiesEl.clientWidth : Math.max(stage.clientWidth, innerWidth) * .58;
+  const zone = enemiesEl.clientHeight > 120 ? enemiesEl.clientHeight : Math.max(stage.clientHeight, innerHeight) * .6;
   // 화면이 클수록 몬스터도 커지게: 고정 픽셀 상한 대신 전투 영역 높이 기준
   const base = Math.max(64, Math.min(zone * .62, area / (1 + Math.max(0, count - 1) * .45)));
   // 기본 크기 1.5배(0.14.5)
@@ -141,7 +142,15 @@ function updateEnemy(el, monster, size, rank, total) {
   }
 }
 
+// 화면 크기가 바뀌면(퀴즈 뒤 다시 열림, 회전, 창 크기) 마지막 몬스터 목록으로 크기를 다시 계산한다
+let lastMonsters = [];
+let relayoutTimer = 0;
+function relayoutMonsters() { clearTimeout(relayoutTimer); relayoutTimer = setTimeout(() => { if (lastMonsters.length) renderMonsters(lastMonsters); }, 60); }
+new ResizeObserver(relayoutMonsters).observe(enemiesEl);
+addEventListener('resize', relayoutMonsters);
+for (const t of [300, 1000, 2500]) setTimeout(relayoutMonsters, t);
 function renderMonsters(monsters) {
+  lastMonsters = monsters;
   const incoming = new Set(monsters.map(m => m.id));
   for (const [id, el] of enemies) if (!incoming.has(id)) { el.remove(); enemies.delete(id); }
   if (!monsters.length) { entryClock = 0; return; }
