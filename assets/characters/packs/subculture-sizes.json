@@ -1,12 +1,12 @@
 {
-  "fire-mage": 0.9079,
-  "lightning-mage": 1.3741,
-  "wind-mage": 1.1778,
-  "dark-witch": 1.171,
-  "ice-mage": 1.4429,
+  "fire-mage": 1.0,
+  "lightning-mage": 1.0,
+  "wind-mage": 1.0,
+  "dark-witch": 1.0,
+  "ice-mage": 1.0,
   "saint": 1.0,
-  "shield-knight": 1.3931,
-  "katana-warrior": 0.912,
-  "dagger-rogue": 1.5538,
-  "mace-warrior": 1.4126
+  "shield-knight": 1.0,
+  "katana-warrior": 1.0,
+  "dagger-rogue": 0.9,
+  "mace-warrior": 1.0
 }

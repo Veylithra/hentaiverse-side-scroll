@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.15.23
+// @version      0.15.25
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -21,6 +21,7 @@
   const UI_DOCUMENT = __HVS_UI_DOCUMENT__;
   const HERO_PACKS = __HVS_HERO_PACKS__; // 캐릭터 스타일: mob(모브, 기본) · hanrorong(핸로롱) · subculture(서브컬처)
   const HERO_STYLES = [['mob','모브'],['hanrorong','핸로롱'],['subculture','서브컬처']];
+  const HERO_JOB_ORDER = ['saint','dark-witch','fire-mage','lightning-mage','ice-mage','wind-mage','shield-knight','katana-warrior','dagger-rogue','mace-warrior'];
   const JOB_LABELS = { 'fire-mage':'불 마법사', 'lightning-mage':'전기 마법사', 'wind-mage':'바람 마법사', 'dark-witch':'암흑 마녀', 'ice-mage':'얼음 마법사', 'saint':'성녀',
     'shield-knight':'검방 전사', 'katana-warrior':'양손 카타나 전사', 'dagger-rogue':'쌍수 단검 도적', 'mace-warrior':'양손 메이스 전사' };
   const HERO_SIZE = __HVS_HERO_SIZE__;
@@ -283,7 +284,37 @@
     if (!id) id = pack[job] ? job : style === 'subculture' ? (/mage|witch/.test(job) ? 'fire-mage' : 'saint') : Object.keys(pack)[0];
     const count = pack[id].length;
     return { style, id, job, size: style === 'subculture' ? (HERO_SIZE[id] || 1) : 1, name: JOB_LABELS[id] || id, frames: Array.from({ length: count }, (_, i) => `hero:${style}:${id}:${i}`),
-      options: HERO_STYLES.map(([k, label]) => ({ k, label, chars: Object.keys(HERO_PACKS[k] || {}).map(c => ({ id: c, label: JOB_LABELS[c] || c })) })) };
+      options: HERO_STYLES.map(([k, label]) => ({ k, label, chars: [...new Set([...HERO_JOB_ORDER.filter(c => HERO_PACKS[k]?.[c]), ...Object.keys(HERO_PACKS[k] || {}).filter(c => !HERO_JOB_ORDER.includes(c))])].map(c => ({ id: c, label: JOB_LABELS[c] || c })) })) };
+  }
+  function readPlayerLevel(){
+    const max=500;
+    const nodes=[...document.querySelectorAll('#level,#player_level,#player-level,#charlevel,[data-player-level],[data-level],[id*="level" i],[class*="level" i]')].slice(0,80);
+    let value=null, source=null;
+    for(const node of nodes){
+      const raw=[node.getAttribute('data-player-level'),node.getAttribute('data-level'),node.getAttribute('title'),node.getAttribute('aria-label'),node.textContent].filter(Boolean).join(' ');
+      if(/monster\s*level|enemy\s*level|레벨\s*제한/i.test(raw)) continue;
+      const match=/(?:player\s*)?(?:level|lvl|lv\.?|레벨)\s*[:.]?\s*(\d{1,3})\b/i.exec(raw);
+      const plain=node.matches('#level,#player_level,#player-level,#charlevel,[data-player-level],[data-level]')&&/^\s*\d{1,3}\s*$/.test(raw)?raw.trim():'';
+      const n=Number(match?.[1]||plain);
+      if(Number.isInteger(n)&&n>=1&&n<=max){value=n;source=node;break;}
+    }
+    let ratio=null;
+    if(source){
+      const context=[source,...[source.parentElement,source.parentElement?.parentElement].filter(Boolean)];
+      for(const root of context){
+        const text=root.textContent||'';
+        const pair=/([\d,]+)\s*\/\s*([\d,]+)/.exec(text);
+        if(pair){const a=Number(pair[1].replace(/,/g,'')),b=Number(pair[2].replace(/,/g,''));if(b>0&&a<=b){ratio=a/b;break;}}
+        for(const bar of [root,...root.querySelectorAll('[style*="width"],img[src*="exp" i],img[src*="xp" i]')]){
+          const width=bar.style?.width||bar.getAttribute?.('width')||'';
+          if(/%$/.test(width)){ratio=Math.max(0,Math.min(1,parseFloat(width)/100));break;}
+          const w=bar.getBoundingClientRect?.().width||0, parent=bar.parentElement?.getBoundingClientRect?.().width||0;
+          if(w>0&&parent>w&&w/parent<=1){ratio=w/parent;break;}
+        }
+        if(ratio!==null) break;
+      }
+    }
+    return value===null?null:{value,max,ratio:value>=max?1:(ratio??0)};
   }
   function readVitals() {
     const pane=document.getElementById('pane_vitals');
@@ -371,16 +402,23 @@
   // ── 원래 핸버스 조작 연결 ──
   const COMMANDS=[['attack',['attack']],['skill',['skillbook','spellbook','magic','spell','skills','skill']],['items',['items','item']],['spirit',['spirit']],['defend',['defend','defense']],['focus',['focus']]];
   function findCommand(aliases){
-    const candidates=[...document.querySelectorAll('[id^="ckey_"],#battle_left [onclick] img')];
-    return candidates.find(el=>{
-      const id=el.id.toLowerCase().replace(/^ckey_/,'');
+    const roots=[...document.querySelectorAll('#battle_left,#battle_main,#battle_right,[id^="battle_"]')];
+    const scope=roots.length?roots:[document];
+    const candidates=[...new Set(scope.flatMap(root=>[...root.querySelectorAll('[id^="ckey_"],[data-command],button,a,[role="button"],[onclick]')]))];
+    const ranked=candidates.map(el=>{
       const pic=el.matches('img')?el:el.querySelector('img');
-      const file=pic?.getAttribute('src')?.split('/').pop()||'';
-      const caption=[el.title,pic?.alt,el.textContent].filter(Boolean).join(' ').trim();
-      return aliases.some(a=>id===a||new RegExp(`^${a}(?:[_-][a-z]+)?\\.png$`,'i').test(file)||new RegExp(`^${a}$`,'i').test(caption));
-    });
-  }
-  function readCommands(){
+      const file=(pic?.getAttribute('src')||'').split(/[?#]/,1)[0].split('/').pop()?.replace(/\\.[^.]+$/,'').toLowerCase()||'';
+      const id=el.id.toLowerCase().replace(/^ckey_/, '');
+      const text=[el.getAttribute('data-command'),el.getAttribute('aria-label'),el.title,pic?.alt,el.textContent,el.getAttribute('onclick')].filter(Boolean).join(' ').toLowerCase();
+      const term=aliases.map(a=>a.toLowerCase()).find(a=>new RegExp('(^|[^a-z])'+a+'($|[^a-z])','i').test(id+' '+file+' '+text));
+      const visible=el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden'&&getComputedStyle(el).display!=='none';
+      if(!term||!visible||el.matches(':disabled,[aria-disabled="true"]')) return null;
+      const exact=id===term||file===term||el.getAttribute('data-command')?.toLowerCase()===term;
+      return {el,score:exact?100:10};
+    }).filter(Boolean).sort((a,b)=>b.score-a.score);
+    const found=ranked[0]?.el;
+    return found?.closest('button,a,[role="button"],[onclick],[id^="ckey_"]')||found||null;
+  }  function readCommands(){
     return COMMANDS.map(([key,aliases])=>{
       const el=findCommand(aliases);
       const pic=el&&(el.matches('img')?el:el.querySelector('img'));
@@ -511,7 +549,7 @@
     const completion = document.querySelector('#pane_completion');
     return {
       type:'hv-side-scroll:state', battleActive:cards.length > 0, playerTurn:false, clock,
-      ...readRound(rows), player:(()=>{const h=heroChoice();return {name:h.name,style:h.style,char:h.id,job:h.job,size:h.size,frameKeys:h.frames,...readVitals()};})(), heroOptions:heroChoice().options, heroSetting:{style:settings.heroStyle,char:settings.heroChar}, monsters,
+      ...readRound(rows), player:(()=>{const h=heroChoice();return {name:h.name,style:h.style,char:h.id,job:h.job,size:h.size,frameKeys:h.frames,level:readPlayerLevel(),...readVitals()};})(), heroOptions:heroChoice().options, heroSetting:{style:settings.heroStyle,char:settings.heroChar}, monsters,
       completion:readCompletion(cards.length>0),
       completionAction:completionControl()?.kind || '',
       encounter:readEncounterClock(), stamina:readStamina(), commands:readCommands(),

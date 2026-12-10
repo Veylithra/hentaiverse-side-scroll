@@ -18,6 +18,7 @@
 
       <div class="hero" id="hero">
         <div class="hero-shadow"></div>
+        <div class="spirit-aura" aria-hidden="true"></div>
         <img class="hero-art" id="hero-art" alt="">
         <div class="slash" aria-hidden="true"></div>
         <div class="unit-hp"><span class="unit-hp-fill" id="hero-hp-fill"></span><b id="hero-hp-text">—</b></div>
@@ -32,7 +33,10 @@
       <!-- 모바일 게임식 HUD -->
       <div class="hud hud-tl">
         <div class="profile">
-          <div class="who-face"><img id="hero-face" alt=""></div>
+          <div class="who-portrait" id="hero-portrait" title="레벨 경험치">
+            <div class="who-face"><img id="hero-face" alt=""></div>
+            <b class="hero-level" id="hero-level">—</b>
+          </div>
           <div class="profile-body">
             <div class="profile-name"><b id="hero-name">불법사</b><span id="battle-type">HentaiVerse</span></div>
             <div class="vital vital--hp" id="vital-hp"><span class="vital-bar"><span class="vital-fill"></span></span><b>—</b></div>
@@ -62,9 +66,9 @@
         </div>
         <button type="button" id="settings-reset">기본값으로</button>
       </div>
-      <div class="hud hud-roster" id="roster" aria-label="몬스터 목록"></div>
       <div class="hud hud-tc">
         <div class="pill encounter" id="encounter"><span class="pill-label">랜덤 인카운터</span><b id="encounter-time">—</b></div>
+        <div class="hud hud-roster" id="roster" aria-label="몬스터 목록"></div>
       </div>
       <div class="hud hud-tr">
         <button class="icon-button" id="sound-toggle" type="button" title="효과음 켜기/끄기" aria-label="효과음 켜기/끄기">🔊</button>

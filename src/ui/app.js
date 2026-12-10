@@ -31,6 +31,18 @@ function setVital(id, vital) {
   setText(el.querySelector('b'), vital?.text || (ratio === null ? '—' : `${Math.round(ratio * 100)}%`));
 }
 
+function updateHeroLevel(level) {
+  const portrait = $('#hero-portrait'), badge = $('#hero-level');
+  const value = Number.isFinite(level?.value) ? level.value : null;
+  const max = Number.isFinite(level?.max) ? level.max : 500;
+  const ratio = Number.isFinite(level?.ratio) ? Math.max(0, Math.min(1, level.ratio)) : 0;
+  const capped = value !== null && value >= max;
+  portrait.classList.toggle('is-max', capped);
+  portrait.style.setProperty('--level-progress', capped ? '100%' : `${(ratio * 100).toFixed(1)}%`);
+  setText(badge, value === null ? '—' : String(value));
+  portrait.title = value === null ? '레벨 정보를 찾을 수 없습니다' : capped ? `레벨 ${value} · 만렙` : `레벨 ${value} · 경험치 ${Math.round(ratio * 100)}%`;
+}
+
 function showBanner(text) {
   banner.textContent = text;
   restart(banner, 'show', 1300);
@@ -133,6 +145,9 @@ function updateEnemy(el, monster, size, rank, total) {
   if (lock.portrait && img.getAttribute('src') !== lock.portrait) img.src = lock.portrait;
   const hp = Number.isFinite(monster.hp) ? Math.max(0, Math.min(100, monster.hp)) : null;
   el.querySelector('.unit-hp').style.setProperty('--r', hp === null ? 1 : hp / 100);
+  el.querySelector('.unit-hp').classList.toggle('hp-high', hp === null || hp >= 50);
+  el.querySelector('.unit-hp').classList.toggle('hp-mid', hp !== null && hp >= 11 && hp < 50);
+  el.querySelector('.unit-hp').classList.toggle('hp-low', hp !== null && hp <= 10);
   setText(el.querySelector('.unit-hp b'), hp === null ? '—' : `${hp}%`);
   setText(el.querySelector('.nameplate'), monster.name);
   el.classList.toggle('enemy--warn', hp !== null && hp <= 50 && hp > 30);
@@ -392,6 +407,11 @@ function applyState(state) {
   }
   soundEnabled = state.soundEnabled !== false;
   updateSoundHint();
+  updateHeroLevel(state.player?.level);
+  const spiritActive = Boolean(state.commands?.find(c => c.key === 'spirit')?.active || state.buffs?.some(b => /spirit|스피릿/i.test(b.name || '')));
+  hero.classList.toggle('spirit-active', spiritActive);
+  const auraColors = { 'fire-mage':'#ff793d', 'lightning-mage':'#ffe66d', 'wind-mage':'#8effc1', 'ice-mage':'#78dcff', 'dark-witch':'#bd82ff', saint:'#fff0a8' };
+  hero.style.setProperty('--spirit-aura-color', auraColors[state.player?.char] || '#78dcff');
   if (state.player?.name) { setText($('#hero-name'), state.player.name); setText(hero.querySelector('.nameplate'), state.player.name); }
   if (state.player?.frameKeys) setHeroFrames(state.player.frameKeys, state.player.hp?.ratio);
   if (state.heroOptions) renderHeroOptions(state.heroOptions, state.heroSetting || {});
@@ -400,6 +420,9 @@ function applyState(state) {
   setVital('#vital-sp', state.player?.sp);
   const hpRatio = state.player?.hp?.ratio;
   $('#hero-hp-fill').parentElement.style.setProperty('--r', Number.isFinite(hpRatio) ? hpRatio : 1);
+  $('#hero-hp-fill').parentElement.classList.toggle('hp-high', !Number.isFinite(hpRatio) || hpRatio >= .5);
+  $('#hero-hp-fill').parentElement.classList.toggle('hp-mid', Number.isFinite(hpRatio) && hpRatio >= .11 && hpRatio < .5);
+  $('#hero-hp-fill').parentElement.classList.toggle('hp-low', Number.isFinite(hpRatio) && hpRatio <= .10);
   setText($('#hero-hp-text'), state.player?.hp?.text || '—');
   $('#sound-toggle').classList.toggle('is-off', state.soundEnabled === false);
   setText($('#sound-toggle'), state.soundEnabled === false ? '🔇' : '🔊');
@@ -565,6 +588,39 @@ let lastAction = 'attack';
 // ── 캐릭터 프레임: 1·2 대기, 3 스킬, 4 피격, 5·6 패배 직전(체력 30% 이하) ──
 let heroKeys = [], heroWounded = false, heroMode = 'idle', heroTick = 0, heroModeUntil = 0, heroKeySig = '';
 const heroSrc = i => assets.get(heroKeys[Math.min(i, heroKeys.length - 1)]) || '';
+const portraitCache = new Map();
+let portraitSignature = '';
+const portraitCrop = {
+  'subculture': {
+    saint:[.46,.22,.30], 'dark-witch':[.53,.25,.27], 'fire-mage':[.51,.24,.30],
+    'lightning-mage':[.52,.32,.28], 'ice-mage':[.45,.31,.29], 'wind-mage':[.47,.26,.30],
+    'shield-knight':[.52,.30,.29], 'katana-warrior':[.46,.17,.30], 'dagger-rogue':[.48,.36,.25], 'mace-warrior':[.51,.31,.28],
+  },
+};
+function setHeroPortrait(src) {
+  if (!src || !heroKeys[0]) return;
+  const [, style, job] = heroKeys[0].split(':');
+  const signature = `${style}:${job}:${src}`;
+  if (signature === portraitSignature) return;
+  portraitSignature = signature;
+  if (portraitCache.has(signature)) { heroFace.src = portraitCache.get(signature); return; }
+  const image = new Image();
+  image.onload = () => {
+    if (portraitSignature !== signature || !image.naturalWidth || !image.naturalHeight) return;
+    const canvas = document.createElement('canvas'); canvas.width = canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    const preset = portraitCrop[style]?.[job];
+    const [cxRatio, cyRatio, sideRatio] = preset || (style === 'hanrorong' ? [.5,.48,.86] : [.5,.23,.34]);
+    const side = Math.max(1, Math.min(image.naturalWidth, image.naturalHeight, image.naturalHeight * sideRatio));
+    const sx = Math.max(0, Math.min(image.naturalWidth - side, image.naturalWidth * cxRatio - side / 2));
+    const sy = Math.max(0, Math.min(image.naturalHeight - side, image.naturalHeight * cyRatio - side / 2));
+    ctx.drawImage(image, sx, sy, side, side, 0, 0, 128, 128);
+    const portrait = canvas.toDataURL('image/png');
+    portraitCache.set(signature, portrait);
+    if (portraitSignature === signature) heroFace.src = portrait;
+  };
+  image.src = src;
+}
 const heroFootCache = new Map();
 function opaqueBottom(src) {
   if (heroFootCache.has(src)) return heroFootCache.get(src);
@@ -594,20 +650,19 @@ function opaqueBottom(src) {
   return measured;
 }
 async function alignHeroFoot(src) {
-  const reference = heroSrc(0);
-  if (!src || !reference) return;
-  const [currentBox, referenceBox] = await Promise.all([opaqueBottom(src), opaqueBottom(reference)]);
-  if (heroArt.getAttribute('src') !== src || heroSrc(0) !== reference || !currentBox || !referenceBox) return;
+  if (!src) return;
+  const currentBox = await opaqueBottom(src);
+  if (heroArt.getAttribute('src') !== src || !currentBox) return;
   const scale = Math.min(heroArt.clientWidth / currentBox.width, heroArt.clientHeight / currentBox.height);
   const frameScale = hero.classList.contains('hero--small-set') ? .54 : 1;
-  const shift = Math.max(-36, Math.min(36, (referenceBox.bottom - currentBox.bottom) * scale * frameScale));
+  const shift = Math.max(0, (currentBox.height - 1 - currentBox.bottom) * scale * frameScale);
   heroArt.style.setProperty('--hero-foot-shift', `${shift.toFixed(1)}px`);
 }
 function setHeroFrames(keys, hpRatio) {
   const sig = keys.join('|');
   if (sig !== heroKeySig) { heroKeySig = sig; heroKeys = keys; heroTick = 0; heroArt.style.setProperty('--hero-foot-shift', '0px'); hero.classList.toggle('hero--small-set', keys.length < 6); }
   heroWounded = Number.isFinite(hpRatio) && hpRatio <= .3 && heroKeys.length >= 6;
-  const face = heroSrc(0); if (face && heroFace.getAttribute('src') !== face) heroFace.src = face;
+  setHeroPortrait(heroSrc(0));
   drawHero();
 }
 function drawHero() {
@@ -970,7 +1025,7 @@ let rosterSignature = '';
 function renderRoster(list) {
   // 실제 전장과 같은 왼쪽→오른쪽 우선순위로 카드도 배치한다.
   const items = [...list].sort(priority);
-  const sig = JSON.stringify(items.map(m => [m.id, m.hp, isDead(m), m.cardKey, Boolean(m.card), m.rarity]));
+  const sig = JSON.stringify(items.map(m => [m.id, m.name, m.hp, isDead(m), m.cardKey, Boolean(m.card), m.rarity]));
   if (sig === rosterSignature) return;
   rosterSignature = sig;
   $('#roster').replaceChildren(...items.map(m => {
@@ -982,9 +1037,10 @@ function renderRoster(list) {
     b.style.setProperty('--r', hp / 100);
     b.classList.toggle('is-low', hp <= 30);
     const img = document.createElement('img'); img.alt = ''; if (m.card) img.src = m.card;
+    const name = document.createElement('span'); name.className = 'roster-name'; name.textContent = m.name || '몬스터';
     const bar = document.createElement('span'); bar.className = 'roster-hp'; bar.innerHTML = '<i></i>';
     const pct = document.createElement('b'); pct.textContent = isDead(m) ? '' : `${hp}`;
-    b.append(img, pct, bar);
+    b.append(img, name, pct, bar);
     b.addEventListener('click', () => {
       if (!isDead(m)) parent.postMessage({ type:'hv-side-scroll:target', id: m.id }, '*');
     });
