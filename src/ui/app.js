@@ -1312,3 +1312,16 @@ function updateMinimap() {
   for (const [key, d] of mmDots) if (!alive.has(key)) { d.remove(); mmDots.delete(key); }
 }
 setInterval(updateMinimap, 200);
+// 퀵슬롯 줄을 항상 왼쪽 위 상태창(버프칸 포함) 바로 아래에 둔다 — 버프칸과 겹치지 않게(0.15.30)
+(function keepQuickBelowStatus(){
+  const tl = document.querySelector('.hud-tl'), bl = document.querySelector('.hud-bl');
+  if (!tl || !bl) return;
+  let last = '';
+  const place = () => {
+    const ui = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui')) || 1;
+    const top = Math.ceil(tl.getBoundingClientRect().bottom / ui + 8) + 'px';
+    if (top !== last) { last = top; bl.style.setProperty('top', top, 'important'); bl.style.setProperty('bottom', 'auto', 'important'); }
+  };
+  new ResizeObserver(place).observe(tl);
+  setInterval(place, 300); place();
+})();
