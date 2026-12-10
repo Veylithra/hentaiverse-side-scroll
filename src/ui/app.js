@@ -412,6 +412,7 @@ function applyState(state) {
   hero.classList.toggle('spirit-active', spiritActive);
   const auraColors = { 'fire-mage':'#ff793d', 'lightning-mage':'#ffe66d', 'wind-mage':'#8effc1', 'ice-mage':'#78dcff', 'dark-witch':'#bd82ff', saint:'#fff0a8' };
   hero.style.setProperty('--spirit-aura-color', auraColors[state.player?.char] || '#78dcff');
+  heroCharId = state.player?.char || '';
   if (state.player?.name) { setText($('#hero-name'), state.player.name); setText(hero.querySelector('.nameplate'), state.player.name); }
   if (state.player?.frameKeys) setHeroFrames(state.player.frameKeys, state.player.hp?.ratio);
   if (state.heroOptions) renderHeroOptions(state.heroOptions, state.heroSetting || {});
@@ -1145,7 +1146,8 @@ function renderQuickbar(list) {
 function onEvent(event) {
   if (event.kind === 'player-action') {
     lastAction = event.action;
-    heroPose('skill', event.action === 'skill' ? 620 : 420);
+    heroPose('skill', event.action === 'skill' ? 300 : 170);  // 짧게 치고 바로 대기 자세로(타격감)
+    weaponSwing(event.action === 'skill');
     if (event.action === 'skill') castSound(event.element);
     if (event.action === 'skill') {
       restart(hero, 'casting', 560);
@@ -1325,3 +1327,39 @@ setInterval(updateMinimap, 200);
   new ResizeObserver(place).observe(tl);
   setInterval(place, 300); place();
 })();
+
+// ── 무기 휘두르기 이펙트(0.15.31): 공격 순간 무기 근처에 베기 궤적·지팡이 빛을 잠깐 그린다 ──
+// [무기 위치 가로, 세로(808×561 공격 프레임 기준 비율), 종류, 회전(도), 속성]
+let heroCharId = '';
+const WEAPON_FX = {
+  'fire-mage':[.72,.30,'magic',0,'fire'], 'lightning-mage':[.88,.45,'magic',0,'elec'], 'wind-mage':[.87,.20,'magic',0,'wind'],
+  'dark-witch':[.88,.15,'magic',0,'dark'], 'ice-mage':[.85,.22,'magic',0,'cold'], saint:[.35,.25,'magic',0,'holy'],
+  'shield-knight':[.70,.50,'thrust',0,'steel'], 'katana-warrior':[.46,.30,'slash',-25,'steel'],
+  'dagger-rogue':[.80,.58,'twin',15,'steel'], 'mace-warrior':[.30,.34,'smash',-70,'steel'],
+};
+const WFX_COLOR = { fire:'#ff8a3a', elec:'#ffe14a', wind:'#7dffb8', dark:'#b67bff', cold:'#9eeaff', holy:'#ffe08a', steel:'#eaf4ff' };
+function weaponSwing(skill) {
+  const b = heroArt.getBoundingClientRect(), h = stage.getBoundingClientRect();
+  if (!b.width || !b.height) return;
+  const conf = WEAPON_FX[heroCharId] || [.74, .45, 'slash', 0, 'steel'];
+  const [fxr, fyr, kind, ang, el] = conf;
+  // 넓은 프레임이 아니면(object-fit:contain) 실제 그림이 그려진 영역을 계산
+  let L = b.left, T = b.top, W = b.width, H = b.height;
+  const nw = heroArt.naturalWidth, nh = heroArt.naturalHeight;
+  if (nw && nh && !heroArt.classList.contains('hero-art--wide')) {
+    const k = Math.min(W / nw, H / nh); const dw = nw * k, dh = nh * k;
+    L += (W - dw) / 2; T += H - dh; W = dw; H = dh;
+  }
+  const x = L - h.left + W * fxr, y = T - h.top + H * fyr;
+  const size = Math.max(60, H * ({ magic:.34, thrust:.42, slash:.62, twin:.42, smash:.6 }[kind] || .5)) * (skill ? 1.25 : 1);
+  const root = spawn(`wfx wfx--${kind}`, '', x, y, 320);
+  root.style.setProperty('--s', `${size.toFixed(0)}px`);
+  root.style.setProperty('--a', `${ang}deg`);
+  root.style.setProperty('--c', WFX_COLOR[el] || '#fff');
+  const arc = 'M 15.4 -42.3 A 45 45 0 0 1 15.4 42.3';
+  const svg = inner => `<svg viewBox="-50 -50 100 100">${inner}</svg>`;
+  if (kind === 'magic') root.innerHTML = '<i class="glow"></i><i class="ring"></i>' + Array.from({ length: 6 }, (_, k) => `<i class="spark" style="--k:${k}"></i>`).join('');
+  else if (kind === 'thrust') root.innerHTML = svg('<path class="w-thick" d="M -40 0 L 46 0"/><path class="w-thin" d="M -40 0 L 46 0"/>');
+  else if (kind === 'twin') root.innerHTML = svg(`<path class="w-thick" d="${arc}"/><path class="w-thin" d="${arc}"/><g transform="rotate(180) scale(.8)"><path class="w-thick w-late" d="${arc}"/><path class="w-thin w-late" d="${arc}"/></g>`);
+  else root.innerHTML = svg(`<path class="w-thick" d="${arc}"/><path class="w-thin" d="${arc}"/>`);
+}
