@@ -519,8 +519,9 @@ function updateSoundHint() {
   const locked = soundEnabled && (!audio || audio.state !== 'running');
   $('#sound-hint').hidden = !locked;
 }
-document.addEventListener('pointerdown', unlockAudio, true);
-document.addEventListener('keydown', unlockAudio, true);
+// 터치 기기는 pointerdown만으로는 소리 재생 허락이 안 나서, 손을 뗄 때(pointerup/touchend/click)에도 켠다.
+// 첫 터치가 버튼이어도 그 버튼은 그대로 눌리고 소리도 같이 켜진다.
+for (const type of ['pointerdown', 'pointerup', 'touchend', 'mousedown', 'click', 'keydown']) document.addEventListener(type, unlockAudio, true);
 function noise() {
   if (noiseBuf) return noiseBuf;
   noiseBuf = audio.createBuffer(1, audio.sampleRate * .8, audio.sampleRate);
@@ -760,6 +761,7 @@ window.addEventListener('message', event => {
   if (type === 'hv-side-scroll:state') applyState(event.data);
   if (type === 'hv-side-scroll:sfx') playSfx(String(event.data.name), event.data);
   if (type === 'hv-side-scroll:jpx-press') { restart($('#jpx-main'), 'pressed', 220); unlockAudio(); }
+  if (type === 'hv-side-scroll:gesture') unlockAudio();
   if (type === 'hv-side-scroll:events' && Array.isArray(event.data.events)) event.data.events.forEach(onEvent);
 });
 parent.postMessage({ type:'hv-side-scroll:ready' }, '*');

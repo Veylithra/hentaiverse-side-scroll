@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.14.6
+// @version      0.14.7
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -845,11 +845,12 @@
     const dock=buildJpxDock();
     const bar=dock.panel;
     const close=document.createElement('button'); close.type='button'; close.textContent='×'; close.setAttribute('aria-label','횡스크롤 닫기'); Object.assign(close.style,{position:'absolute',top:'max(5px, env(safe-area-inset-top))',right:'max(8px, env(safe-area-inset-right))',zIndex:'2147483647',width:'38px',height:'38px',border:'1px solid #8e8a9d',borderRadius:'10px',background:'#171a27ed',color:'#f4f1e8',font:'28px/1 system-ui,sans-serif',cursor:'pointer'}); close.addEventListener('click',closeOverlay);
-    const child=document.createElement('iframe'); child.title='핸버스 횡스크롤 전투'; child.setAttribute('sandbox','allow-scripts'); child.setAttribute('referrerpolicy','no-referrer'); Object.assign(child.style,{position:'absolute',inset:'0',display:'block',width:'100%',height:'100%',border:'0',zIndex:'1'}); child.srcdoc=UI_DOCUMENT;
+    const child=document.createElement('iframe'); child.title='핸버스 횡스크롤 전투'; child.setAttribute('sandbox','allow-scripts'); child.setAttribute('allow','autoplay'); child.setAttribute('referrerpolicy','no-referrer'); Object.assign(child.style,{position:'absolute',inset:'0',display:'block',width:'100%',height:'100%',border:'0',zIndex:'1'}); child.srcdoc=UI_DOCUMENT;
     shell.append(child,dock.root); document.documentElement.append(shell);
     ensureMenuStyle(); setViewport(true);
     pageOverflow=document.documentElement.style.overflow; document.documentElement.style.overflow='hidden';
     overlay=shell;frame=child;jpxBar=bar;jpxDock=dock.root;button?.classList.add('is-open');
+    if(!window.__hvssGestureRelay){ window.__hvssGestureRelay=true; for(const t of ['pointerup','touchend','click','keydown']) window.addEventListener(t,()=>{ if(overlay) post('gesture'); },true); }
     fitOverlay(); jpxLiftTimer=setInterval(()=>{ if(overlay) liftJpx(); },1000); window.visualViewport?.addEventListener('resize',fitOverlay); window.visualViewport?.addEventListener('scroll',fitOverlay); window.addEventListener('resize',fitOverlay);
     window.addEventListener('message',onMessage); child.addEventListener('load',onFrameLoad);
     previousLogRows=readLogRows();
