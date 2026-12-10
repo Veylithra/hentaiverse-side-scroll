@@ -453,7 +453,8 @@ function applyState(state) {
     result.hidden = true;
     resultDismissedFor = '';
   }
-  if (!state.battleActive && !state.completion) setText(logLine, '전투를 기다리는 중');
+  if (!state.battleActive && !state.completion && !(state.monsters || []).length) setText(logLine, '전투를 기다리는 중');
+  else if (logLine.textContent === '전투를 기다리는 중') setText(logLine, '전투 중');
 }
 
 // ── 타격 연출 (메이플·테일즈위버 느낌을 참고한 자체 연출) ──
@@ -590,11 +591,11 @@ let heroKeys = [], heroWounded = false, heroMode = 'idle', heroTick = 0, heroMod
 const heroSrc = i => assets.get(heroKeys[Math.min(i, heroKeys.length - 1)]) || '';
 const portraitCache = new Map();
 let portraitSignature = '';
+// 얼굴 아이콘 자르기 위치 [가로 중심, 세로 중심, 한 변] — 808×561 서브컬처 프레임의 얼굴 중앙 기준(0.15.26)
 const portraitCrop = {
   'subculture': {
-    saint:[.46,.22,.30], 'dark-witch':[.53,.25,.27], 'fire-mage':[.51,.24,.30],
-    'lightning-mage':[.52,.32,.28], 'ice-mage':[.45,.31,.29], 'wind-mage':[.47,.26,.30],
-    'shield-knight':[.52,.30,.29], 'katana-warrior':[.46,.17,.30], 'dagger-rogue':[.48,.36,.25], 'mace-warrior':[.51,.31,.28],
+    'fire-mage':[.488,.303,.25], 'lightning-mage':[.537,.285,.25], 'wind-mage':[.506,.269,.25], 'dark-witch':[.481,.348,.25], 'ice-mage':[.506,.308,.25],
+    saint:[.475,.328,.25], 'shield-knight':[.494,.348,.25], 'katana-warrior':[.488,.299,.25], 'dagger-rogue':[.5,.365,.25], 'mace-warrior':[.506,.405,.25],
   },
 };
 function setHeroPortrait(src) {
@@ -665,6 +666,17 @@ function setHeroFrames(keys, hpRatio) {
   setHeroPortrait(heroSrc(0));
   drawHero();
 }
+// 가로로 넓은 프레임(서브컬처 808×561)은 높이에 맞춰 그리고, 골반(프레임 가운데)을 캐릭터 칸 가운데에 둔다
+function fitWideHero() {
+  const w = heroArt.naturalWidth, h = heroArt.naturalHeight;
+  if (!w || !h || w / h < 1.2) { heroArt.classList.remove('hero-art--wide'); heroArt.style.removeProperty('--wide-w'); return; }
+  heroArt.classList.add('hero-art--wide');
+  const boxH = hero.clientHeight * .96;
+  heroArt.style.setProperty('--wide-w', `${(boxH * w / h).toFixed(1)}px`);
+  heroArt.style.setProperty('--wide-h', `${boxH.toFixed(1)}px`);
+}
+heroArt.addEventListener('load', fitWideHero);
+addEventListener('resize', fitWideHero);
 function drawHero() {
   if (!heroKeys.length) return;
   const six = heroKeys.length >= 6;
@@ -1276,3 +1288,27 @@ window.addEventListener('message', event => {
   if (type === 'hv-side-scroll:events' && Array.isArray(event.data.events)) event.data.events.forEach(onEvent);
 });
 parent.postMessage({ type:'hv-side-scroll:ready' }, '*');
+
+// ── 미니맵(메이플풍): 오른쪽 위, 검은 바닥 위에 나는 노란 큰 점, 적은 붉은 큰 점 ──
+const mmField = $('#mm-field');
+const mmDots = new Map();
+function mmDot(key, cls) {
+  let d = mmDots.get(key);
+  if (!d) { d = document.createElement('i'); d.className = `mm-dot ${cls}`; mmField.append(d); mmDots.set(key, d); }
+  return d;
+}
+function updateMinimap() {
+  const sb = stage.getBoundingClientRect();
+  if (!sb.width) return;
+  const place = (d, rect) => { const x = (rect.left + rect.width / 2 - sb.left) / sb.width; d.style.left = `${(Math.max(.02, Math.min(.98, x)) * 100).toFixed(1)}%`; };
+  place(mmDot('hero', 'mm-dot--me'), heroArt.getBoundingClientRect());
+  const alive = new Set(['hero']);
+  for (const [id, el] of enemies) {
+    if (el.classList.contains('dead') || el.classList.contains('dying')) continue;
+    const sprite = el.querySelector('.enemy-sprite') || el;
+    const d = mmDot(id, 'mm-dot--foe'); d.classList.toggle('mm-dot--named', el.classList.contains('enemy--named'));
+    place(d, sprite.getBoundingClientRect()); alive.add(id);
+  }
+  for (const [key, d] of mmDots) if (!alive.has(key)) { d.remove(); mmDots.delete(key); }
+}
+setInterval(updateMinimap, 200);

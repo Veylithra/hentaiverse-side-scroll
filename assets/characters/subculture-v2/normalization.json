@@ -1,0 +1,51 @@
+{
+ "canvas": [
+  808,
+  561
+ ],
+ "body_height_px": 400,
+ "pelvis_x": 404,
+ "floor": "lowest pixel on bottom row",
+ "jobs": {
+  "fire-mage": {
+   "body_src_px": 483.1,
+   "scale": 0.828
+  },
+  "lightning-mage": {
+   "body_src_px": 1087.5,
+   "scale": 0.3678
+  },
+  "wind-mage": {
+   "body_src_px": 432.5,
+   "scale": 0.9249
+  },
+  "dark-witch": {
+   "body_src_px": 396.1,
+   "scale": 1.0098
+  },
+  "ice-mage": {
+   "body_src_px": 409.8,
+   "scale": 0.976
+  },
+  "saint": {
+   "body_src_px": 1126.4,
+   "scale": 0.3551
+  },
+  "shield-knight": {
+   "body_src_px": 427.4,
+   "scale": 0.9359
+  },
+  "katana-warrior": {
+   "body_src_px": 535.0,
+   "scale": 0.7477
+  },
+  "dagger-rogue": {
+   "body_src_px": 371.0,
+   "scale": 1.0781
+  },
+  "mace-warrior": {
+   "body_src_px": 435.6,
+   "scale": 0.9184
+  }
+ }
+}

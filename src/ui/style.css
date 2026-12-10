@@ -657,3 +657,27 @@ button{font:inherit;color:inherit;cursor:pointer}
 @keyframes critHalo{0%{opacity:0;transform:scale(.35)}28%{opacity:1}100%{opacity:.45;transform:scale(1.12)}}
 @keyframes critFlash{0%{opacity:0;transform:rotate(-14deg) scale(.3)}25%{opacity:.75}100%{opacity:0;transform:rotate(12deg) scale(1.08)}}
 @media(prefers-reduced-motion:reduce){.dmg-float{animation-duration:.72s}}
+
+/* ── 0.15.26 정리 ── */
+/* 서브컬처(넓은 프레임): 높이 기준으로 크게, 골반이 캐릭터 칸 가운데 */
+.hero-art.hero-art--wide{left:50%;bottom:0;width:var(--wide-w);height:var(--wide-h);max-width:none;margin-left:calc(var(--wide-w) / -2);object-fit:contain;object-position:center bottom}
+/* 아이콘 줄은 모두 가로로 */
+.quickbar{flex-direction:row;flex-wrap:wrap;max-height:none;overflow:visible;max-width:min(310px,44vw);gap:4px}
+.hud-tl .hud-buffs{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:3px}
+/* 몬스터 목록은 항상 가운데 한 줄(넘치면 옆으로 넘겨 보기) */
+.hud-roster{justify-self:center;margin:0 auto;width:auto;max-width:min(calc(100vw - 2 * min(330px,46vw)),900px);display:flex;flex-wrap:nowrap;justify-content:safe center;gap:6px;overflow-x:auto;overflow-y:hidden;max-height:none;touch-action:pan-x}
+.hud-roster .roster-card{flex:0 1 clamp(78px,9.6vw,124px);min-width:64px}
+/* 오른쪽 아래 버튼과 몬스터가 겹치지 않게, 커진 캐릭터와도 거리 두기 */
+.enemies{left:41%;right:calc(1% + 250px)}
+@media(max-width:800px){.enemies{right:calc(1% + 170px)}.hud-roster{margin:0 auto;width:auto}}
+
+/* ── 미니맵 ── */
+.minimap{right:max(10px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 48px);width:clamp(150px,17vw,230px);padding:4px 6px 6px;border:1px solid #d8c58e88;border-radius:6px;background:linear-gradient(180deg,#1a1820ee,#0a0a0eee);box-shadow:0 3px 10px #000b,inset 0 1px 0 #ffffff14;pointer-events:none}
+.mm-title{font:800 9px/1 system-ui,sans-serif;letter-spacing:.08em;color:#e8d8a8;margin:0 0 4px 2px}
+.mm-field{position:relative;height:clamp(44px,5.5vw,64px);border-radius:3px;background:radial-gradient(120% 90% at 50% 0%,#2a2632,#121016 70%);overflow:hidden;box-shadow:inset 0 0 0 1px #000}
+.mm-floor{position:absolute;left:4%;right:4%;bottom:22%;height:3px;border-radius:2px;background:#050507;box-shadow:0 1px 0 #ffffff18,0 -1px 0 #000}
+.mm-dot{position:absolute;bottom:calc(22% + 3px);width:9px;height:9px;margin-left:-4.5px;border-radius:50%;transition:left .2s linear}
+.mm-dot--me{width:11px;height:11px;margin-left:-5.5px;background:radial-gradient(circle at 35% 30%,#fff8c0,#ffd23a 55%,#c08a00);box-shadow:0 0 0 1px #3a2a00,0 0 6px #ffd23aaa;z-index:2}
+.mm-dot--foe{background:radial-gradient(circle at 35% 30%,#ffb0a8,#ff3b30 55%,#9a0d08);box-shadow:0 0 0 1px #2a0000,0 0 5px #ff3b3088}
+.mm-dot--named{width:11px;height:11px;margin-left:-5.5px;box-shadow:0 0 0 1px #2a0000,0 0 0 2px #ffd36a,0 0 6px #ff3b30aa}
+@media(max-width:800px){.minimap{width:130px}.mm-field{height:40px}}
