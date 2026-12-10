@@ -24,5 +24,8 @@ Trash (Join-Path $root 'assets\characters\packs\subculture-0.15.17.backup.json')
 Trash (Join-Path $root 'assets\characters\packs\subculture-0.15.18.backup.json')
 Trash (Join-Path $root 'assets\characters\generated-subculture')
 Trash (Join-Path $root 'tools\normalize_subculture.py')
+# 4) 효과음: 같은 이름의 .ogg가 있으면 예전 .wav는 정리(ogg가 훨씬 가벼움)
+$snd = Join-Path $root 'assets\sounds'
+if (Test-Path -LiteralPath $snd) { Get-ChildItem -LiteralPath $snd -Recurse -Filter '*.wav' -File | Where-Object { Test-Path -LiteralPath ([IO.Path]::ChangeExtension($_.FullName, '.ogg')) } | ForEach-Object { Trash $_.FullName } }
 Write-Output ''
 Write-Output '정리 끝. 이 창은 아무 키나 누르면 닫혀요.'
