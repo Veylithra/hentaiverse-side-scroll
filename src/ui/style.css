@@ -784,3 +784,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .act--jpx.mode-auto::before{animation:jpxRing 6s linear infinite!important;transform-origin:50% 50%}
 @keyframes jpxRing{to{transform:rotate(360deg)}}
 .hud-tc .hud-roster{zoom:1!important;width:calc((100vw - 2 * var(--side)) / var(--ui,1))!important}
+/* ── 0.15.29: 드롭다운 목록 글자 안 보이던 것, UI 배율이 클 때 썸네일이 상태창을 덮던 것 ── */
+select{color-scheme:dark}
+select option,select optgroup{background:#161925!important;color:#eef1f8!important}
+select option:checked{background:#5b4fd6!important;color:#fff!important}
+.hud-roster{--side:max(calc((min(248px,40vw) + 28px) * var(--ui,1)),calc((clamp(150px,17vw,230px) + 28px) * var(--ui,1)))!important}
