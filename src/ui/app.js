@@ -53,14 +53,22 @@ let ENEMY_SCALE = 1;    // 몬스터 크기 배율 (설정에서 조절)
 // 몬스터 크기 기준: 중형 몬스터의 키 = 캐릭터 어깨선(0.15.4)
 // 캐릭터 칸 높이(설정의 캐릭터 배율 적용 전)를 기준으로 삼아 마릿수·처치·MID 확인 시점과 상관없이 같다.
 const SHOULDER = .51; // 캐릭터 칸 높이 대비 중형 몬스터 칸 높이(그림 여백 포함해서 어깨선에 맞춘 값)
+// 크기 기준을 한 번 재면 고정한다: HUD·JPX 창·주소창 등으로 화면 높이가 조금씩 바뀌어도 몬스터 크기는 그대로.
+// 창 크기가 크게 바뀌거나(20% 넘게, 화면 회전 등) 설정 배율을 바꿀 때만 다시 잰다.
+let sizeRef = 0, sizeCache = null;
 function enemySize() {
-  const heroBox = hero.clientHeight > 100 ? hero.clientHeight : Math.min(900, Math.max(240, (stage.clientHeight || innerHeight) * .64));
+  const measured = hero.clientHeight > 100 ? hero.clientHeight : Math.min(900, Math.max(240, (stage.clientHeight || innerHeight) * .64));
+  const ready = hero.clientHeight > 100 && enemiesEl.clientWidth > 120;
+  const changed = !sizeRef || Math.abs(measured - sizeRef) / sizeRef > .2;
+  if (sizeCache && !changed && sizeCache.scale === ENEMY_SCALE) return { w: sizeCache.w, h: sizeCache.h, step: 0 };
   const area = enemiesEl.clientWidth > 120 ? enemiesEl.clientWidth : (stage.clientWidth || innerWidth) * .55;
-  let h = Math.max(70, heroBox * SHOULDER * ENEMY_SCALE);
+  let h = Math.max(70, measured * SHOULDER * ENEMY_SCALE);
   // 아주 좁은 화면에서만: 최대 10마리가 겹쳐 서도 한 줄에 들어가게 상한(마릿수와 무관한 고정 상한)
   const tall = stage.clientHeight > stage.clientWidth;
   const maxW = area / (1 + 9 * .18) * (tall ? 1.6 : 1.15);
   if (h / 1.1 > maxW) h = maxW * 1.1;
+  // 화면 배치가 끝난 뒤에 잰 값만 고정한다(배치 전 임시값은 다음에 다시 잰다)
+  if (ready) { sizeRef = measured; sizeCache = { w: h / 1.1, h, scale: ENEMY_SCALE }; }
   return { w: h / 1.1, h, step: 0 };
 }
 
