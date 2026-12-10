@@ -50,24 +50,19 @@ let entryClock = 0;
 const ENTRY_GAP = 650;    // 몬스터 사이 등장 간격(ms)
 
 let ENEMY_SCALE = 1;    // 몬스터 크기 배율 (설정에서 조절)
-function enemySize(count) {
-  // 아직 화면 배치가 안 끝났으면(0이나 아주 작은 값) 창 크기로 대신 계산한다
-  const area = enemiesEl.clientWidth > 120 ? enemiesEl.clientWidth : Math.max(stage.clientWidth, innerWidth) * .58;
-  const zone = enemiesEl.clientHeight > 120 ? enemiesEl.clientHeight : Math.max(stage.clientHeight, innerHeight) * .6;
-  // 화면이 클수록 몬스터도 커지게: 고정 픽셀 상한 대신 전투 영역 높이 기준
-  const base = Math.max(64, Math.min(zone * .62, area / (1 + Math.max(0, count - 1) * .45)));
-  // 기본 크기 1.5배(0.14.5)
-  const BOOST = .8; // 0.15.1: 화면 배치를 제대로 잰 뒤로 커 보여서 약 25% 줄임
-  let h = Math.min(zone * 1.15, Math.max(70, Math.min(zone * .7, base * 1.1)) * BOOST * ENEMY_SCALE);
-  // 한 줄(최대 82% 겹침)이 영역 밖으로 나가지 않게 상한을 둔다
-  const fitW = area / (1 + Math.max(0, count - 1) * .18);
-  const tall = stage.clientHeight > stage.clientWidth; // 세로 화면은 더 겹쳐서라도 크게
-  const fitMul = tall ? 1.8 : 1.25;
-  if (h / 1.1 > fitW * fitMul * BOOST) h = fitW * fitMul * BOOST * 1.1;
-  const w = h / 1.1;
-  // 커진 만큼 더 겹치게 해서 한 줄이 영역 안에 들어가도록 간격을 다시 계산
-  const step = count > 1 ? Math.max(w * .18, Math.min(w * .55, (area - w) / (count - 1))) : 0;
-  return { w, h, step };
+// 몬스터 크기는 고정: 전투 영역 높이의 일정 비율 × 설정 배율.
+// 마릿수·처치 수·화면 배치 타이밍과 상관없이 같은 크기가 나오게 한다(0.15.2).
+// 겹침 간격만 마릿수에 맞춰 바뀐다.
+const ENEMY_HEIGHT = .34;
+function enemySize() {
+  const zone = enemiesEl.clientHeight > 120 ? enemiesEl.clientHeight : (stage.clientHeight || innerHeight) * .75;
+  const area = enemiesEl.clientWidth > 120 ? enemiesEl.clientWidth : (stage.clientWidth || innerWidth) * .55;
+  let h = Math.max(70, zone * ENEMY_HEIGHT * ENEMY_SCALE);
+  // 아주 좁은 화면에서만: 최대 10마리가 겹쳐 서도 한 줄에 들어가게 상한(마릿수와 무관한 고정 상한)
+  const tall = stage.clientHeight > stage.clientWidth;
+  const maxW = area / (1 + 9 * .18) * (tall ? 1.6 : 1.15);
+  if (h / 1.1 > maxW) h = maxW * 1.1;
+  return { w: h / 1.1, h, step: 0 };
 }
 
 function createEnemy(monster) {
@@ -158,7 +153,7 @@ function renderMonsters(monsters) {
   const alive = ordered.filter(m => !isDead(m)).length || 1;
   // 크기는 이번 라운드 전체 마릿수로 정해서, 몬스터가 죽어 줄어도 남은 몬스터가 커지지 않게 한다.
   // 간격만 살아 있는 마릿수에 맞춰 다시 좁힌다.
-  const size = enemySize(monsters.length);
+  const size = enemySize();
   const area = enemiesEl.clientWidth || stage.clientWidth * .58;
   size.step = alive > 1 ? Math.max(size.w * .18, Math.min(size.w * .55, (area - size.w) / (alive - 1))) : 0;
   ordered.forEach((monster, rank) => {
@@ -315,7 +310,7 @@ function applyState(state) {
   // 설정: 몬스터·캐릭터 크기
   const sc = state.scale || {};
   const ms = Number(sc.monster) || 1, hs = Number(sc.hero) || 1;
-  if (ms !== ENEMY_SCALE) { ENEMY_SCALE = ms; }
+  if (ms !== ENEMY_SCALE) { ENEMY_SCALE = ms; relayoutMonsters(); }
   app.style.setProperty('--hero-scale', hs);
   if (!settingsDragging) {
     $('#monster-scale').value = Math.round(ms * 100); setText($('#monster-scale-text'), `${Math.round(ms * 100)}%`);
