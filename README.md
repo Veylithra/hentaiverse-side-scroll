@@ -24,6 +24,7 @@ HentaiVerse 전투 화면을 읽어 독립된 횡스크롤 관전 화면으로 �
 - 0.13.0: 서브컬처 스타일에 직업별 6프레임을 추가했습니다: 암흑 마녀, 얼음 마법사, 양손 카타나, 쌍수 단검 도적(오리지널), 양손 메이스 성기사(오리지널), 검방(보내 준 시트). 전기·바람 마법사는 아직 그림이 없어 불법사로 표시합니다. 프레임 규칙: 1·2 대기, 3 스킬, 4 피격, 5·6 패배 직전.
 - 0.13.1: 리사이클 보스 러시만 대형(L)으로 되돌렸습니다(현실·업적 노가다는 중형).
 - 0.14.0: 일반 몬스터 13종을 새 그림으로 바꾸고(S: 스프라이트 / L: 드래곤킨·자이언트 / 나머지 M), 오른쪽 위 몬스터 카드는 눈 부분 아이콘으로 바꿨습니다. 리사이클 보스 러시는 대형입니다. 캐릭터 크기를 바꾸거나 공격·피격할 때 발이 바닥선에서 뜨거나 크기가 순간 1배로 돌아가던 문제를 고쳤고, 체력바·이름표는 캐릭터 크기와 상관없이 같은 크기로 보입니다.
+- 0.16.11: 성녀 공격음을 '천사 여성 합창 + 종' 오페라 화음으로 바꿨습니다(G → A → F#m → Bm, 두 번마다 화음 변경). 크기는 기존 타격음과 비슷하게 맞췄습니다.
 - 0.16.10: 보상 카드(아이템·경험치·크레딧)가 캐릭터 옆이 아니라 왼쪽 위 버프창 바로 아래에 차례로 쌓여 나옵니다. 동굴 위쪽 뒤편에서 비스듬히 내려오는 역광 빛줄기가 천천히 일렁입니다(그라데이션 판의 이동·투명도만 움직여 가볍고, 가벼움 모드에선 멈춘 채 옅게).
 - 0.16.9: 성녀 공격음이 너무 작던 것을 기존 타격음과 비슷한 크기로 키웠습니다. 연타할 때 작아지는 폭도 줄였습니다.
 - 0.16.8: 성녀 공격음을 바꿨습니다. 성녀가 공격·시전할 때 파이프 오르간과 낮은 성가대 화음이 성당 잔향과 함께 울리고, G → A → F#m → Bm 4화음을 두 번 칠 때마다 다음 화음으로 넘어갑니다. 연타가 쌓일수록 하나하나는 작아져 시끄러워지지 않고 소리가 두꺼워지며, 1.5초 쉬면 첫 화음부터 다시 시작합니다. 화음 파일은 assets/sounds/*/holy1~holy4.ogg 입니다.
@@ -111,7 +112,7 @@ powershell -ExecutionPolicy Bypass -File tools/package-release.ps1
 
 ## 효과음 교체
 - 효과음 묶음은 `assets/sounds/<묶음 이름>/` 폴더 하나입니다. 새 묶음을 만들려면 폴더를 만들고 `pack.json`에 `{"label":"표시 이름","volume":{"hit":0.8}}`처럼 이름과 소리별 음량을 적습니다.
-- 소리 이름: hit, hitHeavy, crit, fire, cold, elec, wind, holy, dark, castFire, castCold, castElec, castWind, castHoly, castDark, castPhys, swing, monsterHit, monsterSwing, thud, kill, round, potion, scroll, gem, named, holy1~holy4(성녀 공격 화음)
+- 소리 이름: hit, hitHeavy, crit, fire, cold, elec, wind, holy, dark, castFire, castCold, castElec, castWind, castHoly, castDark, castPhys, swing, monsterHit, monsterSwing, thud, kill, round, potion, scroll, gem, named, holy1~holy4(성녀 공격 화음: 천사 여성 합창 + 종)
 - 묶음에 없는 소리는 v1 합성음으로 나옵니다. 바꾼 뒤 `node tools/build.cjs`로 빌드하세요.
 
 ## 캐릭터 그림 묶음
