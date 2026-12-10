@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.15.8
+// @version      0.15.9
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -580,6 +580,13 @@
     for(const {line} of fresh){
       const cast=/^You cast (.+?)\.?$/i.exec(line);
       if(cast){ lastSpellElement=spellElement(cast[1]); post('events',{events:[{kind:'player-action',action:'skill',element:lastSpellElement}]}); continue; }  // 시전음은 화면 쪽에서 속성별로 낸다
+      // 아이템 사용: 포션(드라우트·포션·엘릭서 등)과 스크롤·인퓨전은 따로 알린다(효과음)
+      const item=/^You use (.+?)\.?$/i.exec(line);
+      if(item){
+        const name=item[1];
+        const kind=/scroll|infusion/i.test(name)?'scroll':/draught|potion|elixir|drink|tonic|candy|cake|food|ration/i.test(name)?'potion':'';
+        if(kind){ post('events',{events:[{kind:'item',item:kind,name}]}); continue; }
+      }
       const use=/^You (?:use|perform|execute|activate)\b/i.test(line);
       const didAttack=/^You (?:hit|crit(?:ically hit)?|counter(?:-attack)?|glance|strike)\b/i.test(line);
       if(use || didAttack){ post('events',{events:[{kind:'player-action',action:use?'skill':'attack'}]}); if(didAttack||use) playCombatTone(use?'skill':'normal'); }
@@ -591,7 +598,7 @@
         const attacker=/^(.+?)\s(?:attacks|hits|crits|critically hits|blasts|glances|strikes|slams|explodes)/i.exec(clause)?.[1];
         const from=attacker&&!/^you$/i.test(attacker)?findTargetCard(attacker):null;
         post('events',{events:[{kind:'player-hit',amount:amount[1],critical:/\b(?:crit\w*|blasts)\b/i.test(clause),attackerId:from?.id||''}]});
-        playCombatTone('incoming',amount[2]||'incoming'); continue;
+        continue; // 피격음(목소리)은 화면에서 부딪히는 순간 낸다
       }
       const active=outgoingHit.exec(clause);
       const passive=passiveTarget.exec(verb==='for'?clause:`${clause} ${verb}`);
