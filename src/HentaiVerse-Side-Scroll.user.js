@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.15.17
+// @version      0.15.19
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -21,8 +21,9 @@
   const UI_DOCUMENT = __HVS_UI_DOCUMENT__;
   const HERO_PACKS = __HVS_HERO_PACKS__; // 캐릭터 스타일: mob(모브, 기본) · hanrorong(핸로롱) · subculture(서브컬처)
   const HERO_STYLES = [['mob','모브'],['hanrorong','핸로롱'],['subculture','서브컬처']];
-  const JOB_LABELS = { 'saint':'성녀', 'dark-witch':'암흑 마녀', 'fire-mage':'불 마법사', 'lightning-mage':'전기 마법사', 'ice-mage':'얼음 마법사', 'wind-mage':'바람 마법사',
-    'shield-knight':'검방 전사', 'katana-warrior':'양손 카타나 전사', 'dagger-rogue':'쌍수 단검 도적', 'mace-warrior':'양손 메이스 전사', 'witch':'불법사' };
+  const JOB_LABELS = { 'fire-mage':'불 마법사', 'lightning-mage':'전기 마법사', 'wind-mage':'바람 마법사', 'dark-witch':'암흑 마녀', 'ice-mage':'얼음 마법사', 'saint':'성녀',
+    'shield-knight':'검방 전사', 'katana-warrior':'양손 카타나 전사', 'dagger-rogue':'쌍수 단검 도적', 'mace-warrior':'양손 메이스 전사' };
+  const HERO_SIZE = __HVS_HERO_SIZE__;
   const MONSTER_PORTRAITS = __HVS_MONSTER_PORTRAITS__;
   const SYSTEM_MONSTER_PORTRAITS = __HVS_SYSTEM_MONSTER_PORTRAITS__;
   const NAMED = __HVS_NAMED__; // 네임드 33종: { art:{key:src}, icon:{key:src}, meta:{key:{size:'S'|'M'|'L', aspect}} }
@@ -101,7 +102,7 @@
     return 'phys';
   }
   // 주문 이름으로 속성을 모를 때는 지금 캐릭터 직업의 속성으로 본다
-  const JOB_ELEMENT = { saint:'holy', witch:'fire', 'dark-witch':'dark', 'ice-mage':'cold' };
+  const JOB_ELEMENT = { saint:'holy', 'fire-mage':'fire', 'lightning-mage':'elec', 'wind-mage':'wind', 'dark-witch':'dark', 'ice-mage':'cold' };
   let lastSpellElement = '';
   function spellElement(text) {
     const el = elementOf(text);
@@ -278,10 +279,10 @@
     const pack = HERO_PACKS[style];
     let id = settings.heroChar !== 'auto' && pack[settings.heroChar] ? settings.heroChar : '';
     const job = jobForStyle(readJpxStyle()) || 'saint';
-    // 서브컬처: 직업 그림이 있으면 그 직업, 없으면 마법사 계열은 불법사, 그 밖에는 성녀
-    if (!id) id = pack[job] ? job : style === 'subculture' ? (/mage|witch/.test(job) ? 'witch' : 'saint') : Object.keys(pack)[0];
+    // 서브컬처는 직업 그림을 우선하고, 없는 마법사 계열은 불법사로 대체합니다.
+    if (!id) id = pack[job] ? job : style === 'subculture' ? (/mage|witch/.test(job) ? 'fire-mage' : 'saint') : Object.keys(pack)[0];
     const count = pack[id].length;
-    return { style, id, job, name: JOB_LABELS[id] || id, frames: Array.from({ length: count }, (_, i) => `hero:${style}:${id}:${i}`),
+    return { style, id, job, size: style === 'subculture' ? (HERO_SIZE[id] || 1) : 1, name: JOB_LABELS[id] || id, frames: Array.from({ length: count }, (_, i) => `hero:${style}:${id}:${i}`),
       options: HERO_STYLES.map(([k, label]) => ({ k, label, chars: Object.keys(HERO_PACKS[k] || {}).map(c => ({ id: c, label: JOB_LABELS[c] || c })) })) };
   }
   function readVitals() {
@@ -501,7 +502,7 @@
     const completion = document.querySelector('#pane_completion');
     return {
       type:'hv-side-scroll:state', battleActive:cards.length > 0, playerTurn:false, clock,
-      ...readRound(rows), player:(()=>{const h=heroChoice();return {name:h.name,style:h.style,char:h.id,job:h.job,frameKeys:h.frames,...readVitals()};})(), heroOptions:heroChoice().options, heroSetting:{style:settings.heroStyle,char:settings.heroChar}, monsters,
+      ...readRound(rows), player:(()=>{const h=heroChoice();return {name:h.name,style:h.style,char:h.id,job:h.job,size:h.size,frameKeys:h.frames,...readVitals()};})(), heroOptions:heroChoice().options, heroSetting:{style:settings.heroStyle,char:settings.heroChar}, monsters,
       completion:readCompletion(cards.length>0),
       completionAction:completionControl()?.kind || '',
       encounter:readEncounterClock(), stamina:readStamina(), commands:readCommands(),

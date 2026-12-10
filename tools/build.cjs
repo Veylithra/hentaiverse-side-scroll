@@ -37,6 +37,7 @@ const source = read('src/HentaiVerse-Side-Scroll.user.js');
 const built = source
   .replace('__HVS_UI_DOCUMENT__', JSON.stringify(html))
   .replace('__HVS_HERO_PACKS__', JSON.stringify(Object.fromEntries(['mob','hanrorong','subculture'].map(k => [k, JSON.parse(read(`assets/characters/packs/${k}.json`))]))))
+  .replace('__HVS_HERO_SIZE__', JSON.stringify(JSON.parse(read('assets/characters/packs/subculture-sizes.json'))))
   .replace('__HVS_MONSTER_PORTRAITS__', JSON.stringify({ordinary,elite:{}}))
   .replace('__HVS_NAMED__', JSON.stringify((() => {
     const meta = JSON.parse(read('assets/generated/named-meta.json')), art = {}, icon = {};

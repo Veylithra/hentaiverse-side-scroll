@@ -341,7 +341,7 @@ function applyState(state) {
   const sc = state.scale || {};
   const ms = Number(sc.monster) || 1, hs = Number(sc.hero) || 1;
   if (ms !== ENEMY_SCALE) { ENEMY_SCALE = ms; relayoutMonsters(); }
-  app.style.setProperty('--hero-scale', hs);
+  app.style.setProperty('--hero-scale', hs * (Number(state.player?.size) || 1));
   if (!settingsDragging) {
     $('#monster-scale').value = Math.round(ms * 100); setText($('#monster-scale-text'), `${Math.round(ms * 100)}%`);
     $('#hero-scale').value = Math.round(hs * 100); setText($('#hero-scale-text'), `${Math.round(hs * 100)}%`);
