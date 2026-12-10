@@ -537,3 +537,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 /* 맞는 이펙트 크기: 몬스터 폭에 맞춰 키움(--fs는 app.js가 계산) */
 .elfx,.impact{scale:var(--fs,1)}
+
+/* 결과창: 원래 결과창 보기 버튼 */
+.result-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.result-card .result-sub{background:transparent!important;color:#f3d79a!important;border:1px solid #c9a66a88!important}
+#result-text{cursor:pointer}

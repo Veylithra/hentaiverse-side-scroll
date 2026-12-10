@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.15.7
+// @version      0.15.8
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -628,7 +628,7 @@
     for(const [key,entry] of Object.entries(styles)){if(entry.value) activeWidget.style.setProperty(key,entry.value,entry.priority);else activeWidget.style.removeProperty(key);}
     activeWidget=undefined;widgetHome=undefined;
   }
-  let dismissedForPage=false, pageOverflow='', jpxDock, jpxModes, jpxToggle, addedViewport, savedViewport;
+  let nativeResultView=false, dismissedForPage=false, pageOverflow='', jpxDock, jpxModes, jpxToggle, addedViewport, savedViewport;
   // 핸버스 페이지에는 viewport 설정이 없어 좁은 화면에서 페이지가 축소된다. 열려 있는 동안만 기기 폭으로 맞춘다.
   function setViewport(on){
     let meta=document.querySelector('meta[name="viewport"]');
@@ -855,6 +855,8 @@
     if(event.data.type==='hv-side-scroll-test:close') closeOverlay();
     if(event.data.type==='hv-side-scroll:refresh') { closeOverlay(); location.reload(); return; }
     if(event.data.type==='hv-side-scroll:continue') { continueBattle(); return; }
+    // 원래 결과창 보기: 횡스크롤을 닫고, 다음 라운드(결과창이 사라지면)에는 다시 자동으로 연다
+    if(event.data.type==='hv-side-scroll:show-native') { closeOverlay(); nativeResultView=true; window.scrollTo(0,0); return; }
     if(event.data.type==='hv-side-scroll:command') { runCommand(String(event.data.key)); return; }
     if(event.data.type==='hv-side-scroll:jpx-toggle') { toggleJpx(); return; }
     if(event.data.type==='hv-side-scroll:jpx-panel') { jpxView=jpxView==='embed'?'full':'embed'; liftJpx(); scheduleSync(); return; }
@@ -910,7 +912,7 @@
   const riddleUp=()=>{ const r=document.getElementById('riddlemaster'); if(!r) return false; const b=r.getBoundingClientRect(); return b.height>40 && b.width>100 && getComputedStyle(r).visibility!=='hidden' && Boolean(r.querySelector('img,input')); };
   function battlePresent(){ return gameCards().length>0 && !riddleUp(); }
   setTimeout(()=>console.info('[핸버스 횡스크롤]', {version:'0.7.2', monsterCards:gameCards().length, riddle:riddleUp(), jpxFound:Boolean(findJpxText()), realm:REALM}), 2000);
-  function autoOpen(){ if(!overlay && !dismissedForPage && battlePresent()) openOverlay(); if(host) host.style.display=battlePresent()?'':'none'; }
+  function autoOpen(){ if(nativeResultView && !readCompletion()) { nativeResultView=false; dismissedForPage=false; } if(!overlay && !dismissedForPage && battlePresent()) openOverlay(); if(host) host.style.display=battlePresent()?'':'none'; }
   let host;
   function addLauncher(){
     host=document.createElement('div'); host.id='hvss-launcher'; Object.assign(host.style,{position:'fixed',right:'12px',top:'max(12px, env(safe-area-inset-top))',zIndex:'2147483645'});

@@ -990,6 +990,10 @@ enemiesEl.addEventListener('click', event => {
 $('#sound-toggle').addEventListener('click', () => parent.postMessage({ type:'hv-side-scroll:sound-toggle' }, '*'));
 $('#close-button').addEventListener('click', () => parent.postMessage({ type:'hv-side-scroll-test:close' }, '*'));
 // 결과창 버튼은 핸버스의 원래 '계속' 버튼을 눌러 다음 라운드나 메인으로 넘어간다
+// 원래 결과창: 횡스크롤을 잠시 닫고 핸버스 원래 화면(획득 아이템·경험치 등)을 보여 준다. 결과 문구를 눌러도 된다.
+const showNative = () => parent.postMessage({ type:'hv-side-scroll:show-native' }, '*');
+$('#result-native').addEventListener('click', showNative);
+$('#result-text').addEventListener('click', showNative);
 $('#result-close').addEventListener('click', () => { result.hidden = true; resultDismissedFor = lastCompletion; parent.postMessage({ type:'hv-side-scroll:continue' }, '*'); });
 document.addEventListener('keydown', event => { if (!result.hidden && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); $('#result-close').click(); } });
 document.addEventListener('keydown', event => { if (event.key === 'Escape') parent.postMessage({ type:'hv-side-scroll-test:close' }, '*'); });
