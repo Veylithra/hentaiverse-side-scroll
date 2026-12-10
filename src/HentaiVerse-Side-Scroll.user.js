@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.15.35
+// @version      0.15.36
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -105,6 +105,23 @@
   // 주문 이름으로 속성을 모를 때는 지금 캐릭터 직업의 속성으로 본다
   const JOB_ELEMENT = { saint:'holy', 'fire-mage':'fire', 'lightning-mage':'elec', 'wind-mage':'wind', 'dark-witch':'dark', 'ice-mage':'cold' };
   let lastSpellElement = '';
+  // 내가 실제로 쓴 공격 마법의 속성을 세어 둔다(0.15.36). JPX 전투 스타일이 'Staff'·'1H Mage'처럼
+  // 속성 없이 나오면, 가장 많이 쓴 속성의 마법사로 그린다(불→불 마법사, 번개→전기 마법사 …).
+  const SPELL_KEY = `hvss-spell-el:${REALM}`;
+  const spellCounts = (() => { try { return JSON.parse(localStorage.getItem(SPELL_KEY) || '{}') || {}; } catch { return {}; } })();
+  function recordSpell(text) {
+    const e = elementOf(text);
+    if (e === 'phys') return;
+    for (const k of Object.keys(spellCounts)) spellCounts[k] *= .97;   // 예전 기록은 서서히 잊는다(주력 속성을 바꾸면 따라감)
+    spellCounts[e] = (spellCounts[e] || 0) + 1;
+    try { localStorage.setItem(SPELL_KEY, JSON.stringify(spellCounts)); } catch {}
+  }
+  const ELEMENT_JOB = { fire:'fire-mage', elec:'lightning-mage', wind:'wind-mage', cold:'ice-mage', dark:'dark-witch', holy:'saint' };
+  function mainSpellJob() {
+    let best = '', n = 0;
+    for (const [k, v] of Object.entries(spellCounts)) if (v > n) { best = k; n = v; }
+    return n >= 1.5 ? ELEMENT_JOB[best] : '';
+  }
   function spellElement(text) {
     const el = elementOf(text);
     if (el !== 'phys') return el;
@@ -223,7 +240,7 @@
   const visibleStyle = /(?:(?:Battle|Fighting)\s*style|전투\s*(?:스타일|방식))\s*[:：]\s*([^\r\n]+)/i;
   function readJpxStyle() {
     const row = document.querySelector('[data-row-id="battleStyle"]') ?? document.querySelector('[data-row-id="battleMode"]') ??
-      [...document.querySelectorAll('.jpx-widget-info-row')].find(item => /^(?:(?:battle|fighting)\s*)?style$/i.test(item.querySelector('.jpx-widget-info-label')?.textContent.trim() ?? ''));
+      [...document.querySelectorAll('.jpx-widget-info-row')].find(item => /^(?:(?:battle|fighting)\s*)?style$/i.test(item.querySelector('.jpx-widget-info-label')?.textContent.trim() ?? '') || /전투\s*(?:스타일|방식)/i.test(item.querySelector('.jpx-widget-info-label')?.textContent ?? ''));
     if (row) { const v = row.querySelector('.jpx-widget-info-value')?.textContent.trim() || visibleStyle.exec(row.textContent)?.[1]?.trim(); if (v) return v; }
     if (!legacyStyleRow?.isConnected && performance.now() - lastStyleSearch >= 1000) {
       lastStyleSearch = performance.now();
@@ -262,24 +279,25 @@
       if (/\b(?:electric|elec|lightning|thunder)\b|전기|번개/i.test(n)) return 'lightning-mage';
       if (/\b(?:wind|air|aero)\b|바람/i.test(n)) return 'wind-mage';
       if (/\b(?:cold|ice|frost)\b|냉기|얼음/i.test(n)) return 'ice-mage';
-      return 'saint';
+      return mainSpellJob() || 'saint';
     }
-    if (/^(?:one handed|1h)(?: mage)?$/.test(n)) return n === 'one handed' ? 'shield-knight' : 'saint';
-    if (/^(?:two handed|2h)(?: mage)?$/.test(n)) return n === 'two handed' ? (readTwoHandedWeapon() || 'saint') : 'saint';
-    if (/^(?:dual wield(?:ing)?|dw)(?: mage)?$/.test(n)) return /^dual wield/.test(n) ? 'dagger-rogue' : 'saint';
-    if (/^(?:niten ichiryu|ni)(?: mage)?$/.test(n)) return n === 'niten ichiryu' ? 'katana-warrior' : 'saint';
+    if (/^(?:one handed|1h)(?: mage)?$/.test(n)) return n === 'one handed' ? 'shield-knight' : (mainSpellJob() || 'saint');
+    if (/^(?:two handed|2h)(?: mage)?$/.test(n)) return n === 'two handed' ? (readTwoHandedWeapon() || 'katana-warrior') : (mainSpellJob() || 'saint');
+    if (/^(?:dual wield(?:ing)?|dw)(?: mage)?$/.test(n)) return /^dual wield/.test(n) ? 'dagger-rogue' : (mainSpellJob() || 'saint');
+    if (/^(?:niten ichiryu|ni)(?: mage)?$/.test(n)) return n === 'niten ichiryu' ? 'katana-warrior' : (mainSpellJob() || 'saint');
     if (/\bmace\b|메이스/i.test(n)) return 'mace-warrior';
     if (/\bkatana\b|카타나|이천일류/i.test(n)) return 'katana-warrior';
     if (/\b(?:one handed|1h)\b|\bshield\b|한손|검방/i.test(n)) return 'shield-knight';
-    if (/\b(?:two handed|2h)\b|양손/i.test(n)) return readTwoHandedWeapon() || 'saint';
-    if (/\bunarmed\b/i.test(n)) return 'saint';
+    if (/\b(?:two handed|2h)\b|양손/i.test(n)) return readTwoHandedWeapon() || 'katana-warrior';
+    if (/\b(?:dual|이도류|쌍수)\b/i.test(n)) return 'dagger-rogue';
+    if (/\bunarmed\b|맨손/i.test(n)) return mainSpellJob() || 'saint';
   }
   // 선택한 스타일에서 보여 줄 캐릭터: 수동 선택이 있으면 그것, 없으면 JPX 직업
   function heroChoice() {
     const style = HERO_PACKS[settings.heroStyle] ? settings.heroStyle : 'mob';
     const pack = HERO_PACKS[style];
     let id = settings.heroChar !== 'auto' && pack[settings.heroChar] ? settings.heroChar : '';
-    const job = jobForStyle(readJpxStyle()) || 'saint';
+    const job = jobForStyle(readJpxStyle()) || mainSpellJob() || 'saint';
     // 서브컬처는 직업 그림을 우선하고, 없는 마법사 계열은 불법사로 대체합니다.
     if (!id) id = pack[job] ? job : style === 'subculture' ? (/mage|witch/.test(job) ? 'fire-mage' : 'saint') : Object.keys(pack)[0];
     const count = pack[id].length;
@@ -627,7 +645,7 @@
     previousLogRows=rows;
     for(const {line} of fresh){
       const cast=/^You cast (.+?)\.?$/i.exec(line);
-      if(cast){ lastSpellElement=spellElement(cast[1]); post('events',{events:[{kind:'player-action',action:'skill',element:lastSpellElement}]}); continue; }  // 시전음은 화면 쪽에서 속성별로 낸다
+      if(cast){ recordSpell(cast[1]); lastSpellElement=spellElement(cast[1]); post('events',{events:[{kind:'player-action',action:'skill',element:lastSpellElement}]}); continue; }  // 시전음은 화면 쪽에서 속성별로 낸다
       // 아이템 사용: 포션(드라우트·포션·엘릭서 등)과 스크롤·인퓨전은 따로 알린다(효과음)
       const item=/^You use (.+?)\.?$/i.exec(line);
       if(item){
