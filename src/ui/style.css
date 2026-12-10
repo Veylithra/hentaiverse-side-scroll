@@ -299,10 +299,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* 퀵바 */
 .quick{width:40px;height:40px;padding:4px;border-radius:2px}
 .quick:hover{border-color:var(--brass);background:#231d2b}
-/* 버프: 절반 크기 */
-.hud-buffs{grid-template-columns:repeat(8,17px);gap:3px;max-width:none;top:calc(max(10px,env(safe-area-inset-top)) + 98px)}
-.buff{width:17px;height:17px;border-radius:1px;border:1px solid #c9a35e88;box-shadow:0 0 0 1px #000}
-.buff span{font:700 8px/1 var(--num);right:0;bottom:-1px}
+/* 버프: 기존 작은 표시에서 한 번 더 30% 축소 */
+.hud-buffs{grid-template-columns:repeat(8,12px);gap:2px;max-width:none;top:calc(max(10px,env(safe-area-inset-top)) + 98px)}
+.buff{width:12px;height:12px;border-radius:1px;border:1px solid #c9a35e88;box-shadow:0 0 0 1px #000}
+.buff span{font:700 6px/1 var(--num);right:0;bottom:-1px}
 
 /* ── 행동 버튼: 둥근 사탕 대신 각진 문장(紋章) 타일 ── */
 .act{border-radius:4px;border:1px solid color-mix(in srgb,var(--accent,#c9a35e) 55%,#000);color:#f3ead6;font-weight:600;font-size:10px;letter-spacing:.08em;
@@ -342,9 +342,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .nameplate{background:none;border-radius:0;font-size:11px;letter-spacing:.04em;color:#eadfc6;text-shadow:0 1px 2px #000,0 0 6px #000}
 .enemy--named .nameplate{color:#ffd88a}
 
-/* ── 오른쪽 몬스터 목록: 초상 + 체력, 3줄 격자 ── */
-.hud-roster{right:max(10px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 46px);
-  display:grid;grid-template-rows:repeat(3,auto);grid-auto-flow:column;grid-auto-columns:92px;gap:5px;direction:rtl}
+/* ── 오른쪽 몬스터 목록: 실제 전장처럼 좌→우 한 줄 ── */
+.hud-roster{left:36%;right:max(10px,env(safe-area-inset-right));top:calc(max(10px,env(safe-area-inset-top)) + 46px);
+  display:flex;flex-flow:row nowrap;align-items:flex-start;justify-content:flex-start;gap:5px;overflow-x:auto;overflow-y:hidden;
+  max-width:none;direction:ltr;scrollbar-width:none;touch-action:pan-x}
+.hud-roster::-webkit-scrollbar{display:none}
 .hud-roster:empty{display:none}
 .roster-card{direction:ltr;position:relative;width:92px;height:58px;padding:0;border:1px solid #c9a35e55;border-radius:2px;background:#0c0a10;overflow:hidden;
   box-shadow:0 0 0 1px #000,0 6px 14px #0009;transition:transform .12s,border-color .12s,filter .3s,opacity .3s}
@@ -362,7 +364,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .roster-card.is-dead::before{content:"✕";position:absolute;inset:0;z-index:2;display:grid;place-items:center;font-size:26px;color:#ff5a5a;text-shadow:0 0 8px #000}
 .enemies{right:calc(1% + 300px)}
 @media (max-aspect-ratio:1/1){
-  .hud-roster{grid-auto-columns:62px;top:auto;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 150px);gap:3px}
+  .hud-roster{left:36%;right:max(6px,env(safe-area-inset-right));gap:3px}
   .roster-card{width:62px;height:40px}
   .roster-card b{font-size:9px}
 }

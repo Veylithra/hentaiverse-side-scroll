@@ -936,7 +936,8 @@ function playSfx(name, opts = {}) {
 
 let rosterSignature = '';
 function renderRoster(list) {
-  const items = [...list].sort((x, y) => String(x.slot).localeCompare(String(y.slot)));
+  // 실제 전장과 같은 왼쪽→오른쪽 우선순위로 카드도 배치한다.
+  const items = [...list].sort(priority);
   const sig = JSON.stringify(items.map(m => [m.id, m.hp, isDead(m), m.cardKey, Boolean(m.card), m.rarity]));
   if (sig === rosterSignature) return;
   rosterSignature = sig;
@@ -952,7 +953,9 @@ function renderRoster(list) {
     const bar = document.createElement('span'); bar.className = 'roster-hp'; bar.innerHTML = '<i></i>';
     const pct = document.createElement('b'); pct.textContent = isDead(m) ? '' : `${hp}`;
     b.append(img, pct, bar);
-    b.addEventListener('click', () => { if (!isDead(m)) parent.postMessage({ type:'hv-side-scroll:target', id: m.id }, '*'); });
+    b.addEventListener('click', () => {
+      if (!isDead(m)) parent.postMessage({ type:'hv-side-scroll:target', id: m.id }, '*');
+    });
     return b;
   }));
 }

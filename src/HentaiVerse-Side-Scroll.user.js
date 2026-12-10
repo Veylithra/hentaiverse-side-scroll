@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.15.21
+// @version      0.15.22
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -406,7 +406,16 @@
     el.click();
     scheduleSync();
   }
-  function runCommand(key){ const entry=COMMANDS.find(([k])=>k===key); if(entry) clickNative(findCommand(entry[1])); }
+  let attackTargetPendingUntil = 0;
+  function runCommand(key){
+    const entry=COMMANDS.find(([k])=>k===key);
+    if(!entry) return;
+    const nativeButton=findCommand(entry[1]);
+    if(!nativeButton) return;
+    clickNative(nativeButton);
+    // 공격 버튼을 누른 뒤 몬스터를 누르는 두 단계 조작을 연결한다.
+    attackTargetPendingUntil=key==='attack'?Date.now()+8000:0;
+  }
   // 스킬·아이템 목록 같은 원래 메뉴는 횡스크롤 화면 위로 띄운다
   const MENU_SELECTOR='#table_magic,#table_item,#table_items,#table_skills,#pane_skill,#pane_magic,#pane_item,#pane_items,#itempane,[id^="ikey_"]';
   const raisedMenus=new Set();
@@ -884,7 +893,16 @@
     if(event.data.type==='hv-side-scroll:jpx-panel') { jpxView=jpxView==='embed'?'full':'embed'; liftJpx(); scheduleSync(); return; }
     if(event.data.type==='hv-side-scroll:jpx-rect') { const r=event.data; jpxRect={x:+r.x||0,y:+r.y||0,w:+r.w||0,h:+r.h||0}; liftJpx(); return; }
     if(event.data.type==='hv-side-scroll:quick') { clickNative(quickSlots()[Number(event.data.index)]?.slot); return; }
-    if(event.data.type==='hv-side-scroll:target') { const card=document.getElementById(String(event.data.id)); if(card&&/^mkey_\d+$/.test(card.id)) clickNative(card); return; }
+    if(event.data.type==='hv-side-scroll:target') {
+      const card=document.getElementById(String(event.data.id));
+      if(!card||!/^mkey_\d+$/.test(card.id)) return;
+      if(attackTargetPendingUntil>Date.now()) {
+        attackTargetPendingUntil=0;
+        // 원본 공격 명령이 전투 UI에 반영된 다음 실제 몬스터 카드를 지정한다.
+        setTimeout(()=>clickNative(card),100);
+      } else clickNative(card);
+      return;
+    }
     if(event.data.type==='hv-side-scroll:setting'){ const k=event.data.key, v=+event.data.value;
       if(k==='monsterScale'&&Number.isFinite(v)) settings.monsterScale=Math.min(3,Math.max(.5,v));
       if(k==='heroScale'&&Number.isFinite(v)) settings.heroScale=Math.min(2,Math.max(.5,v));
