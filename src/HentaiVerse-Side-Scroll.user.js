@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.15.9
+// @version      0.15.10
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -589,7 +589,7 @@
       }
       const use=/^You (?:use|perform|execute|activate)\b/i.test(line);
       const didAttack=/^You (?:hit|crit(?:ically hit)?|counter(?:-attack)?|glance|strike)\b/i.test(line);
-      if(use || didAttack){ post('events',{events:[{kind:'player-action',action:use?'skill':'attack'}]}); if(didAttack||use) playCombatTone(use?'skill':'normal'); }
+      if(use || didAttack){ post('events',{events:[{kind:'player-action',action:use?'skill':'attack'}]}); if(didAttack) playCombatTone('normal'); }
       const amount=damageAmount.exec(line);
       if(!amount) continue;
       const clause=line.slice(0,amount.index).trim();

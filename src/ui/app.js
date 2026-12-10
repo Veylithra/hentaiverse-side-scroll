@@ -558,6 +558,7 @@ function hop(el, height = 34) {
 function charge(el, onContact) {
   if (busy.has(el) || el.classList.contains('dead') || el.classList.contains('entering')) { onContact?.(); return; }
   busy.add(el);
+  playBuf('monsterSwing', .45);
   const e = el.getBoundingClientRect(), h = heroArt.getBoundingClientRect();
   const dx = Math.min(0, (h.left + h.width * .72) - (e.left + e.width * .2));
   const z = el.style.zIndex; el.style.zIndex = '400';
@@ -660,25 +661,42 @@ function buildBank() {
   // ── 목소리(애니메 여성 캐릭터풍 짧은 피격 소리) — 성대 떨림 + 모음 공명으로 새로 합성 ──
   const bqf = (f, q) => { const w0 = 2 * Math.PI * f / SR, al = Math.sin(w0) / (2 * q), a0 = 1 + al; return { b0: al / a0, b2: -al / a0, a1: -2 * Math.cos(w0) / a0, a2: (1 - al) / a0, x1: 0, x2: 0, y1: 0, y2: 0 }; };
   const bqr = (f, x) => { const y = f.b0 * x + f.b2 * f.x2 - f.a1 * f.y1 - f.a2 * f.y2; f.x2 = f.x1; f.x1 = x; f.y2 = f.y1; f.y1 = y; return y; };
-  const voice = ({ dur, f0, f1, F, A, burst = 0, breath = .12, att = .012, rel = .09 }) => () => {
-    const fl = F.map((f, k) => bqf(f, [6, 9, 12][k] || 10)); let ph = 0, jit = 0;
+  // 미소녀(일본 애니풍) 짧은 비명: 높고 맑은 목소리, 올라갔다 떨어지는 억양, 끝은 'っ'처럼 딱 끊김
+  const voice = ({ dur, f0, F, A, burst = 0, breath = .04, rel = .018, oq = .42 }) => () => {
+    const fl = [0, 1, 2].map(() => ({ x1: 0, x2: 0, y1: 0, y2: 0 })); const Q = [7, 10, 13]; let ph = 0, jit = 0;
+    const set = (f, fr, q) => { const w0 = 2 * Math.PI * fr / SR, al = Math.sin(w0) / (2 * q), a0 = 1 + al; f.b0 = al / a0; f.b2 = -al / a0; f.a1 = -2 * Math.cos(w0) / a0; f.a2 = (1 - al) / a0; };
     return makeBuf(dur + .02, t => {
-      const u = Math.min(1, t / dur), f = f0 + (f1 - f0) * Math.pow(u, .7);
-      jit += (Math.random() - .5) * .002; jit *= .995;
-      ph = (ph + f * (1 + .012 * Math.sin(t * 2 * Math.PI * 6) + jit) / SR) % 1;
-      const glot = (ph < .6 ? Math.sin(Math.PI * ph / .6) : 0) - .38;   // 부드러운 성대 펄스
-      const env = Math.min(1, t / att) * (t > dur - rel ? Math.max(0, (dur - t) / rel) : 1);
+      const u = Math.min(1, t / dur);
+      jit += (Math.random() - .5) * .003; jit *= .99;
+      ph = (ph + f0(u) * (1 + jit) / SR) % 1;
+      const glot = (ph < oq ? Math.sin(Math.PI * ph / oq) ** 2 : 0) - oq / 2;  // 성대 펄스(짧게 열려 밝은 소리)
+      const env = Math.min(1, t / .008) * (t > dur - rel ? Math.max(0, (dur - t) / rel) : 1);
       const src = glot + rnd() * breath;
-      let v = 0; for (let k = 0; k < fl.length; k++) v += bqr(fl[k], src) * A[k];
-      const b = burst && t < burst ? rnd() * (1 - t / burst) * .8 : 0;  // 'ㅋ' 같은 첫소리
+      const Fs = F(u); let v = 0;
+      for (let k = 0; k < 3; k++) { set(fl[k], Fs[k], Q[k]); v += bqr(fl[k], src) * A[k]; }
+      const b = burst && t < burst ? rnd() * (1 - t / burst) * .55 : 0;
       return v * env + b;
     });
   };
+  const arc = (a, peak, b) => u => u < .3 ? a + (peak - a) * (u / .3) : peak + (b - peak) * ((u - .3) / .7);
   recipes = {
-    // 피격 목소리 3종(짧게): '앗', '읏', 세게 맞으면 '꺄앗'
-    voiceAh: voice({ dur: .2, f0: 610, f1: 470, F: [880, 1550, 3000], A: [1, .55, .25] }),
-    voiceUt: voice({ dur: .17, f0: 540, f1: 430, F: [430, 1150, 2800], A: [1, .45, .2], rel: .05 }),
-    voiceKya: voice({ dur: .32, f0: 760, f1: 520, F: [950, 1650, 3100], A: [1, .6, .3], burst: .018, breath: .16 }),
+    // 몬스터가 캐릭터를 칠 때: 묵직한 '퍽' + 짧은 긁힘(발톱·몸통 박치기)
+    monsterHit: () => makeBuf(.32, (t, s) => sat(thump(s, 'p', t, 95, 38, 18, .11) * 1.6 + lp(s, 'l', rnd(), .18) * env(t, .001, .03) * 1.6 + hp(s, 'h', rnd(), .35) * (t > .015 && t < .09 ? Math.sin(Math.PI * (t - .015) / .075) : 0) * .35)),
+    // 몬스터 돌진 바람
+    monsterSwing: () => makeBuf(.3, (t, s) => lp(s, 'l', hp(s, 'h', rnd(), .04), .05 + .2 * Math.sin(Math.PI * Math.min(1, t / .3))) * Math.sin(Math.PI * Math.min(1, t / .3)) * 2.2),
+    // 내 일반 공격 휘두름: '휙'
+    swing: () => makeBuf(.22, (t, s) => hp(s, 'h', lp(s, 'l', rnd(), .12 + .55 * Math.sin(Math.PI * Math.min(1, t / .18))), .1) * Math.sin(Math.PI * Math.min(1, t / .2)) * 1.6),
+    // 몬스터 쓰러짐: '털썩'
+    thud: () => makeBuf(.3, (t, s) => sat(thump(s, 'p', t, 80, 34, 14, .1) * 1.3 + lp(s, 'l', rnd(), .08) * env(t, .003, .05) * 1.4)),
+    // 처치: 부드러운 '펑' + 맑은 A장조 반짝임
+    kill: () => makeBuf(.8, (t, s) => sat(lp(s, 'l', rnd(), .06 + .3 * Math.exp(-t * 12)) * env(t, .004, .12) * 1.6 + thump(s, 'p', t, 70, 30, 10, .15) * 1.1) * .8 + [880, 1108.7, 1318.5].reduce((v, f, k) => v + (t > .06 + k * .05 ? Math.sin(2 * Math.PI * f * (t - .06 - k * .05)) * Math.exp(-(t - .06 - k * .05) * 6) * .14 : 0), 0)),
+    // 라운드 시작: 짧은 A장조 두 음 '띵-딩'
+    round: () => makeBuf(.9, t => [[0, 659.3], [.12, 880]].reduce((v, [t0, f]) => v + (t > t0 ? (Math.sin(2 * Math.PI * f * (t - t0)) + .3 * Math.sin(4 * Math.PI * f * (t - t0))) * Math.exp(-(t - t0) * 4.5) * Math.min(1, (t - t0) / .006) : 0), 0) * .5),
+    // 피격 목소리(미소녀 일본 애니풍): 'あっ'(앗) · 'んっ'(응읏) · 'いたっ'(이탓) · 세게 맞으면 'きゃっ'(꺄앗)
+    voiceAh: voice({ dur: .15, f0: arc(800, 930, 700), F: () => [1100, 1800, 3400], A: [1, .6, .3] }),
+    voiceUt: voice({ dur: .13, f0: arc(720, 800, 640), F: () => [320, 2400, 3300], A: [1, .12, .08], oq: .5 }),
+    voiceIta: voice({ dur: .2, f0: arc(860, 960, 760), F: u => u < .4 ? [380, 2900, 3600] : [1100, 1800, 3400], A: [1, .55, .3] }),
+    voiceKya: voice({ dur: .24, f0: arc(950, 1120, 820), F: u => [400 + 700 * Math.min(1, u / .3), 2700 - 900 * Math.min(1, u / .3), 3500], A: [1, .65, .3], burst: .014 }),
     // 포션: '꿀꺽 꿀꺽' + 보글보글 + 회복 반짝임
     potion: () => { const bub = []; for (let k = 0; k < 9; k++) bub.push([.32 + Math.random() * .3, 500 + Math.random() * 700]);
       return makeBuf(1.05, (t, s) => {
@@ -751,8 +769,8 @@ function buildBank() {
       });
     },
     castDark: () => makeBuf(.85, (t, s) => chant(s, t, .5, 146.8, 110) * .6 + sat(sweep(s, 'a', 55 + 15 * Math.sin(t * 7), t) * Math.min(1, t / .25) * Math.exp(-Math.max(0, t - .5) * 7) + lp(s, 'l', rnd(), .02) * Math.min(1, t / .3) * Math.exp(-Math.max(0, t - .5) * 7) * 2)),
-    // 물리 스킬(기사·검사 스킬풍): '스릉' 칼 뽑는 금속음 + 기합 바람
-    castPhys: () => makeBuf(.45, (t, s) => hp(s, 'h', rnd(), .25) * Math.sin(Math.PI * Math.min(1, t / .3)) * .6 + (sweep(s, 'a', 2400 + 800 * t, t) + sweep(s, 'b', 3700 + 900 * t, t) * .5) * Math.min(1, t / .02) * Math.exp(-t * 7) * .25 + lp(s, 'l', rnd(), .1) * env(t, .1, .12) * 1.2),
+    // 스킬 발동(검사·기사 스킬풍): 기를 모으는 '우웅' + 칼날 '스릉' + 마무리 '쿵'
+    castPhys: () => makeBuf(.6, (t, s) => lp(s, 'l', rnd(), .02 + .2 * Math.min(1, t / .3)) * Math.min(1, t / .3) * Math.exp(-Math.max(0, t - .3) * 12) * 1.6 + (t > .18 ? (sweep(s, 'a', 2637, t) + sweep(s, 'b', 3520, t) * .5) * Math.exp(-(t - .18) * 9) * Math.min(1, (t - .18) / .004) * .22 + hp(s, 'h', rnd(), .3) * Math.exp(-(t - .18) * 25) * .4 : 0) + (t > .3 ? sat(thump(s, 'p', t - .3, 110, 45, 16, .1) * 1.2) : 0)),
   };
 }
 // 공간감: 짧은 잔향 하나를 모든 효과음이 함께 쓴다(노드 1개)
@@ -789,7 +807,7 @@ function warmSounds() {
 let voices = 0;
 // 겹쳐도 예쁘게: 음이 있는 소리는 모두 A장조 음으로 맞추고, 음높이를 흔들지 않으며,
 // 시전음은 한 번에 하나(새 시전이 오면 앞의 것을 부드럽게 줄임), 동시에 많이 날수록 하나하나 작게.
-const TONAL = new Set(['potion', 'scroll', 'voiceAh', 'voiceUt', 'voiceKya', 'holy', 'cold', 'crit', 'castHoly', 'castCold', 'castFire', 'castElec', 'castWind', 'castDark']);
+const TONAL = new Set(['potion', 'scroll', 'voiceAh', 'voiceUt', 'voiceIta', 'voiceKya', 'round', 'kill', 'holy', 'cold', 'crit', 'castHoly', 'castCold', 'castFire', 'castElec', 'castWind', 'castDark']);
 let castVoice = null;
 function playBuf(name, vol = .8, rate = 1) {
   if (!soundEnabled || !audio || audio.state !== 'running') return;
@@ -823,6 +841,9 @@ function playSfx(name, opts = {}) {
   if (now - (lastSfx.get(name) ?? -1) < .04) return;
   lastSfx.set(name, now);
   const t = now + (opts.delay || 0);
+  // 예전 합성음 대신 새 버퍼 소리(라그풍)로 낸다. 타격·시전·피격은 화면 이벤트에서 따로 낸다.
+  if (['swing', 'thud', 'kill', 'round'].includes(name)) { setTimeout(() => playBuf(name, name === 'round' ? .5 : .6), (opts.delay || 0) * 1000); return; }
+  if (['cast', 'hit', 'boom', 'crit', 'hurt'].includes(name)) return;
   switch (name) {
     case 'swing': hiss('bandpass', 600, 3000, 1.1, t, .18, .3); break;
     case 'cast':
@@ -986,10 +1007,11 @@ function onEvent(event) {
     const attacker = enemies.get(event.attackerId) || aliveEnemies()[0];
     const land = () => {
       damageAt(heroArt, event.amount, event.critical, 'taken'); if (event.critical) shake(8);
-      playBuf('hitHeavy', .45);
+      playBuf('monsterHit', .7);
       // 피격 목소리: 세게 맞거나 체력이 적으면 '꺄앗', 아니면 '앗'/'읏'
       const low = heroWounded;
-      playBuf(event.critical || low ? 'voiceKya' : Math.random() < .5 ? 'voiceAh' : 'voiceUt', .55);
+      const vs = ['voiceAh', 'voiceUt', 'voiceIta'];
+      playBuf(event.critical || low ? 'voiceKya' : vs[Math.floor(Math.random() * vs.length)], .5);
     };
     if (attacker) charge(attacker, land); else { heroHurt(); land(); }
     setText(logLine, `피격 · ${fmt(event.amount)} 피해`);
