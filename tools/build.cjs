@@ -25,7 +25,22 @@ for (const name of ['explosion','hitspark','slash','fireball','magiccircle','dus
   const file = `assets/generated/fx-${name}.webp`;
   if (fs.existsSync(path.join(root, file))) fx[name] = data(file);
 }
-const js = read('src/ui/app.js').replace('__HVS_FX__', JSON.stringify(fx));
+// 효과음 묶음: assets/sounds/<묶음>/<소리이름>.wav|mp3|ogg|m4a + pack.json(이름·음량). 파일만 바꿔 넣고 빌드하면 교체된다.
+const audioMime = p => p.endsWith('.mp3') ? 'audio/mpeg' : p.endsWith('.ogg') ? 'audio/ogg' : p.endsWith('.m4a') ? 'audio/mp4' : 'audio/wav';
+const sounds = {};
+const soundRoot = path.join(root, 'assets/sounds');
+if (fs.existsSync(soundRoot)) for (const pack of fs.readdirSync(soundRoot).sort()) {
+  const dir = path.join(soundRoot, pack);
+  if (!fs.statSync(dir).isDirectory()) continue;
+  const meta = fs.existsSync(path.join(dir, 'pack.json')) ? JSON.parse(fs.readFileSync(path.join(dir, 'pack.json'), 'utf8')) : {};
+  const files = {};
+  for (const f of fs.readdirSync(dir).sort()) {
+    const m = /^(.+)\.(wav|mp3|ogg|m4a)$/i.exec(f);
+    if (m) files[m[1]] = `data:${audioMime(f.toLowerCase())};base64,${fs.readFileSync(path.join(dir, f)).toString('base64')}`;
+  }
+  if (Object.keys(files).length) sounds[pack] = { label: meta.label || pack, volume: meta.volume || {}, files };
+}
+const js = read('src/ui/app.js').replace('__HVS_FX__', JSON.stringify(fx)).replace('__HVS_SOUNDS__', JSON.stringify(sounds));
 const portrait = data('assets/placeholders/monster-portrait-pixel-tall.svg');
 const silhouette = data('assets/placeholders/monster-shadow-walk-2f.svg');
 html = html.replace('<link rel="stylesheet" href="style.css">', `<style>\n${css}\n</style>`)
@@ -33,10 +48,24 @@ html = html.replace('<link rel="stylesheet" href="style.css">', `<style>\n${css}
   .replaceAll('../assets/placeholders/monster-shadow-walk-2f.svg', silhouette)
   .replace('<script src="app.js" defer></script>', `<script>\n${js}\n</script>`)
   .replace('</body>', `<script>document.addEventListener('keydown',event=>{if(event.key==='Escape')parent.postMessage({type:'hv-side-scroll-test:close'},'*')});</script>\n</body>`);
+// 캐릭터 그림은 직업별 파일로 나눠 dist/packs/hero/<스타일>/<직업>.json 에 쓴다(스크립트는 필요한 것만 받아 씀)
+const crypto = require('node:crypto');
+const heroIndex = {};
+for (const st of ['mob','hanrorong','subculture']) {
+  const pack = JSON.parse(read(`assets/characters/packs/${st}.json`));
+  heroIndex[st] = {};
+  const dir = path.join(root, 'dist', 'packs', 'hero', st);
+  fs.mkdirSync(dir, { recursive: true });
+  for (const [job, frames] of Object.entries(pack)) {
+    const body = JSON.stringify(frames);
+    fs.writeFileSync(path.join(dir, `${job}.json`), body);
+    heroIndex[st][job] = { n: frames.length, h: crypto.createHash('sha1').update(body).digest('hex').slice(0, 10), kb: Math.round(Buffer.byteLength(body) / 1024) };
+  }
+}
 const source = read('src/HentaiVerse-Side-Scroll.user.js');
 const built = source
   .replace('__HVS_UI_DOCUMENT__', JSON.stringify(html))
-  .replace('__HVS_HERO_PACKS__', JSON.stringify(Object.fromEntries(['mob','hanrorong','subculture'].map(k => [k, JSON.parse(read(`assets/characters/packs/${k}.json`))]))))
+  .replace('__HVS_HERO_INDEX__', JSON.stringify(heroIndex))
   .replace('__HVS_HERO_SIZE__', JSON.stringify(JSON.parse(read('assets/characters/packs/subculture-sizes.json'))))
   .replace('__HVS_MONSTER_PORTRAITS__', JSON.stringify({ordinary,elite:{}}))
   .replace('__HVS_NAMED__', JSON.stringify((() => {

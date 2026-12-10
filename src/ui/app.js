@@ -12,7 +12,9 @@ const banner = $('#banner');
 const logLine = $('#log-line');
 const result = $('#result');
 const assets = new Map();
-const FX = (() => { try { return __HVS_FX__; } catch { return {}; } })();  // 빌드 때 이펙트 이미지가 들어간다
+const FX = (() => { try { return __HVS_FX__; } catch { return {}; } })();
+// 효과음 묶음(v1 기본 합성, v2 Gemini …): assets/sounds/<묶음>/ 의 파일이 빌드 때 들어간다
+const SOUND_PACKS = (() => { try { return __HVS_SOUNDS__; } catch { return {}; } })();  // 빌드 때 이펙트 이미지가 들어간다
 const enemies = new Map();
 let lastRound = 0;
 let resultDismissedFor = '';
@@ -407,6 +409,8 @@ function applyState(state) {
   }
   soundEnabled = state.soundEnabled !== false;
   applyQuality(state.quality);
+  if (state.soundPack) setSoundPack(state.soundPack);
+  if (state.res) renderRes(state.res);
   updateSoundHint();
   updateHeroLevel(state.player?.level);
   const spiritActive = Boolean(state.commands?.find(c => c.key === 'spirit')?.active || state.buffs?.some(b => /spirit|스피릿/i.test(b.name || '')));
@@ -756,6 +760,7 @@ function unlockAudio() {
   if (!audio || audio.state === 'closed') audio = new Ctx();
   if (audio.state === 'suspended') audio.resume().then(updateSoundHint).catch(() => {});
   updateSoundHint();
+  warmPack();
 }
 setTimeout(warmSounds, 400); // 화면이 열리면 쉬는 시간에 효과음 데이터를 하나씩 만든다
 function updateSoundHint() {
@@ -946,7 +951,33 @@ function reverb() {
 // 소리는 처음 쓸 때 하나씩 만들고, 남은 것은 쉬는 시간에 하나씩 미리 만든다(라운드 시작 순간 렉 방지)
 const pcm = {};
 const predecoded = new Map();
+// ── 효과음 묶음: 선택한 묶음에 그 이름의 파일이 있으면 파일 소리, 없으면 코드 합성음 ──
+let soundPack = SOUND_PACKS.v2 ? 'v2' : 'v1';
+const packBufs = new Map();      // '묶음:이름' → AudioBuffer
+const packLoading = new Set();
+function packFile(name) { return SOUND_PACKS[soundPack]?.files?.[name]; }
+function loadPackSound(name) {
+  const url = packFile(name), key = `${soundPack}:${name}`;
+  if (!url || !audio || packBufs.has(key) || packLoading.has(key)) return;
+  packLoading.add(key);
+  const b64 = url.slice(url.indexOf(',') + 1), bin = atob(b64), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  audio.decodeAudioData(bytes.buffer).then(buf => packBufs.set(key, buf)).catch(() => {}).finally(() => packLoading.delete(key));
+}
+function warmPack() { if (audio) Object.keys(SOUND_PACKS[soundPack]?.files || {}).forEach(loadPackSound); }
+function setSoundPack(id) {
+  if (!SOUND_PACKS[id] || id === soundPack) return;
+  soundPack = id; warmPack();
+  const sel = $('#sound-pack'); if (sel && sel.value !== id) sel.value = id;
+}
+function packVolume(name) { const v = SOUND_PACKS[soundPack]?.volume?.[name]; return typeof v === 'number' ? v : 1; }
 function sound(name) {
+  if (packFile(name)) {
+    const buf = packBufs.get(`${soundPack}:${name}`);
+    if (buf) return buf;
+    loadPackSound(name);
+    if (soundPack !== 'v1') return null;     // 다른 묶음은 풀리기 전엔 조용히(합성음이 섞여 나오지 않게)
+  }
   if (!recipes) buildBank();
   if (!bank) bank = {};
   if (!bank[name]) {
@@ -979,7 +1010,7 @@ function playBuf(name, vol = .8, rate = 1) {
   if (isCast && castVoice) { try { castVoice.g.gain.cancelScheduledValues(now); castVoice.g.gain.setTargetAtTime(0, now, .04); castVoice.src.stop(now + .2); } catch (_) {} }
   const src = audio.createBufferSource(), g = audio.createGain();
   src.buffer = buf; src.playbackRate.value = name.startsWith('voice') ? rate * (.97 + Math.random() * .06) : TONAL.has(name) ? rate : rate * (.96 + Math.random() * .08);
-  g.gain.value = vol / Math.sqrt(1 + voices * .35);
+  g.gain.value = vol * packVolume(name) / Math.sqrt(1 + voices * .35);
   src.connect(g); g.connect(master()); g.connect(reverb()); voices++;
   src.onended = () => { voices--; g.disconnect(); if (castVoice?.src === src) castVoice = null; };
   if (isCast) castVoice = { src, g };
@@ -1029,6 +1060,7 @@ function playSfx(name, opts = {}) {
     case 'thud': tone('sine', 180, 40, t, .22, .6); hiss('lowpass', 1800, 300, .6, t, .12, .4); break;
     case 'round': [523, 659, 784, 1047].forEach((f, k) => tone('square', f, f, t + k * .07, .12, .07)); break;
     case 'gem':
+      if (packFile('gem')) { playBuf('gem', opts.heavy ? .7 : .55, opts.heavy ? .9 : 1); break; }
       tone('sine', opts.heavy ? 1397 : 1175, opts.heavy ? 1760 : 1568, t, .13, .14);
       tone('triangle', opts.heavy ? 2093 : 1976, opts.heavy ? 2093 : 1976, t + .045, .17, .11); break;
   }
@@ -1475,3 +1507,45 @@ document.querySelectorAll('.act[data-cmd="defend"],.act[data-cmd="focus"],.act[d
   const p = centerOf(heroArt, .5, .6);
   spawn(`fx-self-ring fx-self-ring--${b.dataset.cmd}`, '', p.x, p.y, 420).style.setProperty('--s', `${Math.max(120, heroArt.getBoundingClientRect().width * .7)}px`);
 }));
+
+// 설정: 효과음 묶음 고르기(v1 기본 합성 / v2 Gemini …)
+(function soundPackSelect() {
+  const sel = $('#sound-pack');
+  if (!sel) return;
+  for (const [id, p] of Object.entries(SOUND_PACKS)) { const o = document.createElement('option'); o.value = id; o.textContent = p.label || id; sel.append(o); }
+  sel.value = soundPack;
+  sel.addEventListener('change', () => {
+    setSoundPack(sel.value); unlockAudio();
+    parent.postMessage({ type:'hv-side-scroll:setting', key:'soundPack', value:sel.value }, '*');
+    setTimeout(() => playBuf('hit', .7), 150);   // 바꾼 소리를 바로 들려준다
+  });
+})();
+
+// ── 설정: 리소스 관리(메인·부클래스만 남기기 / 초기화). 실수 방지를 위해 버튼은 두 번 눌러야 실행 ──
+let resSig = '', resArmed = '', resArmTimer;
+function renderRes(r) {
+  const sig = JSON.stringify(r);
+  if (sig === resSig) return;
+  resSig = sig;
+  const main = $('#res-main'), sub = $('#res-sub');
+  if (main && !main.options.length) {
+    for (const j of r.jobs) { main.append(new Option(j.label, j.id)); }
+    sub.append(new Option('없음', ''));
+    for (const j of r.jobs) { sub.append(new Option(j.label, j.id)); }
+    main.value = r.main || r.jobs[0].id; sub.value = r.sub || '';
+  }
+  if (r.main && document.activeElement !== main) main.value = r.main;
+  if (document.activeElement !== sub) sub.value = r.sub || (r.main ? '' : sub.value);
+  const kept = r.main ? `지금: ${r.jobs.find(j => j.id === r.main)?.label || r.main}${r.sub ? ' + ' + (r.jobs.find(j => j.id === r.sub)?.label || r.sub) : ''}만 남김` : '지금: 전체 직업 사용';
+  setText($('#res-status'), r.busy || `${kept} · 저장된 그림 ${r.count}/${r.total}개 (${r.mb}MB)`);
+  $('#res-box')?.classList.toggle('is-busy', !!r.busy);
+}
+function resArm(btn, label, run) {
+  if (resArmed === btn.id) { clearTimeout(resArmTimer); resArmed = ''; btn.textContent = label; run(); return; }
+  resArmed = btn.id; btn.textContent = '한 번 더 누르면 실행';
+  clearTimeout(resArmTimer); resArmTimer = setTimeout(() => { resArmed = ''; btn.textContent = label; }, 3000);
+}
+$('#res-keep')?.addEventListener('click', e => resArm(e.currentTarget, '2직업만 남기기', () =>
+  parent.postMessage({ type:'hv-side-scroll:res-keep', main:$('#res-main').value, sub:$('#res-sub').value }, '*')));
+$('#res-reset')?.addEventListener('click', e => resArm(e.currentTarget, '초기화(전부 다시 받기)', () =>
+  parent.postMessage({ type:'hv-side-scroll:res-reset' }, '*')));

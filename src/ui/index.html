@@ -56,6 +56,15 @@
         <h3>설정</h3>
         <label>몬스터 크기 <b id="monster-scale-text">100%</b><input type="range" id="monster-scale" min="50" max="300" step="10" value="100"></label>
         <label>캐릭터 크기 <b id="hero-scale-text">100%</b><input type="range" id="hero-scale" min="50" max="200" step="10" value="100"></label>
+        <div class="res-box" id="res-box">
+          <b class="res-title">⚠ 리소스 관리 · 직업 정리</b>
+          <small>메인·부클래스 그림만 남기고 나머지 직업 그림을 지워 가볍게 합니다. 지운 직업이 나와야 할 때는 메인 직업으로 보여요. 초기화하면 전부 다시 받아 원래대로 돌아갑니다.</small>
+          <label>메인 <select id="res-main"></select></label>
+          <label>부클래스 <select id="res-sub"></select></label>
+          <div class="res-actions"><button type="button" id="res-keep">2직업만 남기기</button><button type="button" id="res-reset">초기화(전부 다시 받기)</button></div>
+          <div class="res-status" id="res-status"></div>
+        </div>
+        <label class="sound-pack-set">효과음 <select id="sound-pack"></select></label>
         <div class="quality-set"><b>그래픽</b><div class="seg" id="quality-seg"><button type="button" data-q="performance">성능</button><button type="button" data-q="quality">품질</button></div><small>품질(기본): 숨쉬기·대기 동작·발광까지 모두. 성능: 움직이는 장식 효과를 줄여 가볍게.</small></div>
         <div class="voice-set">
           <b>내 소리 파일 (피격·포션)</b>
