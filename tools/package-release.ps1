@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $dist = Join-Path $root 'dist'
-$version = '0.14.0'
+$version = '0.14.2'
 $zipPath = Join-Path $dist "핸버스 횡스크롤 $version 배포.zip"
 $stage = Join-Path $env:TEMP ("hvs-release-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage | Out-Null

@@ -129,8 +129,14 @@ function updateEnemy(el, monster, size, rank, total) {
   el.classList.toggle('enemy--warn', hp !== null && hp <= 50 && hp > 30);
   el.classList.toggle('enemy--crit', hp !== null && hp <= 30);
   const dead = isDead(monster);
-  if (dead && !el.classList.contains('dead') && !el._dying) deathSequence(el, isNamed(monster));
-  else if (!dead && !el._dying) el.classList.remove('dead');
+  el._deadNow = dead;
+  // 쓰러짐은 0.35초 뒤에도 그대로일 때만 연출한다(순간적인 오판으로 몬스터가 사라졌다 돌아오는 것 방지)
+  if (dead && !el.classList.contains('dead') && !el._dying && !el._deathTimer) {
+    el._deathTimer = setTimeout(() => { el._deathTimer = 0; if (el._deadNow && !el._dying && !el.classList.contains('dead')) deathSequence(el, isNamed(monster)); }, 350);
+  } else if (!dead) {
+    if (el._deathTimer) { clearTimeout(el._deathTimer); el._deathTimer = 0; }
+    if (el.classList.contains('dead') || el._dying) reviveEnemy(el);
+  }
 }
 
 function renderMonsters(monsters) {
@@ -146,34 +152,45 @@ function renderMonsters(monsters) {
   });
 }
 
+// 쓰러짐으로 잘못 읽혔다가 살아 있는 것으로 돌아오면 그림을 원래대로 되돌린다
+function reviveEnemy(el) {
+  el._dying = false;
+  el.classList.remove('dead', 'dying');
+  const sprite = el.querySelector('.enemy-sprite');
+  sprite?.getAnimations().forEach(a => a.cancel());
+  const img = el.querySelector('.enemy-art');
+  if (img) img.style.visibility = '';
+}
+
 // 처치 연출: 멈칫(히트스톱) → 하얗게 번쩍 → 붉게 튕겨 올라감 → 화면 흔들림·섬광 → 가루로 폭발
 function deathSequence(el, named) {
   el._dying = true;
   el.classList.add('dying');
   const sprite = el.querySelector('.enemy-sprite');
-  const dur = named ? 760 : 560;
+  const dur = named ? 620 : 480;
   const anim = sprite.animate([
     { transform: 'none', filter: 'brightness(4) saturate(0)' },
-    { transform: 'translate(-4px,2px) scale(1.04,.96)', filter: 'brightness(4) saturate(0)', offset: .22 },
-    { transform: 'translate(26px,-48px) rotate(14deg) scale(1.06)', filter: 'brightness(1.5) sepia(1) saturate(7) hue-rotate(-35deg)', offset: .62 },
-    { transform: 'translate(34px,-36px) rotate(20deg) scale(1.1)', filter: 'brightness(2.6) sepia(1) saturate(4) hue-rotate(-20deg)' },
+    { transform: 'translate(-3px,1px)', filter: 'brightness(3) saturate(0)', offset: .22 },
+    { transform: 'translate(14px,-18px) rotate(7deg)', filter: 'brightness(1.4) sepia(1) saturate(6) hue-rotate(-35deg)', offset: .62 },
+    { transform: 'translate(18px,-12px) rotate(10deg)', filter: 'brightness(2) sepia(1) saturate(4) hue-rotate(-20deg)' },
   ], { duration: dur, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
   playSfx('thud');
   setTimeout(() => shake(named ? 5 : 3), dur * .22);
   anim.onfinish = () => {
+    if (!el._deadNow) { reviveEnemy(el); return; }
     const box = el.getBoundingClientRect(), host = stage.getBoundingClientRect();
     const cx = box.left - host.left + box.width / 2, cy = box.top - host.top + box.height * .45;
     disintegrate(el, named);
     el.classList.add('dead');
     el._dying = false;
-    shake(named ? 16 : 10);
+    shake(named ? 9 : 6);
     playSfx('kill');
     const flash = spawn('death-flash' + (named ? ' death-flash--named' : ''), '', 0, 0, 700);
     const wave = spawn('death-wave' + (named ? ' death-wave--named' : ''), '', cx, cy, 900);
-    wave.style.setProperty('--size', `${Math.max(box.width, box.height) * (named ? 2.6 : 1.9)}px`);
-    for (let i = 0; i < (named ? 22 : 12); i++) {
+    wave.style.setProperty('--size', `${Math.min(420, Math.max(box.width, box.height) * (named ? 1.3 : 1.1))}px`);
+    for (let i = 0; i < (named ? 12 : 7); i++) {
       const s = spawn('death-ember', '', cx, cy, 1300);
-      const ang = Math.random() * Math.PI * 2, dist = 80 + Math.random() * (named ? 260 : 170);
+      const ang = Math.random() * Math.PI * 2, dist = 40 + Math.random() * (named ? 120 : 80);
       s.style.setProperty('--dx', `${Math.cos(ang) * dist}px`); s.style.setProperty('--dy', `${Math.sin(ang) * dist - 60}px`);
       s.style.animationDelay = `${Math.random() * .08}s`;
     }
@@ -201,15 +218,15 @@ function disintegrate(el, named = false) {
   for (let y = 0; y < H; y += cell) for (let x = 0; x < W; x += cell) {
     const i = ((y + (cell >> 1)) * W + (x + (cell >> 1))) * 4;
     if (data[i + 3] > 90) parts.push({ x, y, c: `rgb(${data[i]},${data[i + 1]},${data[i + 2]})`,
-      vx: (named ? 60 : 40) + Math.random() * (named ? 220 : 150), vy: -(30 + Math.random() * (named ? 180 : 120)), d: (1 - y / H) * .25 + (x / W) * .35 + Math.random() * .15 });
+      vx: 20 + Math.random() * (named ? 90 : 70), vy: -(15 + Math.random() * (named ? 80 : 60)), d: (1 - y / H) * .25 + (x / W) * .35 + Math.random() * .15 });
   }
   const cv = document.createElement('canvas');
-  const pad = named ? 340 : 240;
+  const pad = named ? 160 : 120;
   cv.width = W + pad * 2; cv.height = H + pad * 2;
   Object.assign(cv.style, { position: 'absolute', left: `${box.left - host.left - pad}px`, top: `${box.top - host.top - pad}px`, pointerEvents: 'none', zIndex: 7 });
   fx.append(cv);
   img.style.visibility = 'hidden';
-  if (FX.dust) { const holder = spawn('impact', '', box.left - host.left + W / 2, box.top - host.top + H * .55, 1400); fxImage(holder, FX.dust, Math.max(W, H) * 1.3, 'fx-dust', 120); }
+  if (FX.dust) { const holder = spawn('impact', '', box.left - host.left + W / 2, box.top - host.top + H * .55, 1400); fxImage(holder, FX.dust, Math.min(360, Math.max(W, H) * .8), 'fx-dust', 120); }
   const ctx = cv.getContext('2d');
   const t0 = performance.now(), life = named ? 2 : 1.6;
   (function frame(now) {

@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.14.0
+// @version      0.14.2
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -124,6 +124,18 @@
     const op = Number.parseFloat(card.style.opacity);
     return hp === null && op > 0 && op < .6;
   }
+  // 일반 몬스터 그림: 크기별 출현 확률 소형 35% · 중형 60% · 대형 5% (같은 몬스터는 항상 같은 그림)
+  const ORDINARY_POOLS = (() => {
+    const pools = { S:[], M:[], L:[] };
+    for (const k of ORDINARY_KEYS) (pools[NAMED.gmeta?.[k]?.size] || pools.M).push(k);
+    return pools;
+  })();
+  function pickOrdinary(seed) {
+    const roll = stableHash(`${seed}:size`) % 100;
+    let pool = roll < 35 ? ORDINARY_POOLS.S : roll < 95 ? ORDINARY_POOLS.M : ORDINARY_POOLS.L;
+    if (!pool.length) pool = ORDINARY_KEYS;
+    return pool[stableHash(seed) % pool.length];
+  }
   function stableHash(text) {
     let hash = 2166136261;
     for (let i = 0; i < text.length; i++) { hash ^= text.charCodeAt(i); hash = Math.imul(hash, 16777619); }
@@ -136,7 +148,7 @@
     if (!ORDINARY_KEYS.length) return { key:'', rarity, card:'' };
     // 네임드도 같은 스프라이트 세트를 쓰고, 화면에서 금색 오라와 큰 크기로 구분한다
     const seed = Number.isFinite(mid) ? String(mid) : String(name || '').toLowerCase();
-    const ordinary = ORDINARY_KEYS[stableHash(seed) % ORDINARY_KEYS.length];
+    const ordinary = pickOrdinary(seed);
     if (systemKey && NAMED.art[systemKey]) {
       const meta = NAMED.meta[systemKey] || {};
       return { key:`named:${systemKey}`, rarity, card: NAMED.icon[systemKey] ? `named-icon:${systemKey}` : `card-elite:${systemKey}`, sizeClass: meta.size || 'M', aspect: meta.aspect || 1 };
