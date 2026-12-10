@@ -652,51 +652,67 @@ function buildBank() {
   const hp = (st, k, x, c) => x - lp(st, k, x, c);
   const thump = (s, k, t, f0, f1, rate, dec) => sweep(s, k, f1 + (f0 - f1) * Math.exp(-t * rate), t) * env(t, .002, dec);
   const crack = (s, k, t, cut, dec) => lp(s, k, rnd(), cut) * env(t, .0005, dec);
+  // 라그나로크 마법사 계열 느낌(새로 만든 소리): 시전할 때 '우웅~' 올라가는 영창 + 속성 소리
+  const chant = (s, t, len, f0, f1) => (sweep(s, 'c1', f0 + (f1 - f0) * Math.min(1, t / len), t) * .6 + sweep(s, 'c2', (f0 + (f1 - f0) * Math.min(1, t / len)) * 1.5, t) * .3) * (.75 + .25 * Math.sin(t * 2 * Math.PI * 9)) * Math.min(1, t / .1) * Math.exp(-Math.max(0, t - len) * 9);
   recipes = {
     // 물리: 고기 때리는 듯한 둔탁한 타격
     hit: () => makeBuf(.2, (t, s) => sat(crack(s, 'n', t, .35, .012) * 1.6 + thump(s, 'p', t, 150, 48, 30, .07) * 1.3 + thump(s, 'q', t, 320, 140, 40, .025) * .35)),
     hitHeavy: () => makeBuf(.26, (t, s) => sat(crack(s, 'n', t, .25, .018) * 1.8 + thump(s, 'p', t, 120, 40, 22, .1) * 1.5)),
     // 크리티컬: 묵직한 저음 + 짧은 금속성 '캉'(낮은 음, 금방 사라짐)
-    crit: () => makeBuf(.45, (t, s) => sat(crack(s, 'n', t, .4, .02) * 1.8 + thump(s, 'p', t, 110, 36, 14, .16) * 1.7 + (sweep(s, 'a', 740, t) * .5 + sweep(s, 'b', 1110, t) * .3 + sweep(s, 'c', 1630, t) * .2) * env(t, .002, .05) * .45)),
+    // 크리티컬: 날카로운 금속 '카캉' + 묵직한 쿵(검사·도적 크리 느낌)
+    crit: () => makeBuf(.5, (t, s) => sat(crack(s, 'n', t, .5, .015) * 1.6 + thump(s, 'p', t, 120, 40, 16, .12) * 1.5) + (sweep(s, 'a', 1480, t) + sweep(s, 'b', 2217, t) * .7 + sweep(s, 'c', 3520, t) * .35) * env(t, .001, .07) * .5 + (t > .045 ? (sweep(s, 'd', 1661, t) + sweep(s, 'e', 2490, t) * .6) * env(t - .045, .001, .06) * .4 : 0)),
     // 불: '퍼엉' 폭발
-    fire: () => makeBuf(.38, (t, s) => sat(lp(s, 'l', rnd(), .06 + .3 * Math.exp(-t * 14)) * env(t, .003, .12) * 3 + thump(s, 'p', t, 90, 35, 12, .12) * 1.2)),
+    // 불(파이어 볼트풍): '화악' 불꽃이 터지며 타닥
+    fire: () => makeBuf(.5, (t, s) => sat(lp(s, 'l', rnd(), .08 + .4 * Math.exp(-t * 10)) * env(t, .004, .14) * 3 + thump(s, 'p', t, 110, 40, 14, .1) * 1.1 + (Math.random() < .012 * Math.exp(-t * 4) ? rnd() * 1.5 : 0))),
     // 얼음: '쩍' 깨지는 소리 + 둔탁한 몸통
-    cold: () => makeBuf(.3, (t, s) => sat(hp(s, 'h', rnd(), .2) * env(t, .0005, .02) * 1.2 * (Math.random() < .6 ? 1 : .3) + thump(s, 'p', t, 180, 60, 30, .06) * 1 + sweep(s, 'a', 1240, t) * env(t, .002, .03) * .15)),
+    // 얼음(프로스트 다이버풍): '쩡' 얼어붙는 유리 소리 + 부서지는 결정
+    cold: () => makeBuf(.5, (t, s) => sat(hp(s, 'h', rnd(), .3) * env(t, .0005, .025) * 1.1 + thump(s, 'p', t, 200, 80, 30, .05) * .8) + (sweep(s, 'a', 2093, t) + sweep(s, 'b', 3136 * 1.01, t) * .6 + sweep(s, 'c', 4186, t) * .3) * env(t, .001, .12) * .3 + (t > .08 && Math.random() < .03 * Math.exp(-(t - .08) * 8) ? rnd() * .8 : 0)),
     // 전기: '파직'
-    elec: () => makeBuf(.28, (t, s) => sat(lp(s, 'l', rnd(), .5) * env(t, .001, .07) * (Math.random() < .35 ? 1.6 : .15) + thump(s, 'p', t, 140, 50, 30, .05) * .9)),
+    // 전기(라이트닝 볼트풍): '빠지직-쾅' 번개 꽂힘
+    elec: () => makeBuf(.45, (t, s) => sat(hp(s, 'h', rnd(), .3) * (Math.random() < .5 - t ? 1.4 : .1) * env(t, .001, .12) + lp(s, 'l', rnd(), .1) * env(t, .002, .15) * 2 + thump(s, 'p', t, 100, 35, 12, .12) * 1.2)),
     // 바람: '휙' 베는 바람
-    wind: () => makeBuf(.3, (t, s) => lp(s, 'l', hp(s, 'h', rnd(), .05), .1 + .3 * Math.sin(Math.PI * Math.min(1, t / .18))) * Math.sin(Math.PI * Math.min(1, t / .22)) * 2.2 + thump(s, 'p', t, 130, 50, 30, .04) * .7),
+    // 바람(칼바람풍): '쉭-' 날카롭게 베고 지나감
+    wind: () => makeBuf(.35, (t, s) => hp(s, 'h', lp(s, 'l', rnd(), .2 + .5 * Math.sin(Math.PI * Math.min(1, t / .2))), .15) * Math.sin(Math.PI * Math.min(1, t / .25)) * 2 + thump(s, 'p', t, 150, 60, 30, .04) * .6),
     // 신성: 둔탁한 타격 + 낮고 부드러운 종소리
     // 신성 타격: 부드러운 '팅' 종소리 + 가벼운 몸통
-    holy: () => makeBuf(.55, (t, s) => sat(crack(s, 'n', t, .25, .008) * .6 + thump(s, 'p', t, 130, 55, 28, .05) * .8) + (sweep(s, 'a', 1568, t) + sweep(s, 'b', 2093, t) * .5 + sweep(s, 'c', 3136, t) * .2) * Math.min(1, t / .004) * Math.exp(-t * 7) * .35),
+    // 신성 타격: 빛이 꽂히는 '촤앙' — 위로 쓸리는 밝은 바람 + 맑은 종 + 가벼운 몸통
+    holy: () => makeBuf(.6, (t, s) => sat(hp(s, 'h', lp(s, 'l', rnd(), .15 + .5 * Math.min(1, t / .08)), .2) * env(t, .01, .06) * 1.2 + thump(s, 'p', t, 140, 60, 26, .05) * .7) + (sweep(s, 'a', 1760, t) + sweep(s, 'b', 2637, t) * .5 + sweep(s, 'c', 3520, t) * .2) * Math.min(1, t / .004) * Math.exp(-t * 6) * .3),
     // 암흑: 깊은 '쿠웅'
-    dark: () => makeBuf(.45, (t, s) => sat(thump(s, 'p', t, 80, 30, 8, .2) * 1.6 + lp(s, 'l', rnd(), .03) * env(t, .002, .1) * 3)),
+    // 암흑(소울 스트라이크·네이팜 비트풍): '우웅-퍽' 영혼이 꽂히는 으스스한 소리
+    dark: () => makeBuf(.55, (t, s) => sat(thump(s, 'p', t, 90, 32, 10, .16) * 1.4 + lp(s, 'l', rnd(), .04) * env(t, .002, .08) * 2.2) + sweep(s, 'g', 330 * (1 - .4 * t) * (1 + .02 * Math.sin(t * 60)), t) * env(t, .02, .2) * .35),
     // 시전음: 기를 모으는 '우웅~' 결에 속성 색만 다르게 (고음 비프 없음)
-    castFire: () => makeBuf(.6, (t, s) => sat(lp(s, 'l', rnd(), .02 + .12 * t) * Math.min(1, t / .3) * Math.exp(-Math.max(0, t - .35) * 10) * 3 + sweep(s, 'p', 70 + 60 * t, t) * .35 * Math.min(1, t / .2) * Math.exp(-Math.max(0, t - .4) * 10))),
-    castCold: () => makeBuf(.6, (t, s) => lp(s, 'l', hp(s, 'h', rnd(), .1), .25) * Math.min(1, t / .25) * Math.exp(-Math.max(0, t - .3) * 9) * 1.6 + (sweep(s, 'a', 392, t) + sweep(s, 'b', 587, t) * .6) * Math.min(1, t / .2) * Math.exp(-Math.max(0, t - .3) * 8) * .25),
-    castElec: () => makeBuf(.55, (t, s) => sat(lp(s, 'l', rnd(), .4) * (Math.random() < .2 + .3 * t ? 1 : .1) * Math.min(1, t / .25) * Math.exp(-Math.max(0, t - .35) * 10) * 1.4 + sweep(s, 'p', 60 + 50 * t, t) * .3 * Math.exp(-Math.max(0, t - .4) * 10))),
-    castWind: () => makeBuf(.6, (t, s) => lp(s, 'l', rnd(), .02 + .12 * Math.sin(Math.PI * t / .6)) * Math.sin(Math.PI * t / .6) * 3),
+    castFire: () => makeBuf(.75, (t, s) => chant(s, t, .45, 160, 330) * .55 + sat(lp(s, 'l', rnd(), .03 + .15 * Math.min(1, t / .5)) * Math.min(1, t / .35) * Math.exp(-Math.max(0, t - .45) * 9) * 2.2)),
+    castCold: () => makeBuf(.75, (t, s) => chant(s, t, .45, 220, 440) * .5 + [1568, 2093, 2637, 3136].reduce((v, f, k) => v + (t > .1 + k * .07 ? sweep(s, 'k' + k, f, t) * Math.exp(-(t - .1 - k * .07) * 8) : 0), 0) * .14 + hp(s, 'h', rnd(), .2) * Math.min(1, t / .3) * Math.exp(-Math.max(0, t - .45) * 9) * .25),
+    castElec: () => makeBuf(.7, (t, s) => chant(s, t, .45, 180, 380) * .5 + sat(hp(s, 'h', rnd(), .3) * (Math.random() < .08 + .4 * Math.min(1, t / .45) ? 1 : 0) * Math.exp(-Math.max(0, t - .45) * 10) * .8)),
+    castWind: () => makeBuf(.75, (t, s) => chant(s, t, .45, 200, 360) * .45 + lp(s, 'l', rnd(), .03 + .15 * Math.sin(Math.PI * Math.min(1, t / .7))) * Math.sin(Math.PI * Math.min(1, t / .7)) * 2.2),
     // 성녀(신성) 시전: 위로 올라가는 맑은 종소리 '뾰로롱' + 은은한 화음 바탕
     // 성녀(신성) 시전: 낮은 오르간 화음 + 은은한 합창 숨결 + 멀리서 울리는 성당 종(중후하고 성스럽게)
+    // 성녀(신성) 시전: 라그나로크 프리스트풍(새로 만든 소리) — 천사 합창 "아~" 화음 + 하프처럼 올라가는 반짝임 + 따뜻한 종
     castHoly: () => {
-      const F = [131, 196, 262, 330, 392], G = [1, .8, .7, .45, .35], ph = new Float64Array(15), bp = new Float64Array(4), BF = [262, 524.5, 311, 786], BG = [1, .6, .4, .25];
-      const w = 2 * Math.PI / SR;
-      return makeBuf(1.6, (t, s) => {
-        const att = Math.min(1, t / .12), rel = Math.exp(-Math.max(0, t - .75) * 3.2);
-        const vib = 1 + .003 * Math.sin(t * 31.4);
-        let organ = 0;
-        for (let k = 0; k < 5; k++) {
-          ph[k] += w * F[k] * vib; ph[k + 5] += w * F[k] * 2 * vib; ph[k + 10] += w * F[k] * 3;
-          organ += G[k] * (Math.sin(ph[k]) + .35 * Math.sin(ph[k + 5]) + .12 * Math.sin(ph[k + 10]));
+      const w = 1 / SR, chord = [220, 277.2, 329.6, 440], ph = new Float64Array(8);
+      // 모음 '아' 공명(800Hz, 1150Hz) — 간단한 2차 대역 통과 필터
+      const bq = (f, q) => { const w0 = 2 * Math.PI * f / SR, al = Math.sin(w0) / (2 * q), a0 = 1 + al; return { b0: al / a0, b2: -al / a0, a1: -2 * Math.cos(w0) / a0, a2: (1 - al) / a0, x1: 0, x2: 0, y1: 0, y2: 0 }; };
+      const run = (f, x) => { const y = f.b0 * x + f.b2 * f.x2 - f.a1 * f.y1 - f.a2 * f.y2; f.x2 = f.x1; f.x1 = x; f.y2 = f.y1; f.y1 = y; return y; };
+      const F1 = bq(800, 5), F2 = bq(1150, 6), F3 = bq(2900, 8);
+      const harp = [440, 554.4, 659.3, 880, 1108.7, 1318.5, 1760], hp2 = new Float64Array(7);
+      const BF = [880, 1760.9, 2637, 1318.5], bp = new Float64Array(4);
+      return makeBuf(1.5, (t) => {
+        const vib = 1 + .004 * Math.sin(t * 2 * Math.PI * 5.2) * Math.min(1, t / .3);
+        let saw = 0;
+        for (let k = 0; k < 4; k++) for (let d = 0; d < 2; d++) {
+          const i = k * 2 + d; ph[i] = (ph[i] + chord[k] * (d ? 1.004 : .997) * vib * w) % 1; saw += ph[i] * 2 - 1;
         }
-        const choir = lp(s, 'ch', lp(s, 'cb', rnd(), .08), .05) * 2.2;
+        const choir = (run(F1, saw) * 1 + run(F2, saw) * .7 + run(F3, saw) * .25) * Math.min(1, t / .18) * Math.exp(-Math.max(0, t - .7) * 3.5);
+        let gl = 0;
+        for (let k = 0; k < 7; k++) { const t0 = .08 + k * .045; if (t > t0) { const u = t - t0; hp2[k] += 2 * Math.PI * harp[k] / SR; gl += Math.sin(hp2[k]) * Math.exp(-u * 6) * Math.min(1, u / .003); } }
         let bell = 0;
-        if (t > .05) { const bt = t - .05; for (let k = 0; k < 4; k++) { bp[k] += w * BF[k]; bell += BG[k] * Math.sin(bp[k]); } bell *= Math.exp(-bt * 2.2) * Math.min(1, bt / .004); }
-        return (organ * .22 + choir * .35) * att * rel + bell * .28;
+        if (t > .02) { const u = t - .02; for (let k = 0; k < 4; k++) { bp[k] += 2 * Math.PI * BF[k] / SR; bell += [1, .45, .2, .35][k] * Math.sin(bp[k]); } bell *= Math.exp(-u * 3) * Math.min(1, u / .004); }
+        return choir * .9 + gl * .13 + bell * .16;
       });
     },
-    castDark: () => makeBuf(.7, (t, s) => sat(sweep(s, 'a', 45 + 20 * Math.sin(t * 6), t) * Math.min(1, t / .25) * Math.exp(-Math.max(0, t - .4) * 7) * 1.3 + lp(s, 'l', rnd(), .02) * Math.min(1, t / .3) * Math.exp(-Math.max(0, t - .4) * 7) * 2.5)),
-    castPhys: () => makeBuf(.32, (t, s) => lp(s, 'l', rnd(), .05 + .25 * Math.min(1, t / .15)) * Math.sin(Math.PI * Math.min(1, t / .3)) * 2.4),
+    castDark: () => makeBuf(.85, (t, s) => chant(s, t, .5, 140, 90) * .6 + sat(sweep(s, 'a', 55 + 15 * Math.sin(t * 7), t) * Math.min(1, t / .25) * Math.exp(-Math.max(0, t - .5) * 7) + lp(s, 'l', rnd(), .02) * Math.min(1, t / .3) * Math.exp(-Math.max(0, t - .5) * 7) * 2)),
+    // 물리 스킬(기사·검사 스킬풍): '스릉' 칼 뽑는 금속음 + 기합 바람
+    castPhys: () => makeBuf(.45, (t, s) => hp(s, 'h', rnd(), .25) * Math.sin(Math.PI * Math.min(1, t / .3)) * .6 + (sweep(s, 'a', 2400 + 800 * t, t) + sweep(s, 'b', 3700 + 900 * t, t) * .5) * Math.min(1, t / .02) * Math.exp(-t * 7) * .25 + lp(s, 'l', rnd(), .1) * env(t, .1, .12) * 1.2),
   };
 }
 // 공간감: 짧은 잔향 하나를 모든 효과음이 함께 쓴다(노드 1개)
