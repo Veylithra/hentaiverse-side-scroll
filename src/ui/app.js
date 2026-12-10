@@ -1059,6 +1059,9 @@ function playSfx(name, opts = {}) {
       [1568, 2093, 2637].forEach((f, k) => tone('triangle', f, f, t + .12 + k * .09, .25, .08)); break;
     case 'thud': tone('sine', 180, 40, t, .22, .6); hiss('lowpass', 1800, 300, .6, t, .12, .4); break;
     case 'round': [523, 659, 784, 1047].forEach((f, k) => tone('square', f, f, t + k * .07, .12, .07)); break;
+    case 'named':
+      if (packFile('named')) { playBuf('named', .6); break; }
+      tone('sine', 392, 392, t, .35, .12); tone('sine', 311.1, 311.1, t + .32, .5, .12); break;
     case 'gem':
       if (packFile('gem')) { playBuf('gem', opts.heavy ? .7 : .55, opts.heavy ? .9 : 1); break; }
       tone('sine', opts.heavy ? 1397 : 1175, opts.heavy ? 1760 : 1568, t, .13, .14);
@@ -1577,4 +1580,64 @@ const fxOnEvent2 = onEvent;
 onEvent = function (event) {
   if (event.kind === 'drop') { dropQueue.push(event); setTimeout(pumpDrops, dropQueue.length * 140); return; }
   fxOnEvent2(event);
+};
+
+// ── 네임드 등장(0.16.3): 초상화를 크게 보여 준 뒤 위쪽 썸네일 칸으로 날아가 들어간다 + 부드러운 경고음 ──
+const namedSeen = new Set();
+let namedRound = -1;
+function namedIntro(m) {
+  const card = [...document.querySelectorAll('#roster .roster-card')].find(b => b.title === (m.name || ''));
+  const src = m.card || card?.querySelector('img')?.src;
+  const h = stage.getBoundingClientRect();
+  const box = document.createElement('div');
+  box.className = 'named-intro';
+  box.innerHTML = '<div class="ni-band"><b>네임드 등장</b></div><div class="ni-portrait"><img alt=""></div><div class="ni-name"></div>';
+  if (src) box.querySelector('img').src = src;
+  box.querySelector('.ni-name').textContent = m.name || '';
+  stage.append(box);
+  playSfx('named');
+  const pic = box.querySelector('.ni-portrait');
+  setTimeout(() => {
+    const target = (card || document.querySelector('#roster'))?.getBoundingClientRect();
+    const from = pic.getBoundingClientRect();
+    box.classList.add('ni-leave');
+    if (target && from.width) {
+      const dx = (target.left + target.width / 2) - (from.left + from.width / 2), dy = (target.top + target.height / 2) - (from.top + from.height / 2);
+      const sc = Math.max(.15, Math.min(target.width / from.width, target.height / from.height));
+      pic.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${dx}px,${dy}px) scale(${sc})`, opacity: .9 }], { duration: 480, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' })
+        .onfinish = () => { box.remove(); if (card) restart(card, 'ni-arrive', 600); };
+    } else setTimeout(() => box.remove(), 400);
+  }, 1100);
+}
+const rosterRender0 = renderRoster;
+renderRoster = function (list) {
+  rosterRender0(list);
+  if (lastRound !== namedRound) { namedRound = lastRound; namedSeen.clear(); }
+  const fresh = list.filter(m => isNamed(m) && !isDead(m) && !namedSeen.has(m.id + '|' + m.name));
+  fresh.forEach(m => namedSeen.add(m.id + '|' + m.name));
+  fresh.slice(0, 2).forEach((m, i) => setTimeout(() => namedIntro(m), 250 + i * 1500));
+};
+
+// ── 크레딧 금화: 크레딧을 얻으면 금화가 캐릭터 앞 땅바닥에 떨어져 튕긴다 ──
+function coinShower(amount) {
+  const r = heroArt.getBoundingClientRect(), h = stage.getBoundingClientRect();
+  const gx = r.left - h.left + r.width * .75, ground = r.bottom - h.top - r.height * .02;
+  const n = Math.max(5, Math.min(14, Math.round(Math.log10(Math.max(10, amount)) * 3)));
+  for (let i = 0; i < n; i++) {
+    const c = spawn('gold-coin', '', gx + (Math.random() - .5) * 40, ground - r.height * .55, 1500);
+    const dx = (Math.random() - .3) * 140, peak = 40 + Math.random() * 50, land = r.height * .55 - Math.random() * 10;
+    c.animate([
+      { transform: 'translate(-50%,-50%) translate(0,0) rotateY(0)' },
+      { transform: `translate(-50%,-50%) translate(${dx * .45}px,${-peak}px) rotateY(540deg)`, offset: .35 },
+      { transform: `translate(-50%,-50%) translate(${dx * .9}px,${land}px) rotateY(1080deg)`, offset: .72 },
+      { transform: `translate(-50%,-50%) translate(${dx}px,${land - 10}px) rotateY(1260deg)`, offset: .84 },
+      { transform: `translate(-50%,-50%) translate(${dx}px,${land}px) rotateY(1440deg)` },
+    ], { duration: 700 + Math.random() * 150, delay: i * 45, easing: 'cubic-bezier(.3,.1,.5,1)', fill: 'both' });
+    if (i % 3 === 0) setTimeout(() => playSfx('gem', { heavy: false }), 520 + i * 45);
+  }
+}
+const dropOnEvent0 = onEvent;
+onEvent = function (event) {
+  if (event.kind === 'drop' && (event.gain === 'credit' || /credits?\b/i.test(event.item || ''))) coinShower(Number(String(event.item).replace(/[^\d.]/g, '')) || 100);
+  dropOnEvent0(event);
 };

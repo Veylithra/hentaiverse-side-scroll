@@ -884,3 +884,21 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 .drop-card span{overflow:hidden;text-overflow:ellipsis;color:var(--rc,#fff3d8)}
 @keyframes dropSpin{0%{opacity:0;transform:translateY(-50%) rotateY(540deg) scale(.4)}60%{opacity:1}100%{opacity:1;transform:translateY(-50%) rotateY(0) scale(1)}}
 @keyframes dropOut{to{opacity:0;transform:translateY(calc(-50% - 22px)) scale(.92)}}
+
+/* ── 0.16.3 네임드 등장: 띠 + 큰 초상화 → 썸네일 칸으로 ── */
+.named-intro{position:absolute;inset:0;z-index:40;pointer-events:none;display:grid;place-items:center;align-content:center;gap:10px}
+.ni-band{position:absolute;left:0;right:0;top:34%;height:54px;display:grid;place-items:center;background:linear-gradient(90deg,transparent,#2a0c10e6 15%,#2a0c10e6 85%,transparent);border-top:1px solid #e9c77a88;border-bottom:1px solid #e9c77a88;animation:niBand .35s ease-out both}
+.ni-band b{font:900 26px/1 "Pretendard","Noto Sans KR",sans-serif;letter-spacing:.3em;color:#ffe2a0;text-shadow:0 2px 0 #000a}
+.ni-portrait{position:relative;z-index:1;width:min(30vh,240px);aspect-ratio:1.586;border-radius:14px;overflow:hidden;border:2px solid #e9c77a;box-shadow:0 10px 30px #000b;animation:niIn .4s cubic-bezier(.2,.8,.3,1) both;margin-top:-8vh}
+.ni-portrait img{width:100%;height:100%;object-fit:cover}
+.ni-name{position:relative;z-index:1;font:800 18px/1.2 "Pretendard","Noto Sans KR",sans-serif;color:#fff3d8;text-shadow:0 2px 4px #000;animation:niIn .4s .1s ease-out both}
+.named-intro.ni-leave .ni-band,.named-intro.ni-leave .ni-name{transition:opacity .25s;opacity:0}
+@keyframes niBand{from{transform:scaleY(0);opacity:0}to{transform:scaleY(1);opacity:1}}
+@keyframes niIn{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+.roster-card.ni-arrive{animation:niArrive .6s ease-out}
+@keyframes niArrive{0%{transform:scale(1.15);box-shadow:0 0 0 2px #e9c77a}100%{transform:scale(1);box-shadow:none}}
+/* 크레딧 금화 */
+.gold-coin{position:absolute;z-index:11;width:14px;height:14px;border-radius:50%;pointer-events:none;background:radial-gradient(circle at 35% 30%,#fff6c8 0 18%,#ffd34d 35%,#d99a12 75%,#a8700a);box-shadow:0 1px 2px #0007;animation:coinFade .3s 1.15s ease-in forwards}
+@keyframes coinFade{to{opacity:0}}
+.ni-band{top:16%!important}
+.ni-portrait{margin-top:6vh!important}
