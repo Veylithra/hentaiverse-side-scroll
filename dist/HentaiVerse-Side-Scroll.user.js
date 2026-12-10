@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.15.34
+// @version      0.15.35
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -575,13 +575,10 @@
     if (signature !== lastPostedSignature) { lastPostedSignature = signature; post('state', latestState); }
     processCombatLog(rows);
   }
-  // 페이지 변화 감시는 1초에 최대 8번까지만 반영한다(JPX 숫자처럼 매 프레임 바뀌는 글자 때문에 계속 다시 읽던 것을 막음)
-  let lastSyncAt = 0;
   function scheduleSync() {
     if (syncQueued || !overlay) return;
     syncQueued = true;
-    const wait = Math.max(0, 120 - (performance.now() - lastSyncAt));
-    setTimeout(() => requestAnimationFrame(() => { syncQueued = false; lastSyncAt = performance.now(); dockJpx(); sync(); }), wait);
+    requestAnimationFrame(() => { syncQueued = false; dockJpx(); sync(); });
   }
   function freshBattleRows(rows, previous) {
     const byNode = new Map(previous.map(({row,line}) => [row,line]));
@@ -831,6 +828,8 @@
     const before=jpxStatus()?.mode; const el=jpxModeEl;
     if(!el) return;
     el.click();
+    // AUTO→MANUAL 은 JPX가 글자를 늦게 바꿀 수 있어, 충분히 기다린 뒤에도 그대로일 때만 한 번 더 누른다
+    // (예전엔 0.08초 만에 다시 눌러 MANUAL로 바뀌던 것을 도로 AUTO로 되돌렸다)
     setTimeout(()=>{
       if(jpxStatus()?.mode===before){
         const r=el.getBoundingClientRect(); const o={bubbles:true,cancelable:true,view:window,clientX:r.left+r.width/2,clientY:r.top+r.height/2,button:0};
@@ -840,7 +839,7 @@
         el.dispatchEvent(new MouseEvent('mouseup',o));
       }
       scheduleSync();
-    },80);
+    },450);
   }
   function jpxStatus(){
     const box=findJpxBlock();
@@ -849,13 +848,20 @@
     const mode=/Active\s*:\s*(Auto|Manual)/i.exec(text)?.[1]||'';
     const delay=/Network delay\s*:\s*(\d+)/i.exec(text)?.[1]||'';
     // 누를 곳: 'Auto'/'Manual' 글자만 가진 가장 안쪽 요소 → 없으면 'Active:' 줄 전체
-    let target=null, line=null;
+    // 'Active:' 줄 안의 Auto/Manual 글자를 먼저 고른다. AUTO일 때 다른 곳(설정 목록 등)에도 'Auto' 글자가 생겨
+    // 엉뚱한 글자를 우리 버튼 위에 덮어 MANUAL로 못 돌아오던 문제를 막는다(0.15.35)
+    let target=null, line=null, anyMode=null;
     for(const el of box.querySelectorAll('*')){
       const own=(el.innerText||el.textContent||'').trim();
-      if(/^(Auto|Manual)$/i.test(own)) target=el;
       if(!line && /^Active\s*:/i.test(own) && own.length<40) line=el;
+      if(!anyMode && /^(Auto|Manual)$/i.test(own)) anyMode=el;
     }
-    jpxModeEl=target||line||box;
+    if(line){ for(const el of line.querySelectorAll('*')){ if(/^(Auto|Manual)$/i.test((el.innerText||el.textContent||'').trim())) target=el; } }
+    if(!target && line && line.parentElement){
+      // 'Active:' 와 모드 글자가 형제로 나뉜 경우: 같은 줄(부모) 안에서 찾는다
+      for(const el of line.parentElement.children){ if(el!==line && /^(Auto|Manual)$/i.test((el.innerText||el.textContent||'').trim())){ target=el; break; } }
+    }
+    jpxModeEl=target||line||anyMode||box;
     return {mode:mode.toUpperCase(), delay};
   }
   // (이전) JPX 수동 모드의 주 행동 버튼(가장 큰 버튼)을 찾는다.
