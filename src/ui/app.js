@@ -1010,8 +1010,8 @@ function onEvent(event) {
       playBuf('monsterHit', .7);
       // 피격 목소리: 세게 맞거나 체력이 적으면 '꺄앗', 아니면 '앗'/'읏'
       const low = heroWounded;
-      const vs = ['voiceAh', 'voiceUt', 'voiceIta'];
-      playBuf(event.critical || low ? 'voiceKya' : vs[Math.floor(Math.random() * vs.length)], .5);
+      // 합성 목소리는 사람 소리처럼 안 나서 끔(0.15.11). 실제 녹음 목소리 파일을 넣으면 여기서 재생한다.
+      void low;
     };
     if (attacker) charge(attacker, land); else { heroHurt(); land(); }
     setText(logLine, `피격 · ${fmt(event.amount)} 피해`);
