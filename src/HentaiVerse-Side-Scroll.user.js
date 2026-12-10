@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.14.3
+// @version      0.14.4
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -142,8 +142,22 @@
     return hash >>> 0;
   }
   // 같은 몬스터(MID, 없으면 이름)는 어느 칸에 나와도 항상 같은 그림을 쓴다.
+  // 진짜 네임드(시스템 몬스터)의 MID와 공식 이름. MID가 맞고 이름도 맞을 때만 네임드로 본다.
+  // 같은 이름으로 만든 일반(몬스터 랩) 몬스터는 MID가 달라서 네임드 그림이 나오지 않는다.
+  const SYSTEM_NAMES = { 16:'Manbearpig', 17:'White Bunneh', 18:'Mithra', 19:'Dalek', 20:'Konata', 21:'Mikuru Asahina', 22:'Ryouko Asakura', 23:'Yuki Nagato',
+    24:'Real Life', 27:'Skuld', 28:'Urd', 29:'Verdandi', 30:'Yggdrasil', 31:'Invisible Pink Unicorn', 32:'Flying Spaghetti Monster',
+    8223:'Rhaegal', 8224:'Viserion', 8225:'Drogon', 154404:'Fluttershy', 261394:'Gummy', 261395:'Rainbow Dash', 261396:'Twilight Sparkle',
+    261397:'Rarity', 261398:'Applejack', 261399:'Pinkie Pie', 261400:'Angel Bunny', 261793:'Spike',
+    262405:'Recycled Boss Rush', 262406:'Bottomless Dungeon', 262407:'New Game+', 262408:'Achievement Grind', 262409:'Time Trial Mode', 262410:'Hardcore Mode' };
+  const plainName = v => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  function isRealSystem(mid, name) {
+    const official = SYSTEM_NAMES[mid];
+    if (!official) return false;
+    const a = plainName(name), b = plainName(official);
+    return !a || a === b || a.includes(b) || b.includes(a);
+  }
   function portraitFor(mid, name) {
-    const systemKey = SYSTEM_MONSTER_PORTRAITS[String(mid)] || '';
+    const systemKey = (Number.isFinite(mid) && isRealSystem(mid, name) && SYSTEM_MONSTER_PORTRAITS[String(mid)]) || '';
     const rarity = systemKey ? (systemKey.startsWith('rare-') ? 'rare' : 'elite') : 'normal';
     if (!ORDINARY_KEYS.length) return { key:'', rarity, card:'' };
     // 네임드도 같은 스프라이트 세트를 쓰고, 화면에서 금색 오라와 큰 크기로 구분한다
