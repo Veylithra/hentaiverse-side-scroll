@@ -681,3 +681,96 @@ button{font:inherit;color:inherit;cursor:pointer}
 .mm-dot--foe{background:radial-gradient(circle at 35% 30%,#ffb0a8,#ff3b30 55%,#9a0d08);box-shadow:0 0 0 1px #2a0000,0 0 5px #ff3b3088}
 .mm-dot--named{width:11px;height:11px;margin-left:-5.5px;box-shadow:0 0 0 1px #2a0000,0 0 0 2px #ffd36a,0 0 6px #ff3b30aa}
 @media(max-width:800px){.minimap{width:130px}.mm-field{height:40px}}
+
+/* ════════ 0.15.27 요즘 느낌 UI (유리판·얇은 선·둥근 모서리) ════════ */
+.app{--g-bg:rgba(14,16,24,.58);--g-bg2:rgba(22,25,36,.72);--g-line:rgba(255,255,255,.13);--g-line2:rgba(255,255,255,.22);--g-txt:#eef1f8;--g-sub:#9aa3b8;--g-acc:#9b8cff;--g-acc2:#5fd3ff;--g-font:"Pretendard","Noto Sans KR","Apple SD Gothic Neo",system-ui,sans-serif}
+.profile,.hero-opts,.pill,.icon-button,.minimap,.settings-panel,.log-line,.result-card,.status-pill{
+  background:var(--g-bg)!important;border:1px solid var(--g-line)!important;border-radius:14px!important;
+  -webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);
+  box-shadow:0 8px 24px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.08)!important;font-family:var(--g-font);color:var(--g-txt)}
+/* 왼쪽 위 캐릭터 상태: 폭 20% 줄임 */
+.hud-tl{width:min(248px,40vw)!important;gap:6px}
+.profile{padding:8px 10px 8px 8px!important;gap:9px!important}
+.profile-name b{font:800 14px/1.1 var(--g-font);letter-spacing:-.01em}
+.profile-name span{font:600 10px/1 var(--g-font);color:var(--g-sub)}
+.vital{grid-template-columns:1fr auto!important;gap:6px!important}
+.vital-bar{height:6px!important;border-radius:99px!important;background:rgba(255,255,255,.08)!important;box-shadow:none!important}
+.vital-bar::after{display:none}
+.vital-fill{border-radius:99px!important;box-shadow:0 0 8px currentColor}
+.vital--hp .vital-fill{background:linear-gradient(90deg,#ff5f7e,#ff9a8b)!important;color:#ff5f7e55}
+.vital--mp .vital-fill{background:linear-gradient(90deg,#4f8dff,#6fdcff)!important;color:#4f8dff55}
+.vital--sp .vital-fill{background:linear-gradient(90deg,#ffb84d,#ffe27a)!important;color:#ffb84d55}
+.vital b{font:700 10px/1 var(--g-font)!important;color:#dfe4ef!important;font-variant-numeric:tabular-nums}
+.who-face{border:2px solid transparent!important;background:linear-gradient(#141722,#141722) padding-box,linear-gradient(135deg,var(--g-acc),var(--g-acc2)) border-box!important;box-shadow:0 0 14px rgba(155,140,255,.35)!important}
+.hero-opts{padding:7px!important;gap:6px!important}
+.opt-sel,.opt-step{color:var(--g-sub)!important;font:600 10px/1 var(--g-font)!important;letter-spacing:0!important}
+.opt-sel select{border-radius:8px!important;border:1px solid var(--g-line)!important;background:rgba(255,255,255,.06)!important;color:var(--g-txt)!important;padding:4px 6px!important;font:600 11px/1.2 var(--g-font)!important}
+.opt-step button{border-radius:7px!important;border:1px solid var(--g-line)!important;background:rgba(255,255,255,.06)!important;color:var(--g-txt)!important}
+.opt-step button:hover,.opt-sel select:hover{border-color:var(--g-acc)!important;background:rgba(155,140,255,.15)!important}
+.opt-step b{color:var(--g-txt)!important;font:700 11px/1 var(--g-font)!important}
+/* 버프·단축 아이콘: 같은 크기, 겹치지 않게 간격, 두 줄 사이도 띄움 */
+.hud-tl .hud-buffs,.hud-buffs{display:flex!important;flex-wrap:wrap;gap:4px!important;justify-content:flex-start!important;padding:0!important}
+.buff{flex:0 0 auto;width:22px!important;height:22px!important;margin:0!important;border-radius:6px!important;border:1px solid var(--g-line2)!important;box-shadow:0 2px 6px rgba(0,0,0,.4)!important;background:rgba(0,0,0,.35)!important}
+.buff span{font:800 8px/1 var(--g-font)!important;right:1px!important;bottom:1px!important}
+.hud-bl{margin-top:6px}
+.quickbar{gap:4px!important}
+.hud-bl .quick,.quick{width:26px!important;height:26px!important;padding:2px!important;border-radius:7px!important;border:1px solid var(--g-line2)!important;background:var(--g-bg)!important}
+/* 가운데 위: 인카운터 */
+.encounter{padding:6px 18px!important}
+.encounter .pill-label{font:600 10px/1 var(--g-font)!important;color:var(--g-sub)!important;letter-spacing:.12em}
+.encounter b{font:800 20px/1 var(--g-font)!important;letter-spacing:.02em}
+/* 몬스터 목록: 폭 2배, 가운데 */
+.hud-roster{max-width:min(calc(100vw - 2 * (min(248px,40vw) + 28px)),1100px)!important;gap:8px!important}
+.hud-roster .roster-card{flex:0 1 clamp(120px,14vw,220px)!important;min-width:96px!important;height:76px!important;border-radius:12px!important;border:1px solid var(--g-line)!important;background:#0c0e15!important;box-shadow:0 6px 16px rgba(0,0,0,.4)}
+.roster-card img{object-fit:cover;object-position:50% 50%!important}
+.roster-hp{height:4px!important;border:0!important;background:rgba(0,0,0,.6)!important}
+.roster-hp i{background:linear-gradient(90deg,#ff5f7e,#ff9a8b)!important}
+.roster-card.is-named{border-color:rgba(255,214,120,.6)!important;box-shadow:0 0 14px rgba(255,200,90,.25)}
+.roster-name{font:800 11px/1.15 var(--g-font)!important}
+/* 오른쪽 위 아이콘 버튼 */
+.icon-button{width:36px!important;height:36px!important;border-radius:12px!important;color:var(--g-txt);font-size:15px}
+.icon-button:hover{border-color:var(--g-acc)!important;box-shadow:0 0 0 3px rgba(155,140,255,.18),0 8px 24px rgba(0,0,0,.35)!important}
+/* 아래 가운데 상태, 왼쪽 아래 로그 */
+.status-pill{font:600 12px/1 var(--g-font)!important;padding:8px 16px!important}
+.status-pill b{color:#ffe27a!important}
+.log-line{font:600 11px/1.3 var(--g-font)!important;padding:6px 10px!important;border-radius:10px!important}
+/* 오른쪽 아래 행동 버튼: 유리 원형·은은한 색 */
+.act:not(.act--jpx){border-radius:18px!important;border:1px solid var(--g-line2)!important;background:radial-gradient(120% 90% at 50% 0%,rgba(255,255,255,.14),transparent 60%),var(--g-bg2)!important;
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 8px 20px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.12)!important;font-family:var(--g-font)}
+.act:not(.act--jpx) i{filter:drop-shadow(0 0 6px var(--accent,#9b8cff))}
+.act:not(.act--jpx) span{font:700 11px/1 var(--g-font)!important;color:var(--g-txt)!important;letter-spacing:0}
+.act:not(.act--jpx):hover,.act.is-active{border-color:var(--accent,#9b8cff)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--accent,#9b8cff) 25%,transparent),0 8px 20px rgba(0,0,0,.4)!important}
+.act--jpx{border:0!important;background:radial-gradient(circle at 50% 35%,rgba(255,255,255,.16),transparent 60%),var(--g-bg2)!important;
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 0 0 3px rgba(255,255,255,.08),0 12px 28px rgba(0,0,0,.5)!important}
+.act--jpx::before{inset:-3px!important;border:0!important;border-radius:50%;padding:3px;background:conic-gradient(from 210deg,var(--g-acc),var(--g-acc2),#7dffb4,var(--g-acc));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}
+.act--jpx.mode-manual::before{background:conic-gradient(from 210deg,#ffb84d,#ffe27a,#ff7e5f,#ffb84d)}
+.act--jpx b{font:900 20px/1 var(--g-font)!important;letter-spacing:.06em!important;color:#fff}
+.act--jpx small{background:rgba(255,255,255,.08)!important;color:#dfe4ef!important;font:700 11px/1.2 var(--g-font)!important}
+.act--panel{border-radius:999px!important}
+/* 미니맵·설정창 */
+.minimap{padding:6px 8px 8px!important}
+.mm-title{color:var(--g-sub)!important;font:700 9px/1 var(--g-font)!important;letter-spacing:.14em}
+.mm-field{border-radius:9px!important;background:rgba(0,0,0,.55)!important}
+.settings-panel h3{font:800 14px/1 var(--g-font)}
+.settings-panel input[type=range]{accent-color:var(--g-acc)}
+.result-card h2,.result-card #result-title{font-family:var(--g-font)}
+/* 캐릭터·몬스터 이름표와 체력 바도 같은 결 */
+.hero .nameplate,.enemy .nameplate{background:rgba(14,16,24,.72)!important;border:1px solid var(--g-line)!important;border-radius:999px!important;font-family:var(--g-font)!important;color:var(--g-txt)!important}
+.unit-hp{border-radius:99px!important;border:1px solid rgba(255,255,255,.25)!important;background:rgba(0,0,0,.6)!important}
+.unit-hp-fill{background:linear-gradient(90deg,#ff5f7e,#ff9a8b)!important}
+.hero .unit-hp-fill{background:linear-gradient(90deg,#3ddc97,#8affc8)!important}
+/* ── 오른쪽 아래 버튼: MANUAL/AUTO 1.5배, 왼쪽 열 + 위쪽 줄로 촘촘히(0.15.27) ── */
+.hud-br{width:276px!important;height:300px!important;transform-origin:100% 100%}
+.act--jpx{right:0!important;bottom:0!important;width:176px!important;height:176px!important}
+.act--jpx b{font-size:28px!important}
+.act--jpx small{font-size:13px!important;margin-top:6px!important}
+.act--attack{right:188px!important;bottom:4px!important;width:84px!important;height:84px!important}
+.act--skill{right:199px!important;bottom:98px!important;width:62px!important;height:62px!important}
+.act--focus{right:199px!important;bottom:170px!important;width:62px!important;height:62px!important}
+.act--spirit{right:126px!important;bottom:188px!important;width:58px!important;height:58px!important}
+.act--items{right:63px!important;bottom:188px!important;width:58px!important;height:58px!important}
+.act--defend{right:0!important;bottom:188px!important;width:58px!important;height:58px!important}
+.act--panel{right:0!important;bottom:256px!important;height:28px!important}
+.enemies{right:calc(1% + 296px)!important}
+@media(max-width:1100px),(max-height:620px){.hud-br{transform:scale(.8)}.enemies{right:calc(1% + 240px)!important}}
+@media(max-width:800px){.hud-br{transform:scale(.62)}.enemies{right:calc(1% + 186px)!important}}
