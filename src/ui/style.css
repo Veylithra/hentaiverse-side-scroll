@@ -562,3 +562,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 .voice-row button{padding:4px 10px;font-size:11px}
 .settings-panel .voice-pick{display:block;grid-template-columns:none}
 .settings-panel .voice-pick input{display:block;width:100%;margin-top:3px}
+
+/* 몬스터 발밑 마법진(조금 더 크게) + 불·비전 마법진 */
+.cc--under .floor{width:300px;height:300px}
+.cc--under .rise{width:200px;height:260px}
+.cc--fire .r1{border-color:#ffb040;box-shadow:0 0 16px #ff6a1a,inset 0 0 16px #ff6a1a}.cc--fire .r2{border-color:#ffd27a}
+.cc--fire .mark{background:radial-gradient(#ffdf8a66,#ff6a1a44 55%,transparent 70%)}
+.cc--fire .rise{background:linear-gradient(transparent,#ff8a2a55 50%,#ffcf6a88);filter:blur(3px)}
+.cc--fire .p{background:#ffd27a;box-shadow:0 0 8px #ff6a1a}
+.cc--arcane .r1{border-color:#9ac8ff;box-shadow:0 0 14px #4a8aff,inset 0 0 14px #4a8aff}.cc--arcane .r2{border-color:#cfe4ff}
+.cc--arcane .mark{background:repeating-conic-gradient(#9ac8ff55 0 6deg,transparent 6deg 30deg);border-radius:50%}
+.cc--arcane .rise{background:linear-gradient(transparent,#7ab0ff44)}
+.cc--arcane .p{background:#cfe4ff;box-shadow:0 0 8px #4a8aff}

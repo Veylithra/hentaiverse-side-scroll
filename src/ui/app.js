@@ -366,15 +366,17 @@ function applyState(state) {
   }
   renderMonsters(Array.isArray(state.monsters) ? state.monsters : []);
 
-  if (state.completion && state.completion !== resultDismissedFor) {
-    if (state.completion !== lastCompletion) {
-      lastCompletion = state.completion;
+  // 결과창: 같은 문구라도 라운드가 다르면 새 결과로 본다(예전엔 매 라운드 'You are Victorious'가 같아서 두 번째부터 안 뜨던 문제)
+  const ckey = state.completion ? `${state.round || 0}|${state.completion}` : '';
+  if (ckey && ckey !== resultDismissedFor) {
+    if (ckey !== lastCompletion) {
+      lastCompletion = ckey;
       setText($('#result-title'), /defeat|lose|fled|패배/i.test(state.completion) ? '전투 종료' : '승리!');
       setText($('#result-text'), state.completion);
     }
     setText($('#result-close'), state.completionAction === 'next' ? '다음 라운드' : '전투 마치기');
     result.hidden = false;
-  } else if (!state.completion) {
+  } else if (!ckey) {
     result.hidden = true;
     resultDismissedFor = '';
   }
@@ -393,8 +395,8 @@ function shake(strength = 6) {
   ], { duration: 260, easing: 'ease-out' });
 }
 // 속성별 시전 마법진: 불은 기존 마법진 그림, 나머지는 각자 다른 모양(CSS)
-function castCircle(x, y, element) {
-  const root = spawn(`cc cc--${element}`, '', x, y, 1000);
+function castCircle(x, y, element, onMonster = false) {
+  const root = spawn(`cc cc--${element}${onMonster ? ' cc--under' : ''}`, '', x, y, 1000);
   let html = '<i class="floor"><b class="r1"></b><b class="r2"></b><b class="mark"></b></i><i class="rise"></i>';
   const n = { cold: 6, elec: 5, wind: 4, holy: 7, dark: 6 }[element] || 5;
   for (let k = 0; k < n; k++) html += `<i class="p" style="--k:${k};--x:${Math.round((Math.random() - .5) * 150)}px;animation-delay:${(Math.random() * .25).toFixed(2)}s"></i>`;
@@ -491,18 +493,12 @@ function elementShot(from, to, element, onHit) {
   return true;
 }
 function projectile(from, to, kind, onHit, element = 'phys') {
-  if (element && element !== 'phys' && element !== 'fire' && elementShot(from, to, element, onHit)) return;
-  const magic = kind === 'magic' || kind === 'skill' || kind === 'physicalSkill';
+  // 0.15.14: 날아가는 구슬(빙글빙글 불덩이 등) 없이, 몬스터 발밑에서 이펙트가 터진다
   const elem = element && element !== 'phys' ? element : '';
-  // 속성 공격은 속성 색 구슬, 물리 공격은 하얀 섬광(불덩이 그림은 불 속성일 때만 그대로)
-  const el = spawn(`bolt ${elem ? `bolt--fire el-${elem}` : magic ? 'bolt--fire el-arcane' : 'bolt--spark'}`, '', from.x, from.y, 600);
-  if (FX.fireball && (elem || magic)) { const ball = fxImage(el, FX.fireball, magic ? 110 : 64, 'fx-orb', 0); if (ball) el.classList.add('has-img'); }
-  const dx = to.x - from.x, dy = to.y - from.y, angle = Math.atan2(dy, dx) * 180 / Math.PI;
-  const duration = Math.max(160, Math.min(340, Math.hypot(dx, dy) * .45));
-  el.animate([
-    { transform: `translate(-50%,-50%) rotate(${angle}deg) scale(.6)` },
-    { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${angle}deg) scale(1)` },
-  ], { duration, easing: 'cubic-bezier(.4,0,.9,.6)', fill: 'forwards' }).onfinish = () => { el.remove(); onHit(); };
+  const magic = kind === 'magic' || kind === 'skill' || kind === 'physicalSkill';
+  if (magic || elem) castCircle(to.x, to.feet ?? to.y, elem || 'arcane', true);
+  if (elem === 'holy') { const pil = spawn('shot-pillar', '', to.x, to.feet ?? to.y, 700); pil.style.width = `${Math.max(70, to.w * 1.5)}px`; }
+  setTimeout(onHit, magic || elem ? 160 : 60);
 }
 let combo = 0, comboTimer;
 function bumpCombo() {
@@ -697,14 +693,19 @@ function buildBank() {
     voiceUt: voice({ dur: .13, f0: arc(720, 800, 640), F: () => [320, 2400, 3300], A: [1, .12, .08], oq: .5 }),
     voiceIta: voice({ dur: .2, f0: arc(860, 960, 760), F: u => u < .4 ? [380, 2900, 3600] : [1100, 1800, 3400], A: [1, .55, .3] }),
     voiceKya: voice({ dur: .24, f0: arc(950, 1120, 820), F: u => [400 + 700 * Math.min(1, u / .3), 2700 - 900 * Math.min(1, u / .3), 3500], A: [1, .65, .3], burst: .014 }),
-    // 포션(메이플스토리풍 아이템 사용음): 부드러운 '뽁' + 짧은 한 모금 + 맑게 올라가는 세 음 '띠리링'
-    potion: () => makeBuf(.75, (t, s) => {
+    // 포션: 마시는 소리 — 입술 '쪽' 떼는 소리 없이, 낮고 둥근 목 넘김 '꿀꺽' 두 번 + 병 속 물 출렁임(고음·숨소리 없음)
+    potion: () => makeBuf(.9, (t, s) => {
       let v = 0;
-      if (t < .06) v += Math.sin(2 * Math.PI * (520 - 3000 * t) * t) * Math.exp(-t * 60) * .7;               // 뽁(마개)
-      if (t > .05 && t < .2) { const u = t - .05; v += lp(s, 'g', Math.sin(2 * Math.PI * (300 - 600 * u) * u), .3) * Math.exp(-u * 18) * .5; }  // 꿀꺽 한 번(부드럽게)
-      [[.12, 1318.5], [.19, 1760], [.26, 2217.5]].forEach(([t0, f], k) => { if (t > t0) { const u = t - t0;  // 띠리링(A장조, 둥근 종소리)
-        v += (Math.sin(2 * Math.PI * f * u) + .25 * Math.sin(4 * Math.PI * f * u)) * Math.min(1, u / .004) * Math.exp(-u * (k === 2 ? 5 : 9)) * .3; } });
-      return v;
+      for (const g0 of [.05, .4]) {
+        const u = t - g0;
+        if (u >= 0 && u < .22) {
+          v += Math.sin(2 * Math.PI * (150 + 140 * Math.min(1, u / .05)) * u) * Math.min(1, u / .01) * Math.exp(-u * 16) * .9;   // '꿀' 낮게 올라가는 울림
+          if (u > .05) { const w = u - .05; v += Math.sin(2 * Math.PI * 230 * w) * Math.min(1, w / .005) * Math.exp(-w * 30) * .55; }  // '꺽' 짧게 닫힘
+          v += lp(s, 'n' + g0, rnd(), .06) * Math.exp(-u * 25) * .8;
+        }
+      }
+      const pour = lp(s, 'p2', lp(s, 'p1', rnd(), .05), .05) * (1 + .6 * Math.sin(t * 2 * Math.PI * 9)) * Math.sin(Math.PI * Math.min(1, t / .75)) * (t < .75 ? 1 : 0) * 1.4;
+      return sat(v + pour);
     }),
     // 스크롤: '사락' 종이 펼침 + 위로 번지는 마법 반짝임
     scroll: () => makeBuf(1.1, (t, s) => {
@@ -985,10 +986,7 @@ function onEvent(event) {
       restart(hero, 'casting', 560);
       const p = centerOf(heroArt, .5, .95);
       const ce = event.element && event.element !== 'phys' ? event.element : 'arcane';
-      if (ce === 'fire' || ce === 'arcane') {
-        const c = spawn(`magic-circle el-${ce}`, '', p.x, p.y, 900);
-        if (FX.magiccircle) { c.classList.add('has-img'); fxImage(c, FX.magiccircle, 240, 'fx-circle', 0); }
-      } else castCircle(p.x, p.y, ce);
+      castCircle(p.x, p.y, ce);
     }
     else restart(hero, 'attacking', 360);
     attackCount += 1;
@@ -996,7 +994,7 @@ function onEvent(event) {
     return;
   }
   if (event.kind === 'item') {
-    playBuf(event.item === 'scroll' ? 'scroll' : 'potion', .7);
+    if (event.item === 'potion' && voiceRaw.potion.length) playVoice('potion', true); else playBuf(event.item === 'scroll' ? 'scroll' : 'potion', .7);
     const p = centerOf(heroArt, .5, .55);
     spawn(`item-fx item-fx--${event.item}`, '', p.x, p.y, 1000);
     setText(logLine, `${event.item === 'scroll' ? '스크롤' : '포션'} 사용 · ${event.name || ''}`);
@@ -1022,7 +1020,7 @@ function onEvent(event) {
     if (!el) return;
     const sprite = el.querySelector('.enemy-sprite');
     const from = centerOf(heroArt, .78, .38);
-    const to = centerOf(sprite, .5, .55); to.w = sprite.getBoundingClientRect().width;
+    const to = centerOf(sprite, .5, .55); to.w = sprite.getBoundingClientRect().width; to.feet = centerOf(sprite, .5, .97).y;
     projectile(from, to, event.action, () => {
       restart(el, 'hit', 400);
       const sw = sprite.getBoundingClientRect().width;
@@ -1063,12 +1061,12 @@ $('#sound-toggle').addEventListener('click', () => parent.postMessage({ type:'hv
 $('#close-button').addEventListener('click', () => parent.postMessage({ type:'hv-side-scroll-test:close' }, '*'));
 // 결과창 버튼은 핸버스의 원래 '계속' 버튼을 눌러 다음 라운드나 메인으로 넘어간다
 // ── 내 목소리 파일: 부모 페이지(핸버스 쪽 저장소)에 보관하고, 받아서 재생한다 ──
-const voiceRaw = { light: [], heavy: [] }, voiceBuf = { light: [], heavy: [] };
+const voiceRaw = { light: [], heavy: [], potion: [] }, voiceBuf = { light: [], heavy: [], potion: [] };
 let lastVoice = -1;
 function setVoices(v) {
-  for (const g of ['light', 'heavy']) { voiceRaw[g] = (v?.[g] || []).map(x => x.buf); voiceBuf[g] = []; }
-  const n = voiceRaw.light.length + voiceRaw.heavy.length;
-  setText($('#voice-count'), n ? `약하게 ${voiceRaw.light.length}개 · 세게 ${voiceRaw.heavy.length}개` : '없음');
+  for (const g of ['light', 'heavy', 'potion']) { voiceRaw[g] = (v?.[g] || []).map(x => x.buf); voiceBuf[g] = []; }
+  const n = voiceRaw.light.length + voiceRaw.heavy.length + voiceRaw.potion.length;
+  setText($('#voice-count'), n ? `약하게 ${voiceRaw.light.length} · 세게 ${voiceRaw.heavy.length} · 포션 ${voiceRaw.potion.length}` : '없음');
 }
 async function voiceList(g) {
   if (!audio) return [];
@@ -1083,7 +1081,7 @@ async function playVoice(group, force = false) {
   const now = audio.currentTime;
   if (!force && now - lastVoice < .55) return;   // 연달아 맞아도 목소리는 0.55초에 한 번
   let list = await voiceList(group);
-  if (!list.length) list = await voiceList(group === 'heavy' ? 'light' : 'heavy');
+  if (!list.length && group !== 'potion') list = await voiceList(group === 'heavy' ? 'light' : 'heavy');
   if (!list.length) return;
   lastVoice = now;
   const src = audio.createBufferSource(), g = audio.createGain();
@@ -1101,10 +1099,11 @@ $('#voice-clear').addEventListener('click', () => parent.postMessage({ type: 'hv
 $('#voice-test').addEventListener('click', () => { unlockAudio(); setTimeout(() => playVoice(Math.random() < .5 ? 'light' : 'heavy', true), 80); });
 
 // 원래 결과창: 횡스크롤을 잠시 닫고 핸버스 원래 화면(획득 아이템·경험치 등)을 보여 준다. 결과 문구를 눌러도 된다.
-const showNative = () => parent.postMessage({ type:'hv-side-scroll:show-native' }, '*');
+const showNative = () => { result.hidden = true; resultDismissedFor = lastCompletion; parent.postMessage({ type:'hv-side-scroll:show-native' }, '*'); };
 $('#result-native').addEventListener('click', showNative);
 $('#result-text').addEventListener('click', showNative);
 $('#result-close').addEventListener('click', () => { result.hidden = true; resultDismissedFor = lastCompletion; parent.postMessage({ type:'hv-side-scroll:continue' }, '*'); });
+$('#result').addEventListener('click', e => { if (e.target === result) showNative(); });  // 결과창 바깥(어두운 부분)을 눌러도 원래 결과창
 document.addEventListener('keydown', event => { if (!result.hidden && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); $('#result-close').click(); } });
 document.addEventListener('keydown', event => { if (event.key === 'Escape') parent.postMessage({ type:'hv-side-scroll-test:close' }, '*'); });
 
