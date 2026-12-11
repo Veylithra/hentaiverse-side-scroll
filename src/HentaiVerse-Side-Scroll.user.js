@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.16.42
+// @version      0.16.43
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -198,14 +198,30 @@
     const a = plainName(name), b = plainName(official);
     return !a || a === b || a.includes(b) || b.includes(a);
   }
-  function portraitFor(mid, name) {
+  // 0.16.43: HV Monster Database 스크립트(window.HVMonsterDB)가 깔려 있으면 일반 몬스터의 실제 종족(Beast·Undead 등)으로 그림을 고른다.
+  // 없으면 예전처럼 이름으로 고정 랜덤. 한 번 알아낸 종족은 이름별로 기억해서 그림이 중간에 바뀌지 않게 한다.
+  const dbClassByName = (() => { try { return new Map(JSON.parse(sessionStorage.getItem('hvss-dbclass') || '[]')); } catch { return new Map(); } })();
+  function monsterDbClasses(){
+    let info=null;
+    try { const db=window.HVMonsterDB; if(db && typeof db.getCurrentMonstersInformation==='function') info=db.getCurrentMonstersInformation(); } catch {}
+    return info && typeof info==='object' ? info : null;
+  }
+  function dbClassFor(info, id, name){
+    const key=String(name||'').toLowerCase();
+    if(key && dbClassByName.has(key)) return dbClassByName.get(key);
+    const cls=String(info?.[id]?.monsterClass||'').toLowerCase();
+    if(!cls || !MONSTER_PORTRAITS.ordinary[cls]) return '';
+    if(key){ dbClassByName.set(key,cls); try{ sessionStorage.setItem('hvss-dbclass',JSON.stringify([...dbClassByName].slice(-300))); }catch{} }
+    return cls;
+  }
+  function portraitFor(mid, name, dbClass = '') {
     const systemKey = (Number.isFinite(mid) && isRealSystem(mid, name) && SYSTEM_MONSTER_PORTRAITS[String(mid)]) || '';
     const rarity = systemKey ? (systemKey.startsWith('rare-') ? 'rare' : 'elite') : 'normal';
     if (!ORDINARY_KEYS.length) return { key:'', rarity, card:'' };
     // 네임드도 같은 스프라이트 세트를 쓰고, 화면에서 금색 오라와 큰 크기로 구분한다
     // 일반 몬스터 그림은 이름으로만 고른다: MID를 늦게 알아내도 그림·크기가 중간에 바뀌지 않게(0.15.4)
     const seed = String(name || '').toLowerCase() || (Number.isFinite(mid) ? String(mid) : '');
-    const ordinary = pickOrdinary(seed);
+    const ordinary = dbClass && MONSTER_PORTRAITS.ordinary[dbClass] ? dbClass : pickOrdinary(seed);
     if (systemKey && NAMED.art[systemKey]) {
       const meta = NAMED.meta[systemKey] || {};
       return { key:`named:${systemKey}`, rarity, card: NAMED.icon[systemKey] ? `named-icon:${systemKey}` : `card-elite:${systemKey}`, sizeClass: meta.size || 'M', aspect: meta.aspect || 1 };
@@ -660,12 +676,13 @@
   function readBattleState(rows) {
     const cards = gameCards();
     const spawned = parseSpawnedMonsters(rows);
+    const dbInfo = monsterDbClasses();
     const monsters = cards.map((card, index) => {
       const match = /^mkey_(\d+)$/i.exec(card.id);
       const slotIndex = match ? Number(match[1]) - 1 : index;
       const slot = slotIndex >= 0 && slotIndex < 26 ? String.fromCharCode(65 + slotIndex) : String.fromCharCode(65 + index);
       const name = nativeMonsterName(card);
-      const image = portraitFor(resolveMid(slot, name, spawned.get(slot)), name);
+      const image = portraitFor(resolveMid(slot, name, spawned.get(slot)), name, dbClassFor(dbInfo, card.id, name));
       return {
         id:card.id, name, hp:readHp(card), portraitKey:image.key, cardKey:image.card, sizeClass:image.sizeClass||'', aspect:image.aspect||0,
         rarity:image.rarity, slot, defeated:isDefeated(card),
