@@ -932,3 +932,12 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
   50%{opacity:1}
   100%{transform:rotate(calc(var(--r) + 3deg)) translateX(8%) scaleX(1.1);opacity:.7}}
 .app.perf .godrays i{animation:none;opacity:.5;will-change:auto;transform:rotate(var(--r))}
+
+/* 0.16.15: 성녀가 느리고 이펙트가 늦던 것 개선.
+   시전할 때 큰 캐릭터 그림 전체에 번지는 그림자(drop-shadow 26px)를 매 프레임 다시 그리던 것을 빼고,
+   살짝 커졌다 돌아오는 움직임(GPU만 씀)으로 바꾼다. 신성 이펙트도 흐림을 빼고 더 빨리 떨어진다. */
+.hero.casting .hero-art{animation:heroCastLite .3s ease-out}
+@keyframes heroCastLite{0%{scale:1}35%{scale:1.035}100%{scale:1}}
+.elfx--holy .core{filter:none!important;animation-duration:.36s}
+.shot-pillar{animation-duration:.4s!important}
+.cc--holy .r1{box-shadow:0 0 12px #ffd45a!important}

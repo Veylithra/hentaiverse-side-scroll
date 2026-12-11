@@ -566,7 +566,7 @@ function elementShot(from, to, element, onHit) {
   } else if (element === 'holy') {
     spawn('shot-glint', '', from.x, from.y, 500);
     const pil = spawn('shot-pillar', '', to.x, to.y, 700); pil.style.width = `${Math.max(70, to.w * 1.5)}px`;
-    setTimeout(onHit, 230);
+    setTimeout(onHit, 90);   // 0.16.15: 신성은 빛기둥이 떨어지자마자 맞게(예전 0.23초 지연)
   } else if (element === 'dark') {
     const el = spawn('shot-dark', '<i></i>', from.x, from.y, 900);
     el.innerHTML = '<i></i>';
@@ -581,7 +581,7 @@ function projectile(from, to, kind, onHit, element = 'phys') {
   const magic = kind === 'magic' || kind === 'skill' || kind === 'physicalSkill';
   if (magic || elem) castCircle(to.x, to.feet ?? to.y, elem || 'arcane', true);
   if (elem === 'holy') { const pil = spawn('shot-pillar', '', to.x, to.feet ?? to.y, 700); pil.style.width = `${Math.max(70, to.w * 1.5)}px`; }
-  setTimeout(onHit, magic || elem ? 160 : 60);
+  setTimeout(onHit, elem === 'holy' ? 70 : magic || elem ? 160 : 60);
 }
 let combo = 0, comboTimer;
 function bumpCombo() {
@@ -1188,10 +1188,10 @@ function renderQuickbar(list) {
 function onEvent(event) {
   if (event.kind === 'player-action') {
     lastAction = event.action;
-    heroPose('skill', event.action === 'skill' ? 300 : 170);  // 짧게 치고 바로 대기 자세로(타격감)
+    heroPose('skill', event.action === 'skill' ? (saintMode ? 200 : 300) : 170);  // 짧게 치고 바로 대기 자세로(타격감)
     if (event.action === 'skill') castSound(event.element);
     if (event.action === 'skill') {
-      restart(hero, 'casting', 560);
+      restart(hero, 'casting', saintMode ? 340 : 560);
       const p = centerOf(heroArt, .5, .95);
       const ce = event.element && event.element !== 'phys' ? event.element : 'arcane';
       castCircle(p.x, p.y, ce);
