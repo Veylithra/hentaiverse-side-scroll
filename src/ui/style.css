@@ -1004,3 +1004,9 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 .bgm-step button{width:22px;height:22px;padding:0;border-radius:7px;border:1px solid var(--g-line);background:rgba(255,255,255,.06);color:var(--g-txt);font:700 13px/1 var(--g-font);cursor:pointer}
 .bgm-step button:hover{border-color:var(--g-acc);background:rgba(155,140,255,.15)}
 .bgm-step b{min-width:34px;text-align:center;color:var(--g-txt);font:700 11px/1 var(--g-font);font-variant-numeric:tabular-nums}
+/* 0.16.29: 효과음 이름·선택 상자를 붙이고, 같은 줄 오른쪽에 피격음 체크 */
+.settings-panel .sfx-row{display:flex;align-items:center;gap:14px;margin:6px 0}
+.settings-panel .sfx-row .sound-pack-set{display:flex!important;justify-content:flex-start;gap:8px;margin:0;flex:0 1 auto}
+.settings-panel .sfx-row .sound-pack-set select{flex:none;width:118px;max-width:none}
+.settings-panel .sfx-row .hitvoice-set{display:flex!important;align-items:center;gap:6px;margin:0;padding:0;border:0;font-size:13px;white-space:nowrap;cursor:pointer}
+.settings-panel .sfx-row .hitvoice-set input{margin:0}
