@@ -1122,3 +1122,6 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 /* 0.16.34: 가로 화면 몬스터 카드 — 한 줄에 최대 5장, 넘치면 아랫줄로 */
 .app:not(.pv) .hud-tc .hud-roster{flex-wrap:wrap!important;overflow:visible!important;justify-content:center!important;row-gap:8px!important;max-height:none!important}
 .app:not(.pv) .hud-roster .roster-card{flex:0 0 calc((100% - 4 * 8px) / 5)!important;max-width:calc((100% - 4 * 8px) / 5)!important;min-width:0!important}
+/* 0.16.36: 세로 화면 — 'N차 공격' 띠는 전투 칸 위쪽(정보 줄과 안 겹치게) */
+.app.pv .banner{top:calc((var(--pv-top,170px) + var(--pv-h,300px) * .1) / var(--pvz,1))!important}
+.combo{white-space:nowrap}

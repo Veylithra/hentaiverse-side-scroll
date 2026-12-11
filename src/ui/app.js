@@ -342,7 +342,8 @@ function damageAt(el, amount, critical, kind) {
   setTimeout(() => {
     const box = el.getBoundingClientRect(), host = stage.getBoundingClientRect();
     const x = box.left - host.left + box.width / 2 + side * Math.min(15, box.width * .045);
-    const y = box.top - host.top + box.height * .12;
+    // 0.16.36: 세로 화면에서 캐릭터 칸은 그림보다 위로 길어서, 맞은 피해 숫자는 그림 가운데쯤에서 뜨게
+    const y = box.top - host.top + box.height * (kind === 'taken' && app.classList.contains('pv') ? .55 : .12);
     const d = spawn(`dmg-float${critical ? ' is-crit' : ''}${kind === 'taken' ? ' is-taken' : ''}`, '', x, y, 1050);
     if (critical) {
       const label = document.createElement('span');
@@ -604,7 +605,7 @@ function bumpCombo() {
   comboTimer = setTimeout(() => { combo = 0; }, 2200);
   if (combo >= 3) {
     const el = spawn('combo', `${combo} COMBO`, stage.clientWidth * .5, comboY(), 900);
-    el.style.fontSize = `${Math.min(42, 22 + combo * 2)}px`;
+    el.style.fontSize = `${Math.min(42, 22 + combo * 2) * (app.classList.contains('pv') ? (parseFloat(getComputedStyle(app).getPropertyValue('--pvz')) || 1) : 1)}px`;
   }
 }
 let lastAction = 'attack';
@@ -1992,7 +1993,10 @@ new MutationObserver(() => { if (pvOn) layoutPortrait(); }).observe($('#roster')
 // 0.16.35: 콤보 글자는 몬스터 카드 줄 아래(세로 화면은 전투 칸 위쪽)에 — 카드와 겹치지 않게
 function comboY() {
   const st = stage.getBoundingClientRect();
-  if (app.classList.contains('pv')) return (parseFloat(getComputedStyle(app).getPropertyValue('--pv-top')) || st.height * .25) + 18;
+  if (app.classList.contains('pv')) {   // 0.16.36: 세로 화면은 전투 칸(배경) 가운데 위쪽
+    const cs = getComputedStyle(app), top = parseFloat(cs.getPropertyValue('--pv-top')) || st.height * .25, band = parseFloat(cs.getPropertyValue('--pv-h')) || st.height * .4;
+    return top + band * .28;
+  }
   let bottom = 0;
   for (const el of [$('#roster'), document.querySelector('.hud-tc .encounter'), $('#map-opts')]) {
     if (!el || !el.offsetParent) continue;
