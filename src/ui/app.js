@@ -1152,7 +1152,7 @@ $('#refresh-button').addEventListener('click', () => { $('#refresh-button').clas
 // HUD 크기: 1280×760 기준으로 작은 화면에서는 줄인다
 function fitUi() {
   const tall = innerHeight > innerWidth;
-  const s = tall ? Math.max(.6, Math.min(1, innerWidth / 600)) : Math.max(.5, Math.min(1, innerWidth / 1280, innerHeight / 760));
+  const s = tall ? 1 : Math.max(.5, Math.min(1, innerWidth / 1280, innerHeight / 760));
   document.documentElement.style.setProperty('--ui', s.toFixed(3));
 }
 addEventListener('resize', fitUi); fitUi();
@@ -1817,13 +1817,13 @@ const bgmBufs = new Map();
 function fitMapFloor() {
   const st = $('#stage'), info = MAP_GROUND[mapId];
   if (!st) return;
+  if (app.classList.contains('pv')) { layoutPortrait(); return; }
   if (!info || !STAGES[mapId]) { st.style.removeProperty('--floor'); return; }
   const W = st.clientWidth, H = st.clientHeight;
   if (!W || !H) return;
   let floor;
-  if (matchMedia('(max-aspect-ratio:1/1)').matches) {           // 세로 화면: 그림은 위 4%부터 높이 68%
-    floor = 1 - (.04 + .68 * (1 - info.g / info.h));
-  } else {                                                      // 가로 화면: cover + 아래 정렬
+  if (app.classList.contains('pv')) { layoutPortrait(); return; }   // 세로 화면은 layoutPortrait가 바닥선까지 맞춘다
+  {                                                      // 가로 화면: cover + 아래 정렬
     const sc = Math.max(W / info.w, H / info.h);
     floor = info.g * sc / H;
   }
@@ -1932,3 +1932,47 @@ document.querySelectorAll('#map-opts [data-bd]').forEach(b => b.addEventListener
   syncBgmToggle(); setBgmVol(v); playBgm();
   parent.postMessage({ type: 'hv-side-scroll:setting', key: 'bgm', value: v }, '*');
 }));
+
+// ── 0.16.30 세로 화면(모바일 게임식 3단): 위 정보 · 가운데 전투 · 아래 조작. 꾸미기는 🎨 버튼으로 접어 둔다 ──
+const PV_GROUND = { cave: .13, forest: 115 / 720, ruins: 115 / 720 };   // 그림 아래에서 발 닿는 선까지(그림 높이 비율)
+let pvOn = false;
+function pvMove(on) {
+  const dock = $('#pv-dock'), buffs = $('#buffs'), quick = $('#quickbar');
+  if (!dock || !buffs || !quick) return;
+  if (on) { if (buffs.parentElement !== dock) dock.append(buffs); if (quick.parentElement !== dock) dock.append(quick); }
+  else {
+    const tl = document.querySelector('.hud-tl'), bl = document.querySelector('.hud-bl');
+    if (buffs.parentElement !== tl) tl.append(buffs);
+    if (quick.parentElement !== bl) bl.append(quick);
+  }
+}
+function layoutPortrait() {
+  const st = $('#stage'); if (!st) return;
+  const W = st.clientWidth, H = st.clientHeight; if (!W || !H) return;
+  const safeTop = 0;
+  const rosterH = Math.round(Math.max(48, Math.min(66, W * .14)));
+  const pvTop = safeTop + 98 + rosterH + 10;                    // 상단바(~58) + 정보줄(~30) + 몬스터 카드 줄
+  const auto = Math.round(Math.max(116, Math.min(170, W * .36)));
+  const btn = Math.round(Math.max(44, Math.min(58, W * .13)));
+  const ctl = Math.max(auto, btn * 2 + 14) + 6;                // 아래 조작 칸 높이
+  const dockH = 62, names = 40;
+  const band = Math.round(Math.max(170, Math.min(W * 1.05, H - pvTop - ctl - 14 - dockH - names)));
+  const g = PV_GROUND[mapId] ?? .13;
+  const ground = pvTop + band * (1 - g);
+  const set = (k, v) => app.style.setProperty(k, v);
+  set('--pv-top', `${pvTop}px`); set('--pv-h', `${band}px`); set('--pv-rh', `${rosterH}px`);
+  set('--pv-auto', `${auto}px`); set('--pv-btn', `${btn}px`); set('--pv-ctl', `${ctl}px`);
+  st.style.setProperty('--floor', `${(Math.max(.08, (H - ground) / H) * 100).toFixed(2)}%`);
+  lastJpxRect = ''; requestAnimationFrame(reportJpxRect);
+}
+function applyPortrait() {
+  const on = matchMedia('(max-aspect-ratio:1/1)').matches;
+  if (on !== pvOn) {
+    pvOn = on; app.classList.toggle('pv', on); pvMove(on);
+    if (!on) { app.classList.remove('deco-open'); for (const k of ['--pv-top','--pv-h','--pv-rh','--pv-auto','--pv-btn','--pv-ctl']) app.style.removeProperty(k); $('#stage')?.style.removeProperty('--floor'); fitMapFloor(); }
+    if (typeof relayoutMonsters === 'function') { sizeCache = null; relayoutMonsters(); }
+  }
+  if (on) layoutPortrait();
+}
+addEventListener('resize', applyPortrait); applyPortrait(); setTimeout(applyPortrait, 300);
+$('#deco-button')?.addEventListener('click', () => { const open = !app.classList.contains('deco-open'); app.classList.toggle('deco-open', open); $('#deco-button').setAttribute('aria-expanded', String(open)); });
