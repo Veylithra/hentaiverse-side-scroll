@@ -1119,3 +1119,6 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 .app.pv .pv-map .bgm-toggle{padding:4px 7px;min-width:36px;font-size:11px}
 .app.pv .pv-map .bgm-step{gap:2px}.app.pv .pv-map .bgm-step button{width:20px;height:20px}.app.pv .pv-map .bgm-step b{min-width:30px;font-size:10.5px}
 .app.pv .pv-map .map-sep{margin:0 1px}
+/* 0.16.34: 가로 화면 몬스터 카드 — 한 줄에 최대 5장, 넘치면 아랫줄로 */
+.app:not(.pv) .hud-tc .hud-roster{flex-wrap:wrap!important;overflow:visible!important;justify-content:center!important;row-gap:8px!important;max-height:none!important}
+.app:not(.pv) .hud-roster .roster-card{flex:0 0 calc((100% - 4 * 8px) / 5)!important;max-width:calc((100% - 4 * 8px) / 5)!important;min-width:0!important}
