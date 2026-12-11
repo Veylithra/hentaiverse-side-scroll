@@ -2,7 +2,15 @@
 
 HentaiVerse 전투 화면을 읽어 독립된 횡스크롤 관전 화면으로 그리는 Tampermonkey 사용자 스크립트입니다. [헨버스 전투 그래픽](https://github.com/Veylithra/hentaiverse-battle-graphics)의 횡스크롤 모드를 분리한 프로젝트이며, 전투 그래픽 스크립트 없이 단독으로 동작합니다.
 
-**English version / 영문판:** [Install HentaiVerse Side Scroll (English)](https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.en.user.js) — same features with an English UI. Install only one of the two (Korean or English).
+**Forum title suggestion:** `[Script] HentaiVerse Side Scroll — Korean, English, Japanese & Chinese UI`
+
+**Supported UI languages / 지원 언어:** 한국어 · English · 日本語 · 简体中文 · 繁體中文. Install only one language version.
+
+- 한국어: [HentaiVerse Side Scroll](https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js)
+- English: [HentaiVerse Side Scroll (English)](https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.en.user.js)
+- 日本語: [HentaiVerse Side Scroll (日本語)](https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.ja.user.js)
+- 简体中文: [HentaiVerse Side Scroll (简体中文)](https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.zh-CN.user.js)
+- 繁體中文: [HentaiVerse Side Scroll (繁體中文)](https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.zh-TW.user.js)
 
 ![battle](docs/battle.gif)
 
@@ -33,6 +41,7 @@ HentaiVerse 전투 화면을 읽어 독립된 횡스크롤 관전 화면으로 �
 - 0.13.1: 리사이클 보스 러시만 대형(L)으로 되돌렸습니다(현실·업적 노가다는 중형).
 - 0.14.0: 일반 몬스터 13종을 새 그림으로 바꾸고(S: 스프라이트 / L: 드래곤킨·자이언트 / 나머지 M), 오른쪽 위 몬스터 카드는 눈 부분 아이콘으로 바꿨습니다. 리사이클 보스 러시는 대형입니다. 캐릭터 크기를 바꾸거나 공격·피격할 때 발이 바닥선에서 뜨거나 크기가 순간 1배로 돌아가던 문제를 고쳤고, 체력바·이름표는 캐릭터 크기와 상관없이 같은 크기로 보입니다.
 - 0.16.40: 영문판 스크립트(`dist/HentaiVerse-Side-Scroll.en.user.js`)를 따로 만들었습니다(`HVS_LANG=en node tools/build.cjs`, 번역표는 `tools/i18n-en.cjs`). 웹(가로) 화면에서 파란 'N차 공격' 띠와 콤보 글자를 몬스터 카드 줄 아래, 전투 배경 가운데에 띄웁니다. 세로 화면 맵 줄을 한 줄에 맞게 줄였습니다. 몬스터 크기 설정을 키워도 커지지 않던(작은 화면에서는 줄여도 안 줄던) 문제를 고쳤습니다. 소개용 이미지·영상을 `docs/`에 넣었습니다.
+- 0.16.41: 한국어·영어·일본어·중국어 간체·번체 UI 설치판을 추가하고 게시글용 설치 링크를 정리했습니다.
 - 0.16.39: 휴대폰을 세로에서 가로로 돌리면 맵·BGM 줄이 사라지던 문제를 고쳤습니다. 세로 화면에서 콤보 글자가 'N차 공격' 띠와 겹치지 않게 조금 아래로 내렸습니다.
 - 0.16.38: 휴대폰 가로 화면에서 캐릭터를 왼쪽 끝(버프 아이콘 아래)에서 화면 가운데 쪽으로 옮겨, 캐릭터와 몬스터가 화면 가운데에서 싸웁니다.
 - 0.16.37: 휴대폰 가로 화면(터치 기기 + 낮은 화면)을 따로 감지해 한 화면 배치로 바꿨습니다. 위 한 줄에 프로필·맵/BGM·스태미나·시계·아이콘, 그 아래 몬스터 카드, 오른쪽 아래 큰 AUTO와 작은 버튼 6개. 모든 칸과 이름표·체력바가 화면 크기에 맞춰 함께 커지고 줄어듭니다. 스타일·직업·크기는 🎨 버튼에서 바꿉니다. PC 화면은 그대로입니다.

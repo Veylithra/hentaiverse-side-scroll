@@ -2,17 +2,28 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
-// 영문판: HVS_LANG=en 이면 tools/i18n-en.cjs 번역표로 화면 글자를 바꿔 dist/HentaiVerse-Side-Scroll.en.user.js 로 만든다
-const EN = process.env.HVS_LANG === 'en';
-const I18N = EN ? require('./i18n-en.cjs') : null;
-function tr(text, list) {
+// HVS_LANG=ko|en|ja|zh-CN|zh-TW 로 언어별 독립 설치 스크립트를 빌드한다.
+const LANG = process.env.HVS_LANG || 'ko';
+const EN_I18N = LANG === 'ko' ? null : require('./i18n-en.cjs');
+const LOCALE_I18N = ['ja', 'zh-CN', 'zh-TW'].includes(LANG) ? require(`./i18n-${LANG}.cjs`) : null;
+if (!['ko', 'en', 'ja', 'zh-CN', 'zh-TW'].includes(LANG)) throw new Error(`Unsupported HVS_LANG: ${LANG}`);
+function tr(text, list, strict = true) {
   for (const [from, to] of list || []) {
-    if (!text.includes(from)) throw new Error(`i18n: 원문을 못 찾음 → ${from.slice(0, 80)}`);
+    if (!text.includes(from)) {
+      if (strict) throw new Error(`i18n: 원문을 못 찾음 → ${from.slice(0, 80)}`);
+      console.warn(`i18n: locale string not found → ${from.slice(0, 80)}`);
+      continue;
+    }
     text = text.split(from).join(to);
   }
   return text;
 }
-const readSrc = p => EN ? tr(read(p), I18N[p]) : read(p);
+const readSrc = p => {
+  let text = read(p);
+  if (EN_I18N) text = tr(text, EN_I18N[p]);
+  if (LOCALE_I18N) text = tr(text, LOCALE_I18N[p], false);
+  return text;
+};
 const mime = p => p.endsWith('.gif') ? 'image/gif' : p.endsWith('.png') ? 'image/png' : p.endsWith('.webp') ? 'image/webp' : 'image/svg+xml';
 const data = p => `data:${mime(p)};base64,${fs.readFileSync(path.join(root,p)).toString('base64')}`;
 // ComfyUI로 만든 일반 몬스터 스프라이트(분류별)가 있으면 기존 초상 대신 쓴다
@@ -81,7 +92,7 @@ for (const st of ['mob','hanrorong','subculture']) {
   }
 }
 const source = readSrc('src/HentaiVerse-Side-Scroll.user.js');
-const built = source
+let built = source
   .replace('__HVS_UI_DOCUMENT__', JSON.stringify(html))
   .replace('__HVS_HERO_INDEX__', JSON.stringify(heroIndex))
   .replace('__HVS_HERO_SIZE__', JSON.stringify(JSON.parse(read('assets/characters/packs/subculture-sizes.json'))))
@@ -96,5 +107,8 @@ const built = source
   .replace('__HVS_SYSTEM_MONSTER_PORTRAITS__', JSON.stringify(JSON.parse(read('assets/monsters/system-map.json'))));
 if (built.includes('__HVS_')) throw new Error('Unresolved build placeholder');
 fs.mkdirSync(path.join(root,'dist'),{recursive:true});
-fs.writeFileSync(path.join(root,'dist',EN ? 'HentaiVerse-Side-Scroll.en.user.js' : 'HentaiVerse-Side-Scroll.user.js'), EN ? tr(built, I18N.final) : built);
+if (EN_I18N) built = tr(built, EN_I18N.final);
+if (LOCALE_I18N) built = tr(built, LOCALE_I18N.final, false);
+const suffix = { ko: '', en: '.en', ja: '.ja', 'zh-CN': '.zh-CN', 'zh-TW': '.zh-TW' }[LANG];
+fs.writeFileSync(path.join(root,'dist',`HentaiVerse-Side-Scroll${suffix}.user.js`), built);
 console.log(`Built standalone userscript (${Buffer.byteLength(built)} bytes, ${Object.keys(JSON.parse(read('assets/monsters/ordinary.json'))).length} normal and ${Object.keys(JSON.parse(read('assets/monsters/elite.json'))).length} elite portraits).`);
