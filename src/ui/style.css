@@ -950,3 +950,11 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 @keyframes jpxStop{0%,100%{filter:none}50%{filter:brightness(1.25)}}
 .act--jpx.jpx-stop{background:radial-gradient(circle at 50% 35%,#ff8a80aa,transparent 62%),linear-gradient(#c62828,#5c0a0a)!important}
 .act--jpx.jpx-stop::before{background:conic-gradient(from 210deg,#ff5a4f,#ffb0aa,#d32f2f,#ff5a4f)!important}
+
+/* 0.16.17: 네임드 컷인 1.5배 크게, 몬스터 썸네일 카드 줄 바로 밑에 붙여서 */
+.named-intro{display:flex!important;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:var(--ni-top,12%);--ni-w:min(45vh,360px)}
+.ni-portrait{width:var(--ni-w)!important;margin-top:0!important;border-width:3px}
+.ni-band{top:calc(var(--ni-top,12%) + var(--ni-w) / 1.586 / 2 - 34px)!important;height:68px!important}
+.ni-band b{font-size:32px!important}
+.ni-name{font-size:24px!important;margin-top:8px}
+.ni-band b{transform:translateX(calc(var(--ni-w) / -2 - 50%  - 28px));white-space:nowrap}

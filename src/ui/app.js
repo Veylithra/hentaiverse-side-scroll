@@ -1618,6 +1618,9 @@ function namedIntro(m) {
   box.innerHTML = '<div class="ni-band"><b>네임드 등장</b></div><div class="ni-portrait"><img alt=""></div><div class="ni-name"></div>';
   if (src) box.querySelector('img').src = src;
   box.querySelector('.ni-name').textContent = m.name || '';
+  // 0.16.17: 위쪽 몬스터 썸네일 카드 줄 바로 밑에 붙여서 나온다
+  const rr = document.querySelector('#roster')?.getBoundingClientRect();
+  if (rr && rr.height) box.style.setProperty('--ni-top', `${Math.round(rr.bottom - h.top + 8)}px`);
   stage.append(box);
   playSfx('named');
   const pic = box.querySelector('.ni-portrait');
