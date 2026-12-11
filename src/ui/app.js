@@ -1937,10 +1937,11 @@ document.querySelectorAll('#map-opts [data-bd]').forEach(b => b.addEventListener
 const PV_GROUND = { cave: .13, forest: 115 / 720, ruins: 115 / 720 };   // 그림 아래에서 발 닿는 선까지(그림 높이 비율)
 let pvOn = false;
 function pvMove(on) {
-  const dock = $('#pv-dock'), buffs = $('#buffs'), quick = $('#quickbar');
-  if (!dock || !buffs || !quick) return;
-  if (on) { if (buffs.parentElement !== dock) dock.append(buffs); if (quick.parentElement !== dock) dock.append(quick); }
+  const dock = $('#pv-dock'), buffs = $('#buffs'), quick = $('#quickbar'), roster = $('#roster');
+  if (!dock || !buffs || !quick || !roster) return;
+  if (on) { const mid = $('#pv-mid'); if (mid && roster.parentElement !== mid) mid.append(roster); if (buffs.parentElement !== dock) dock.append(buffs); if (quick.parentElement !== dock) dock.append(quick); }
   else {
+    const tc = document.querySelector('.hud-tc'); if (roster.parentElement !== tc) tc.append(roster);
     const tl = document.querySelector('.hud-tl'), bl = document.querySelector('.hud-bl');
     if (buffs.parentElement !== tl) tl.append(buffs);
     if (quick.parentElement !== bl) bl.append(quick);
@@ -1951,16 +1952,24 @@ function layoutPortrait() {
   const st = $('#stage'); if (!st) return;
   const W = st.clientWidth, H = st.clientHeight; if (!W || !H) return;
   const z = Math.max(.8, Math.min(4, W / 370, H / 760));
-  const rosterH = 56, auto = 150, btn = 52;                     // 아래 값들은 390px 폰 기준(화면에서는 z배)
-  const topD = 108 + rosterH + 10;                               // 상단바 + 정보줄 + 몬스터 카드 줄
+  const auto = 150, btn = 52;                                   // 아래 값들은 390px 폰 기준(화면에서는 z배)
+  const topD = 112;                                             // 상단바 + 정보줄
   const ctl = Math.max(auto, btn * 2 + 14) + 6, dockH = 62, names = 44;
   const pvTop = topD * z;
-  const room = H - pvTop - (ctl + 14 + dockH + names) * z;
-  const band = Math.round(Math.max(170 * z, Math.min(W * 1.2, room)));
+  const room = H - pvTop - (ctl + 14 + dockH + names) * z;     // 전투 칸 + 몬스터 카드 칸
+  // 0.16.32: 몬스터 카드는 전투 칸과 아래 칸 사이 빈 곳 가운데에 한 줄 3장씩 크게. 전투 칸은 최소 55%는 지킨다
+  const n = $('#roster')?.childElementCount || 0, rows = Math.ceil(n / 3);
+  const want = rows ? rows * (80 + 6) + 10 : 0;                // 카드 칸이 원하는 높이(디자인 px)
+  const band = Math.round(Math.max(170 * z, Math.min(W * 1.2, Math.max(room * .55, room - want * z))));
+  const free = Math.max(0, (room - band) / z);                 // 카드 칸에 남은 높이(디자인 px)
+  const cardH = rows ? Math.max(44, Math.min(80, (free - 10 - rows * 6) / rows)) : 0;
+  const midH = rows ? rows * (cardH + 6) - 6 : 0;
+  const midTop = (pvTop + band) / z + names + Math.max(0, (free - midH) / 2);
+  app.style.setProperty('--pv-mid', `${midTop.toFixed(1)}px`);
   const g = PV_GROUND[mapId] ?? .13;
   const ground = pvTop + band * (1 - g);
   const set = (k, v) => app.style.setProperty(k, v);
-  set('--pvz', z.toFixed(3)); set('--pv-top', `${pvTop.toFixed(1)}px`); set('--pv-top-d', `${topD}px`); set('--pv-h', `${band}px`); set('--pv-rh', `${rosterH}px`);
+  set('--pvz', z.toFixed(3)); set('--pv-top', `${pvTop.toFixed(1)}px`); set('--pv-top-d', `${topD}px`); set('--pv-h', `${band}px`); set('--pv-rh', `${cardH.toFixed(1)}px`);
   set('--pv-auto', `${auto}px`); set('--pv-btn', `${btn}px`); set('--pv-ctl', `${ctl}px`);
   st.style.setProperty('--floor', `${(Math.max(.08, (H - ground) / H) * 100).toFixed(2)}%`);
   lastJpxRect = ''; requestAnimationFrame(reportJpxRect);
@@ -1969,10 +1978,12 @@ function applyPortrait() {
   const on = matchMedia('(max-aspect-ratio:1/1)').matches;
   if (on !== pvOn) {
     pvOn = on; app.classList.toggle('pv', on); pvMove(on);
-    if (!on) { app.classList.remove('deco-open'); for (const k of ['--pvz','--pv-top','--pv-top-d','--pv-h','--pv-rh','--pv-auto','--pv-btn','--pv-ctl']) app.style.removeProperty(k); $('#stage')?.style.removeProperty('--floor'); fitMapFloor(); }
+    if (!on) { app.classList.remove('deco-open'); for (const k of ['--pv-mid','--pvz','--pv-top','--pv-top-d','--pv-h','--pv-rh','--pv-auto','--pv-btn','--pv-ctl']) app.style.removeProperty(k); $('#stage')?.style.removeProperty('--floor'); fitMapFloor(); }
     if (typeof relayoutMonsters === 'function') { sizeCache = null; relayoutMonsters(); }
   }
   if (on) layoutPortrait();
 }
 addEventListener('resize', applyPortrait); applyPortrait(); setTimeout(applyPortrait, 300);
 $('#deco-button')?.addEventListener('click', () => { const open = !app.classList.contains('deco-open'); app.classList.toggle('deco-open', open); $('#deco-button').setAttribute('aria-expanded', String(open)); });
+// 몬스터 수가 바뀌면(라운드마다) 세로 배치를 다시 계산
+new MutationObserver(() => { if (pvOn) layoutPortrait(); }).observe($('#roster'), { childList: true });

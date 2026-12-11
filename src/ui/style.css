@@ -1092,3 +1092,13 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 .app.pv .profile-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .app.pv .profile-name span{display:none!important}
 .app.pv .profile-body{flex:1;min-width:0}
+
+/* 0.16.32: 세로 화면 — 몬스터 카드는 아래 칸에 3열로 크게 */
+.app.pv .pv-mid .hud-roster{position:static!important;display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-rows:var(--pv-rh,74px)!important;gap:6px!important;width:auto!important;max-width:none!important;max-height:none!important;margin:0!important;overflow:visible!important;zoom:1!important;justify-content:stretch!important}
+.app.pv .pv-mid .hud-roster .roster-card{width:auto!important;min-width:0!important;height:var(--pv-rh,74px)!important;flex:none!important;border-radius:10px!important}
+.app.pv .pv-mid .roster-card b{font-size:12px!important}
+.pv-mid{display:none}
+.app.pv .pv-mid{display:block;position:absolute;z-index:8;left:8px;right:8px;top:var(--pv-mid,400px);zoom:var(--pvz,1);pointer-events:none}
+.app.pv .pv-mid>*{pointer-events:auto}
+.app.pv .pv-mid .hud-roster{justify-self:stretch!important}
+.app.pv .pv-mid .roster-name{font-size:12px!important}
