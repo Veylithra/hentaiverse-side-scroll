@@ -1125,3 +1125,67 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 /* 0.16.36: 세로 화면 — 'N차 공격' 띠는 전투 칸 위쪽(정보 줄과 안 겹치게) */
 .app.pv .banner{top:calc((var(--pv-top,170px) + var(--pv-h,300px) * .1) / var(--pvz,1))!important}
 .combo{white-space:nowrap}
+
+/* ══ 0.16.37 휴대폰 가로(.app.ml): 높이가 낮은 화면에 맞춘 한 화면 배치. 위 줄 = 프로필·맵/BGM·시계·아이콘, 그 아래 몬스터 카드, 아래 오른쪽 큰 AUTO ══ */
+.app.ml .minimap,.app.ml .log-line{display:none!important}
+.app.ml .deco-button{display:grid!important;place-items:center}
+.app.ml .hud-tl{left:6px!important;top:6px!important;width:250px!important;gap:4px!important}
+.app.ml .profile{padding:4px 8px 4px 4px!important;gap:7px!important;border-radius:12px!important}
+.app.ml .who-portrait{width:44px!important;height:44px!important}.app.ml .who-face{width:38px!important;height:38px!important}
+.app.ml .profile-name span{display:none!important}.app.ml .profile-name b{font-size:13px!important}
+.app.ml .vital{grid-template-columns:1fr auto!important;gap:4px!important}.app.ml .vital b{font-size:9px!important}
+.app.ml .hero-opts{display:none!important}
+.app.ml.deco-open .hero-opts{display:grid!important;position:fixed!important;left:auto!important;right:8px!important;top:48px!important;bottom:auto!important;width:300px!important;z-index:60!important;grid-template-columns:1fr 1fr!important;gap:8px!important;padding:12px!important;border-radius:14px!important;background:rgba(14,16,24,.96)!important;box-shadow:0 10px 30px #000c!important}
+.app.ml.deco-open .hud-tl{z-index:60!important}
+.app.ml .hud-tl .hud-buffs{max-width:250px!important}
+.app.ml .pv-map{display:block;position:absolute;z-index:8;left:calc(262px * var(--ui,1));top:calc(6px * var(--ui,1));zoom:var(--ui,1)}
+.app.ml .pv-map .map-opts{position:static!important;display:flex!important;flex-wrap:nowrap!important;gap:4px!important;padding:4px 6px!important;top:auto!important}
+.app.ml .pv-map .map-seg button{padding:3px 6px!important;font-size:11px!important}
+.app.ml .pv-map .bgm-step button{width:20px;height:20px}
+.app.ml .hud-tc{top:6px!important}
+.app.ml .encounter{flex-direction:row!important;align-items:baseline;gap:6px!important;padding:4px 10px!important;margin-left:auto!important;margin-right:calc(210px)!important}
+.app.ml .encounter .pill-label,.app.ml .encounter::before,.app.ml .encounter::after{display:none!important}
+.app.ml .encounter b{font-size:15px!important}
+.app.ml .hud-tc{display:grid!important;justify-items:end!important;gap:6px!important}
+.app.ml .hud-tc .hud-roster{justify-self:center!important;width:calc(100vw / var(--ui,1) - 560px)!important;max-width:none!important;margin-top:4px!important}
+.app.ml .hud-roster .roster-card{height:46px!important;border-radius:8px!important}
+.app.ml .roster-card b{font-size:9px!important}
+.app.ml .hud-tr{right:6px!important;top:6px!important;gap:4px!important}
+.app.ml .icon-button{width:32px!important;height:32px!important;font-size:13px!important}
+.app.ml .hud-bc{bottom:6px!important}
+.app.ml .status-pill{padding:5px 10px!important;font-size:11px!important}
+.app.ml .hud-bl{left:6px!important;top:auto!important;bottom:6px!important;transform:none!important}
+.app.ml .quickbar{flex-direction:row!important;flex-wrap:wrap!important;max-width:250px!important;max-height:none!important}
+/* 조작: 오른쪽 아래 큰 AUTO, 왼쪽에 작은 버튼 3개씩 2줄 */
+.app.ml .hud-br{right:6px!important;bottom:6px!important;width:300px!important;height:150px!important;transform:none!important}
+.app.ml .act--jpx{right:0!important;bottom:0!important;width:128px!important;height:128px!important}
+.app.ml .act--jpx b{font-size:24px!important}.app.ml .act--jpx small{font-size:11px!important}
+.app.ml .act--panel{right:0!important;bottom:134px!important;height:22px!important;width:auto!important}
+.app.ml .act--focus,.app.ml .act--skill,.app.ml .act--attack,.app.ml .act--spirit,.app.ml .act--items,.app.ml .act--defend{left:auto!important;width:46px!important;height:46px!important;border-radius:12px!important;font-size:9px!important}
+.app.ml .act i{font-size:16px!important}
+.app.ml .act--focus,.app.ml .act--skill,.app.ml .act--attack{bottom:56px!important}
+.app.ml .act--spirit,.app.ml .act--items,.app.ml .act--defend{bottom:4px!important}
+.app.ml .act--attack,.app.ml .act--defend{right:136px!important}
+.app.ml .act--skill,.app.ml .act--items{right:188px!important}
+.app.ml .act--focus,.app.ml .act--spirit{right:240px!important}
+/* 전투: 캐릭터·몬스터를 화면 높이에 맞게, 이름표·체력바는 UI 배율로 */
+.app.ml .hero{left:4%!important;height:56%!important;width:22vw!important}
+.app.ml .enemies{left:30%!important;right:calc(2% + 300px * var(--ui,1))!important;top:auto!important;height:52%!important}
+.app.ml .hero .nameplate,.app.ml .hero .unit-hp{zoom:var(--ui,1)}
+.app.ml .enemy .unit-hp,.app.ml .enemy .nameplate{zoom:1!important}
+.app.ml .enemy .unit-hp{width:max(min(var(--slot,100px),72%),calc(46px * var(--ui,1)))!important;left:50%!important;right:auto!important;transform:translateX(-50%);height:calc(9px * var(--ui,1))!important;bottom:calc(-16px * var(--ui,1))!important;top:auto!important}
+.app.ml .enemy .unit-hp b{font-size:calc(8px * var(--ui,1))!important;line-height:calc(9px * var(--ui,1))!important}
+.app.ml .enemy .nameplate{width:max-content!important;max-width:max(min(var(--slot,100px),82%),calc(70px * var(--ui,1)))!important;bottom:calc(-38px * var(--ui,1))!important;top:auto!important;font-size:calc(9.5px * var(--ui,1))!important;padding:calc(2px * var(--ui,1)) calc(6px * var(--ui,1))!important;white-space:normal!important;text-align:center;overflow:hidden!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.app.ml .drop-card,.app.ml .banner{zoom:var(--ui,1)}
+.app.ml .settings-panel{max-height:calc(100vh / var(--ui,1) - 56px)!important}
+/* 0.16.37 휴대폰 가로 — 위 한 줄: 프로필 · 맵/BGM · (스태미나·라운드) · 시계 · 아이콘, 그 아래 몬스터 카드 */
+.app.ml .pv-map{left:262px!important;top:6px!important}
+.app.ml .pv-map .map-opts>b:first-child{display:none!important}
+.app.ml .hud-tc{display:block!important;left:0!important;right:0!important}
+.app.ml .hud-tc>.encounter{position:absolute!important;right:196px!important;top:0!important;margin:0!important;transform:none!important}
+.app.ml .hud-bc{top:6px!important;bottom:auto!important;left:auto!important;right:318px!important;transform:none!important}
+.app.ml .status-pill{padding:7px 10px!important}
+.app.ml .hud-tc .hud-roster{margin:46px auto 0!important;justify-self:auto!important}
+.app.ml .hud-roster .roster-card{height:40px!important}
+.app.ml .stage{--floor:20%!important}
+.app.ml .enemies{right:calc(2% + 320px * var(--ui,1))!important;overflow:visible}

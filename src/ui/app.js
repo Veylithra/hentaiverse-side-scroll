@@ -1151,8 +1151,11 @@ $('#hero-char').addEventListener('change', e => parent.postMessage({ type:'hv-si
 $('#refresh-button').addEventListener('click', () => { $('#refresh-button').classList.add('spinning'); parent.postMessage({ type:'hv-side-scroll:refresh' }, '*'); });
 // 설정 패널
 // HUD 크기: 1280×760 기준으로 작은 화면에서는 줄인다
+function isMobileLand() { return innerWidth > innerHeight && innerHeight < 600 && (matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0); }
 function fitUi() {
   const tall = innerHeight > innerWidth;
+  // 0.16.37: 휴대폰 가로(터치 + 낮은 화면)는 높이 기준 배율로 따로 배치
+  if (isMobileLand()) { document.documentElement.style.setProperty('--ui', Math.max(.55, Math.min(1.6, innerHeight / 330, innerWidth / 1150)).toFixed(3)); return; }
   const s = tall ? 1 : Math.max(.5, Math.min(1, innerWidth / 1280, innerHeight / 760));
   document.documentElement.style.setProperty('--ui', s.toFixed(3));
 }
@@ -1898,7 +1901,7 @@ setInterval(() => {
 function placeMapOpts() {
   // 0.16.26: 몬스터 카드 줄 위쪽(프로필 오른쪽 빈 곳)에 먼저 두고, 자리가 없으면 카드 줄 아래로
   const box = $('#map-opts'), opts = box?.parentElement, roster = $('#roster');
-  if (!box || !opts || matchMedia('(max-aspect-ratio:1/1)').matches) { box?.style.removeProperty('top'); return; }
+  if (!box || !opts || matchMedia('(max-aspect-ratio:1/1)').matches || app.classList.contains('ml')) { box?.style.removeProperty('top'); return; }
   const o = opts.getBoundingClientRect(), b = box.getBoundingClientRect();
   const zoom = o.height / (opts.offsetHeight || o.height) || 1;
   let top = -1;
@@ -1978,6 +1981,16 @@ function layoutPortrait() {
   lastJpxRect = ''; requestAnimationFrame(reportJpxRect);
 }
 function applyPortrait() {
+  // 휴대폰 가로: 맵·BGM 줄을 위쪽 줄로 꺼내고 🎨 버튼을 쓴다
+  const ml = isMobileLand();
+  if (ml !== app.classList.contains('ml')) {
+    app.classList.toggle('ml', ml); fitUi();
+    const mapBox = $('#map-opts'), pvMap = $('#pv-map'), opts = document.querySelector('.hero-opts');
+    if (mapBox && pvMap && opts) { if (ml) pvMap.append(mapBox); else if (!matchMedia('(max-aspect-ratio:1/1)').matches) opts.append(mapBox); }
+    if (!ml) app.classList.remove('deco-open');
+    sizeCache = null; if (typeof relayoutMonsters === 'function') relayoutMonsters();
+    lastJpxRect = ''; requestAnimationFrame(reportJpxRect);
+  }
   const on = matchMedia('(max-aspect-ratio:1/1)').matches;
   if (on !== pvOn) {
     pvOn = on; app.classList.toggle('pv', on); pvMove(on);
