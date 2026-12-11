@@ -1077,3 +1077,18 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 .app.pv.deco-open .hud-tl{z-index:60!important}
 .app.pv .godrays,.app.pv .cave-glow{top:var(--pv-top,170px)!important;bottom:auto!important;height:var(--pv-h,300px)!important}
 .app.pv .hud-tc>.encounter{position:absolute!important;left:0!important;top:0!important;margin:0!important;transform:none!important}
+
+/* 0.16.31: 세로 화면 UI 전체를 화면 크기에 맞춰 z배(--pvz) — PC 폭으로 그려지는 휴대폰 브라우저에서도 알맞은 크기 */
+.app.pv .hud,.app.pv .settings-panel,.app.pv .sound-hint,.app.pv .pv-dock{zoom:var(--pvz,1)!important}
+.app.pv .hud-tc .hud-roster{zoom:1!important}
+.app.pv .sound-hint{top:calc(var(--pv-top-d,164px) + 8px)!important}
+.app.pv .hud-tl{width:min(calc(100% - 222px),260px)!important}
+.app.pv .hero .nameplate,.app.pv .hero .unit-hp,.app.pv .enemy .nameplate,.app.pv .enemy .unit-hp{zoom:var(--pvz,1)}
+.app.pv .drop-card,.app.pv .banner{zoom:var(--pvz,1)}
+.app.pv.deco-open .hero-opts{left:8px!important;right:8px!important}
+.app.pv .hud-tc,.app.pv .hud-bc{top:74px!important}
+.app.pv .hud-tl{width:calc(100% - 196px)!important;max-width:280px}
+.app.pv .icon-button{width:31px!important;height:31px!important;font-size:13px!important}
+.app.pv .profile-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app.pv .profile-name span{display:none!important}
+.app.pv .profile-body{flex:1;min-width:0}

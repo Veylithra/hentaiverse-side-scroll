@@ -1947,20 +1947,20 @@ function pvMove(on) {
   }
 }
 function layoutPortrait() {
+  // 0.16.31: 휴대폰 브라우저가 PC 폭(약 980px)으로 그리는 경우가 많아, 390px 폰 기준으로 짠 배치를 화면 폭·높이에 맞춰 통째로 키운다(z배)
   const st = $('#stage'); if (!st) return;
   const W = st.clientWidth, H = st.clientHeight; if (!W || !H) return;
-  const safeTop = 0;
-  const rosterH = Math.round(Math.max(48, Math.min(66, W * .14)));
-  const pvTop = safeTop + 98 + rosterH + 10;                    // 상단바(~58) + 정보줄(~30) + 몬스터 카드 줄
-  const auto = Math.round(Math.max(116, Math.min(170, W * .36)));
-  const btn = Math.round(Math.max(44, Math.min(58, W * .13)));
-  const ctl = Math.max(auto, btn * 2 + 14) + 6;                // 아래 조작 칸 높이
-  const dockH = 62, names = 40;
-  const band = Math.round(Math.max(170, Math.min(W * 1.05, H - pvTop - ctl - 14 - dockH - names)));
+  const z = Math.max(.8, Math.min(4, W / 370, H / 760));
+  const rosterH = 56, auto = 150, btn = 52;                     // 아래 값들은 390px 폰 기준(화면에서는 z배)
+  const topD = 108 + rosterH + 10;                               // 상단바 + 정보줄 + 몬스터 카드 줄
+  const ctl = Math.max(auto, btn * 2 + 14) + 6, dockH = 62, names = 44;
+  const pvTop = topD * z;
+  const room = H - pvTop - (ctl + 14 + dockH + names) * z;
+  const band = Math.round(Math.max(170 * z, Math.min(W * 1.2, room)));
   const g = PV_GROUND[mapId] ?? .13;
   const ground = pvTop + band * (1 - g);
   const set = (k, v) => app.style.setProperty(k, v);
-  set('--pv-top', `${pvTop}px`); set('--pv-h', `${band}px`); set('--pv-rh', `${rosterH}px`);
+  set('--pvz', z.toFixed(3)); set('--pv-top', `${pvTop.toFixed(1)}px`); set('--pv-top-d', `${topD}px`); set('--pv-h', `${band}px`); set('--pv-rh', `${rosterH}px`);
   set('--pv-auto', `${auto}px`); set('--pv-btn', `${btn}px`); set('--pv-ctl', `${ctl}px`);
   st.style.setProperty('--floor', `${(Math.max(.08, (H - ground) / H) * 100).toFixed(2)}%`);
   lastJpxRect = ''; requestAnimationFrame(reportJpxRect);
@@ -1969,7 +1969,7 @@ function applyPortrait() {
   const on = matchMedia('(max-aspect-ratio:1/1)').matches;
   if (on !== pvOn) {
     pvOn = on; app.classList.toggle('pv', on); pvMove(on);
-    if (!on) { app.classList.remove('deco-open'); for (const k of ['--pv-top','--pv-h','--pv-rh','--pv-auto','--pv-btn','--pv-ctl']) app.style.removeProperty(k); $('#stage')?.style.removeProperty('--floor'); fitMapFloor(); }
+    if (!on) { app.classList.remove('deco-open'); for (const k of ['--pvz','--pv-top','--pv-top-d','--pv-h','--pv-rh','--pv-auto','--pv-btn','--pv-ctl']) app.style.removeProperty(k); $('#stage')?.style.removeProperty('--floor'); fitMapFloor(); }
     if (typeof relayoutMonsters === 'function') { sizeCache = null; relayoutMonsters(); }
   }
   if (on) layoutPortrait();
