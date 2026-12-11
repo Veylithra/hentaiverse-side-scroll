@@ -1609,6 +1609,19 @@ onEvent = function (event) {
 // ── 네임드 등장(0.16.3): 초상화를 크게 보여 준 뒤 위쪽 썸네일 칸으로 날아가 들어간다 + 부드러운 경고음 ──
 const namedSeen = new Set();
 let namedRound = -1;
+// 네임드 강함 순위(높을수록 강함). 핸버스 네임드 등급을 기준으로 잡은 추정치이며, 모르는 이름은 등급(엘리트>레어)으로만 판단한다.
+const NAMED_POWER = [
+  [/invisible pink unicorn|flying spaghetti/i, 100], [/real life/i, 95], [/yggdrasil/i, 90], [/urd|verdandi|skuld/i, 85],
+  [/drogon/i, 80], [/rhaegal|viserion/i, 78],
+  [/achievement grind|bottomless dungeon|new game plus|hardcore mode|time trial|recycled boss rush/i, 70],
+  [/konata|mikuru|ryoko|yuki/i, 60], [/twilight|rainbow dash|pinkie|rarity|applejack|fluttershy/i, 50], [/spike|gummy|angel bunny/i, 40],
+  [/manbearpig|dalek/i, 30], [/mithra|white bunneh/i, 25],
+];
+function namedPower(m) {
+  const name = String(m.name || '');
+  const hit = NAMED_POWER.find(([re]) => re.test(name));
+  return (hit ? hit[1] : (m.rarity === 'elite' ? 55 : 20)) + (m.rarity === 'elite' ? 1 : 0);
+}
 function namedIntro(m) {
   const card = [...document.querySelectorAll('#roster .roster-card')].find(b => b.title === (m.name || ''));
   const src = m.card || card?.querySelector('img')?.src;
@@ -1640,7 +1653,8 @@ const rosterRender0 = renderRoster;
 renderRoster = function (list) {
   rosterRender0(list);
   if (lastRound !== namedRound) { namedRound = lastRound; namedSeen.clear(); }
-  const fresh = list.filter(m => isNamed(m) && !isDead(m) && !namedSeen.has(m.id + '|' + m.name));
+  // 0.16.18: 여러 네임드가 한꺼번에 나오면 강한 순서로 컷인을 보여 준다
+  const fresh = list.filter(m => isNamed(m) && !isDead(m) && !namedSeen.has(m.id + '|' + m.name)).sort((x, y) => namedPower(y) - namedPower(x));
   fresh.forEach(m => namedSeen.add(m.id + '|' + m.name));
   fresh.slice(0, 2).forEach((m, i) => setTimeout(() => namedIntro(m), 250 + i * 1500));
 };
