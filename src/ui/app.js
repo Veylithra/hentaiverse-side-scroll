@@ -1849,7 +1849,8 @@ function setBgmVol(v) {
   if (bgmNode && audio) bgmNode.g.gain.setTargetAtTime(bgmLevel(), audio.currentTime, .15);
   playBgm();
 }
-const bgmLevel = () => soundEnabled ? bgmVol * .45 : 0;   // 효과음보다 한참 뒤에 깔리게
+// 0.16.26: 효과음에 묻히지 않게 크게(50% = 0.55배) + 효과음 압축기를 거치지 않고 바로 출력(타격 때 음악이 눌리지 않게)
+const bgmLevel = () => soundEnabled ? bgmVol * 1.1 : 0;
 async function bgmBuffer(id) {
   if (!BGM[id] || !audio) return null;
   if (!bgmBufs.has(id)) bgmBufs.set(id, fetch(BGM[id]).then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b)).catch(() => null));
@@ -1872,7 +1873,7 @@ async function playBgm() {
   const src = audio.createBufferSource(), g = audio.createGain(), t = audio.currentTime;
   src.buffer = buf; src.loop = true;
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(bgmLevel(), t + 1.5);
-  src.connect(g); g.connect(master()); src.start(t);
+  src.connect(g); g.connect(audio.destination); src.start(t);
   bgmNode = { src, g };
 }
 // 소리를 켜거나(화면 첫 터치) 소리 버튼을 누르면 배경음악도 따라간다
@@ -1892,13 +1893,21 @@ setInterval(() => {
 })();
 // 맵 창이 몬스터 카드 줄과 겹치면 카드 줄 바로 아래로 내린다
 function placeMapOpts() {
+  // 0.16.26: 몬스터 카드 줄 위쪽(프로필 오른쪽 빈 곳)에 먼저 두고, 자리가 없으면 카드 줄 아래로
   const box = $('#map-opts'), opts = box?.parentElement, roster = $('#roster');
   if (!box || !opts || matchMedia('(max-aspect-ratio:1/1)').matches) { box?.style.removeProperty('top'); return; }
   const o = opts.getBoundingClientRect(), b = box.getBoundingClientRect();
+  const zoom = o.height / (opts.offsetHeight || o.height) || 1;
   let top = -1;
   if (roster && roster.offsetParent && roster.childElementCount) {
-    const r = roster.getBoundingClientRect(), zoom = o.height / (opts.offsetHeight || o.height) || 1;
-    if (r.right > b.left && r.left < b.right + 20 && r.bottom + 6 > o.top) top = Math.max(-1, (r.bottom + 6 - o.top) / zoom);
+    const r = roster.getBoundingClientRect();
+    if (r.right > b.left && r.left < b.right + 20) {
+      const above = r.top - 6 - b.height;               // 카드 줄 바로 위
+      top = above >= 6 ? (above - o.top) / zoom : (r.bottom + 6 - o.top) / zoom;
+    }
+  } else {
+    const prof = opts.previousElementSibling?.getBoundingClientRect?.();
+    if (prof) top = (prof.top - o.top) / zoom;            // 카드가 없으면 프로필 높이에 맞춤
   }
   box.style.top = `${top.toFixed(0)}px`;
 }
