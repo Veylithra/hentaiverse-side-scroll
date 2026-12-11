@@ -1102,3 +1102,20 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 .app.pv .pv-mid>*{pointer-events:auto}
 .app.pv .pv-mid .hud-roster{justify-self:stretch!important}
 .app.pv .pv-mid .roster-name{font-size:12px!important}
+/* 0.16.33: 세로 화면 몬스터 체력바·이름표가 화면 배율(zoom)과 칸 폭이 겹쳐 아주 길어지던 문제 — 몬스터 폭 안에서만, 글자만 배율 적용 */
+.app.pv .enemy .unit-hp,.app.pv .enemy .nameplate{zoom:1!important}
+.app.pv .enemy .unit-hp{width:min(var(--slot,100px),72%)!important;left:50%!important;right:auto!important;transform:translateX(-50%);height:calc(9px * var(--pvz,1))!important;bottom:calc(-16px * var(--pvz,1))!important;top:auto!important}
+.app.pv .enemy .unit-hp b{font-size:calc(8px * var(--pvz,1))!important;line-height:calc(9px * var(--pvz,1))!important}
+.app.pv .enemy .nameplate{width:max-content!important;max-width:min(var(--slot,100px),82%)!important;bottom:calc(-38px * var(--pvz,1))!important;top:auto!important;font-size:calc(9.5px * var(--pvz,1))!important;padding:calc(2px * var(--pvz,1)) calc(6px * var(--pvz,1))!important;white-space:normal!important;text-align:center;overflow:hidden!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.app.pv .enemy .unit-hp{width:max(min(var(--slot,100px),72%),calc(46px * var(--pvz,1)))!important}
+.app.pv .enemy .nameplate{max-width:max(min(var(--slot,100px),82%),calc(70px * var(--pvz,1)))!important}
+/* 0.16.33: 세로 화면 — 맵·BGM 줄은 정보 줄 바로 아래에 늘 보이게 */
+.pv-map{display:none}
+.app.pv .pv-map{display:block;position:absolute;z-index:8;left:8px;right:8px;top:110px;zoom:var(--pvz,1)}
+.app.pv .pv-map .map-opts{position:static!important;display:flex!important;flex-wrap:nowrap!important;justify-content:space-between;gap:4px!important;padding:5px 6px!important;min-width:0;width:auto;top:auto!important}
+.app.pv .pv-map .map-opts>b{font-size:10px!important}
+.app.pv .pv-map .map-seg{gap:3px}
+.app.pv .pv-map .map-seg button{padding:4px 6px!important;font-size:11px!important}
+.app.pv .pv-map .bgm-toggle{padding:4px 7px;min-width:36px;font-size:11px}
+.app.pv .pv-map .bgm-step{gap:2px}.app.pv .pv-map .bgm-step button{width:20px;height:20px}.app.pv .pv-map .bgm-step b{min-width:30px;font-size:10.5px}
+.app.pv .pv-map .map-sep{margin:0 1px}

@@ -1939,6 +1939,8 @@ let pvOn = false;
 function pvMove(on) {
   const dock = $('#pv-dock'), buffs = $('#buffs'), quick = $('#quickbar'), roster = $('#roster');
   if (!dock || !buffs || !quick || !roster) return;
+  const mapBox = $('#map-opts'), pvMap = $('#pv-map'), opts = document.querySelector('.hero-opts');
+  if (mapBox && pvMap && opts) { if (on) { if (mapBox.parentElement !== pvMap) pvMap.append(mapBox); } else if (mapBox.parentElement !== opts) opts.append(mapBox); }
   if (on) { const mid = $('#pv-mid'); if (mid && roster.parentElement !== mid) mid.append(roster); if (buffs.parentElement !== dock) dock.append(buffs); if (quick.parentElement !== dock) dock.append(quick); }
   else {
     const tc = document.querySelector('.hud-tc'); if (roster.parentElement !== tc) tc.append(roster);
@@ -1953,14 +1955,14 @@ function layoutPortrait() {
   const W = st.clientWidth, H = st.clientHeight; if (!W || !H) return;
   const z = Math.max(.8, Math.min(4, W / 370, H / 760));
   const auto = 150, btn = 52;                                   // 아래 값들은 390px 폰 기준(화면에서는 z배)
-  const topD = 112;                                             // 상단바 + 정보줄
+  const topD = 150;                                             // 상단바 + 정보줄 + 맵·BGM 줄(0.16.33)
   const ctl = Math.max(auto, btn * 2 + 14) + 6, dockH = 62, names = 44;
   const pvTop = topD * z;
   const room = H - pvTop - (ctl + 14 + dockH + names) * z;     // 전투 칸 + 몬스터 카드 칸
   // 0.16.32: 몬스터 카드는 전투 칸과 아래 칸 사이 빈 곳 가운데에 한 줄 3장씩 크게. 전투 칸은 최소 55%는 지킨다
   const n = $('#roster')?.childElementCount || 0, rows = Math.ceil(n / 3);
   const want = rows ? rows * (80 + 6) + 10 : 0;                // 카드 칸이 원하는 높이(디자인 px)
-  const band = Math.round(Math.max(170 * z, Math.min(W * 1.2, Math.max(room * .55, room - want * z))));
+  const band = Math.round(Math.max(170 * z, Math.min(W * 1.35, Math.max(room * .55, room - want * z))));
   const free = Math.max(0, (room - band) / z);                 // 카드 칸에 남은 높이(디자인 px)
   const cardH = rows ? Math.max(44, Math.min(80, (free - 10 - rows * 6) / rows)) : 0;
   const midH = rows ? rows * (cardH + 6) - 6 : 0;
