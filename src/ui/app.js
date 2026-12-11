@@ -1757,25 +1757,49 @@ function noise_(dur) {
   for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
   return noiseCache;
 }
-// [성녀 스킬 03] 천상의 현악 + 빛의 입자. 1.5초 안에 연달아 쓰면 화음이 5단계까지 올라간다.
-let saintStack = 0, saintLast = -9;
+// [성녀 스킬] '천사의 축복' Cmaj9 오픈 보이싱 (0.16.23). 2.4초 안에 연달아 쓰면 C4→G4→D5→E5→C5로 쌓인다.
+// 145Hz 하이패스·520Hz 흉성 부스트·2단 로우패스·3kHz 노치·리미터, 성당 에코, 동시 4보이스 제한.
+const SAINT_NOTES = [261.63, 392.00, 587.33, 659.25, 523.25], SAINT_VOL = [1.0, .90, .78, .72, .68], SAINT_PAN = [0, -.22, .22, -.35, 0];
+let saintStep = 0, saintReset = 0, saintChain = null, saintVoices = [];
+function saintChainFor(ctx) {
+  if (saintChain && saintChain.ctx === ctx) return saintChain;
+  const now = ctx.currentTime, bq = (type, f, q, gain) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.setValueAtTime(f, now); n.Q.setValueAtTime(q, now); if (gain != null) n.gain.setValueAtTime(gain, now); return n; };
+  const hp = bq('highpass', 145, .7), warm = bq('peaking', 520, 1.1, 3.5), lp1 = bq('lowpass', 1120, .55), lp2 = bq('lowpass', 1250, .55), notch = bq('notch', 3000, 2.5);
+  const lim = ctx.createDynamicsCompressor();
+  lim.threshold.setValueAtTime(-20, now); lim.knee.setValueAtTime(12, now); lim.ratio.setValueAtTime(14, now); lim.attack.setValueAtTime(.002, now); lim.release.setValueAtTime(.18, now);
+  hp.connect(warm); warm.connect(lp1); lp1.connect(lp2); lp2.connect(notch); notch.connect(lim); lim.connect(master());
+  const echoIn = ctx.createGain(); echoIn.gain.setValueAtTime(.22, now);
+  const delay = ctx.createDelay(); delay.delayTime.setValueAtTime(.28, now);
+  const ef = bq('lowpass', 850, 1), fb = ctx.createGain(); fb.gain.setValueAtTime(.32, now);
+  echoIn.connect(delay); delay.connect(ef); ef.connect(fb); fb.connect(delay); ef.connect(hp);
+  saintVoices = [];
+  return (saintChain = { ctx, input: hp, echoIn });
+}
 function saintSkill03() {
   if (!soundEnabled || !audio || audio.state !== 'running') return;
-  const now = audio.currentTime;
-  saintStack = now - saintLast < 1.5 ? (saintStack + 1) % 5 : 0;
-  saintLast = now;
-  const baseFreq = 523.25 * [1, 1.125, 1.25, 1.5, 1.667][saintStack];
-  [1, 1.5, 2].forEach((h, idx) => {
-    const osc = audio.createOscillator(), g = audio.createGain(), f = audio.createBiquadFilter();
-    osc.type = idx === 0 ? 'triangle' : 'sine'; osc.frequency.setValueAtTime(baseFreq * h, now);
-    f.type = 'lowpass'; f.frequency.setValueAtTime(2400 - saintStack * 180, now);
-    g.gain.setValueAtTime(.0001, now); g.gain.linearRampToValueAtTime(.14 / (idx + 1), now + .12); g.gain.exponentialRampToValueAtTime(.0001, now + 1.15);
-    osc.connect(f).connect(g).connect(master()); osc.start(now); osc.stop(now + 1.2);
-  });
-  for (let i = 0; i < 3; i++) {
-    const d = i * .06, o = audio.createOscillator(), g = audio.createGain();
-    o.type = 'sine'; o.frequency.setValueAtTime(baseFreq * (2.5 + i * .5), now + d);
-    g.gain.setValueAtTime(.0001, now + d); g.gain.linearRampToValueAtTime(.04, now + d + .02); g.gain.exponentialRampToValueAtTime(.0001, now + d + .45);
-    o.connect(g).connect(master()); o.start(now + d); o.stop(now + d + .5);
+  const ctx = audio, ch = saintChainFor(ctx), now = ctx.currentTime;
+  const step = saintStep, base = SAINT_NOTES[step], vol = SAINT_VOL[step];
+  while (saintVoices.length >= 4) {
+    const old = saintVoices.shift();
+    try { old.g.gain.cancelScheduledValues(now); old.g.gain.setValueAtTime(Math.max(.0001, old.g.gain.value), now); old.g.gain.exponentialRampToValueAtTime(.0001, now + .08); old.oscs.forEach(o => o.stop(now + .09)); } catch {}
   }
+  const mg = ctx.createGain(); mg.gain.setValueAtTime(1, now);
+  const pan = ctx.createStereoPanner(); pan.pan.setValueAtTime(SAINT_PAN[step], now);
+  mg.connect(pan); pan.connect(ch.input); pan.connect(ch.echoIn);
+  const oscs = [], dur = 2.4;
+  const voice = (f, peak, atk, rel) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(f, now);
+    g.gain.setValueAtTime(.0001, now); g.gain.linearRampToValueAtTime(peak, now + atk); g.gain.exponentialRampToValueAtTime(.0001, now + rel);
+    o.connect(g); g.connect(mg); o.start(now); o.stop(now + rel + .05); oscs.push(o);
+  };
+  if (base * .5 >= 125) voice(base * .5, .14 * vol, .08, dur);
+  voice(base, .19 * vol, step === 4 ? .11 : .065, dur);
+  const lfo = ctx.createOscillator(), lg = ctx.createGain();
+  lfo.frequency.setValueAtTime(4.8, now); lg.gain.setValueAtTime(.0001, now); lg.gain.linearRampToValueAtTime(base * .003, now + .45);
+  lfo.connect(lg); oscs.forEach(o => lg.connect(o.frequency)); lfo.start(now); lfo.stop(now + dur + .05); oscs.push(lfo);
+  if (step >= 2) voice(base * 1.498, (step === 4 ? .045 : .055) * vol, .13, dur * .92);
+  saintVoices.push({ g: mg, oscs });
+  if (saintStep < SAINT_NOTES.length - 1) saintStep++;
+  clearTimeout(saintReset); saintReset = setTimeout(() => { saintStep = 0; }, 2400);
 }
