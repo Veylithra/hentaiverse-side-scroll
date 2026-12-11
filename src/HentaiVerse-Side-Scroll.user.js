@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.16.24
+// @version      0.16.25
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -49,8 +49,8 @@
   function readSettings() {
     const clamp=(v,lo,hi,d)=>Number.isFinite(+v)?Math.min(hi,Math.max(lo,+v)):d;
     const style=v=>HERO_PACKS[v]?v:'mob';
-    try { const o=JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); return { sound:o.sound !== false, monsterScale:clamp(o.monsterScale,.5,3,1), heroScale:clamp(o.heroScale,.5,2,1), heroStyle:style(o.heroStyle), heroChar:typeof o.heroChar==='string'?o.heroChar:'auto', quality:o.quality==='performance'?'performance':'quality', soundPack:typeof o.soundPack==='string'?o.soundPack:'', hitVoice:o.hitVoice!==false, keepMain:typeof o.keepMain==='string'?o.keepMain:'', keepSub:typeof o.keepSub==='string'?o.keepSub:'' }; }
-    catch { return { sound:true, monsterScale:1, heroScale:1, heroStyle:'mob', heroChar:'auto', quality:'quality', soundPack:'', hitVoice:true, keepMain:'', keepSub:'' }; }
+    try { const o=JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); return { sound:o.sound !== false, monsterScale:clamp(o.monsterScale,.5,3,1), heroScale:clamp(o.heroScale,.5,2,1), heroStyle:style(o.heroStyle), heroChar:typeof o.heroChar==='string'?o.heroChar:'auto', quality:o.quality==='performance'?'performance':'quality', soundPack:typeof o.soundPack==='string'?o.soundPack:'', hitVoice:o.hitVoice!==false, map:['auto','cave','forest','ruins'].includes(o.map)?o.map:'auto', bgm:clamp(o.bgm,0,1,.5), autoMap:['cave','forest','ruins'].includes(o.autoMap)?o.autoMap:'cave', autoMapRound:Number(o.autoMapRound)||0, keepMain:typeof o.keepMain==='string'?o.keepMain:'', keepSub:typeof o.keepSub==='string'?o.keepSub:'' }; }
+    catch { return { sound:true, monsterScale:1, heroScale:1, heroStyle:'mob', heroChar:'auto', quality:'quality', soundPack:'', hitVoice:true, map:'auto', bgm:.5, autoMap:'cave', autoMapRound:0, keepMain:'', keepSub:'' }; }
   }
   function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {} }
   function ensureAudio() {
@@ -230,6 +230,16 @@
     if (!src) return;
     sentAssets.add(key);
     post('asset', { key, src });
+  }
+  // 맵: 자동이면 새 전투가 시작될 때마다 직전과 다른 맵을 고른다(라운드 사이 새로고침에도 유지)
+  function mapNow(round) {
+    if (settings.map && settings.map !== 'auto') return settings.map;
+    if (round && (round < settings.autoMapRound || (round === 1 && settings.autoMapRound !== 1))) {
+      const pool = ['cave','forest','ruins'].filter(m => m !== settings.autoMap);
+      settings.autoMap = pool[Math.floor(Math.random() * pool.length)];
+    }
+    if (round && round !== settings.autoMapRound) { settings.autoMapRound = round; saveSettings(); }
+    return settings.autoMap || 'cave';
   }
   function readRound(rows) {
     const battle = document.querySelector('#battle_main') || document.querySelector('#battle_right');
@@ -671,7 +681,7 @@
       completionAction:completionControl()?.kind || '',
       encounter:readEncounterClock(), stamina:staminaText(), staminaInfo:{cost:STAM_COST, rounds:stam.rounds, base:stam.base}, commands:readCommands(),
       quick:quickSlots().map(q=>({src:q.src,title:q.title})), menuOpen:raiseMenus(), dock:dockHeight(), jpx:jpxStatus(), jpxPanel:jpxPanelBox(), buffs:readBuffs(), scale:{monster:settings.monsterScale, hero:settings.heroScale},
-      battleType:REALM_LABEL, realm:REALM, soundEnabled:settings.sound, quality:settings.quality, soundPack:settings.soundPack, hitVoice:settings.hitVoice!==false, res:resState(),
+      battleType:REALM_LABEL, realm:REALM, soundEnabled:settings.sound, quality:settings.quality, soundPack:settings.soundPack, hitVoice:settings.hitVoice!==false, map:mapNow(shownRound), mapSetting:settings.map||'auto', bgm:settings.bgm, res:resState(),
     };
   }
   function post(type, payload = {}) {
@@ -1089,6 +1099,8 @@
       if(k==='heroStyle'&&HERO_PACKS[event.data.value]) { settings.heroStyle=event.data.value; settings.heroChar='auto'; }
       if(k==='heroChar'&&typeof event.data.value==='string') settings.heroChar=event.data.value;
       if(k==='soundPack'&&typeof event.data.value==='string') settings.soundPack=event.data.value;
+      if(k==='map'&&['auto','cave','forest','ruins'].includes(event.data.value)) settings.map=event.data.value;
+      if(k==='bgm'&&Number.isFinite(v)) settings.bgm=Math.min(1,Math.max(0,v));
       if(k==='hitVoice') settings.hitVoice=event.data.value!==false&&event.data.value!=='off';
       if(k==='quality') settings.quality=event.data.value==='performance'?'performance':'quality';
       saveSettings(); sync(); return; }

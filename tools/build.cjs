@@ -40,7 +40,14 @@ if (fs.existsSync(soundRoot)) for (const pack of fs.readdirSync(soundRoot).sort(
   }
   if (Object.keys(files).length) sounds[pack] = { label: meta.label || pack, volume: meta.volume || {}, files };
 }
-const js = read('src/ui/app.js').replace('__HVS_FX__', JSON.stringify(fx)).replace('__HVS_SOUNDS__', JSON.stringify(sounds));
+// 맵(배경)과 맵별 BGM: assets/stages/<맵>.webp, assets/bgm/<맵>.opus (동굴 배경은 CSS 기본값)
+const stages = {}, bgm = {};
+for (const m of ['cave','forest','ruins']) {
+  const img = `assets/stages/${m}.webp`, mus = `assets/bgm/${m}.opus`;
+  if (fs.existsSync(path.join(root, img))) stages[m] = data(img);
+  if (fs.existsSync(path.join(root, mus))) bgm[m] = `data:audio/ogg;base64,${fs.readFileSync(path.join(root, mus)).toString('base64')}`;
+}
+const js = read('src/ui/app.js').replace('__HVS_STAGES__', JSON.stringify(stages)).replace('__HVS_BGM__', JSON.stringify(bgm)).replace('__HVS_FX__', JSON.stringify(fx)).replace('__HVS_SOUNDS__', JSON.stringify(sounds));
 const portrait = data('assets/placeholders/monster-portrait-pixel-tall.svg');
 const silhouette = data('assets/placeholders/monster-shadow-walk-2f.svg');
 html = html.replace('<link rel="stylesheet" href="style.css">', `<style>\n${css}\n</style>`)

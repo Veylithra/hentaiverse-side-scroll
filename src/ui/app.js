@@ -14,6 +14,8 @@ const result = $('#result');
 const assets = new Map();
 const FX = (() => { try { return __HVS_FX__; } catch { return {}; } })();
 // 효과음 묶음(v1 기본 합성, v2 Gemini …): assets/sounds/<묶음>/ 의 파일이 빌드 때 들어간다
+const STAGES = (() => { try { return __HVS_STAGES__; } catch { return {}; } })();
+const BGM = (() => { try { return __HVS_BGM__; } catch { return {}; } })();
 const SOUND_PACKS = (() => { try { return __HVS_SOUNDS__; } catch { return {}; } })();  // 빌드 때 이펙트 이미지가 들어간다
 const enemies = new Map();
 let lastRound = 0;
@@ -423,6 +425,7 @@ function applyState(state) {
   hitVoiceOn = state.hitVoice !== false; heroStyleNow = state.player?.style || heroStyleNow;
   { const hv = $('#hit-voice'); if (hv && hv.checked !== hitVoiceOn) hv.checked = hitVoiceOn; }
   applyQuality(state.quality);
+  applyMap(state.map, state.mapSetting); setBgmVol(state.bgm);
   if (state.soundPack) setSoundPack(state.soundPack);
   if (state.res) renderRes(state.res);
   updateSoundHint();
@@ -1178,6 +1181,7 @@ for (const [id, key] of [['monster-scale', 'monsterScale'], ['hero-scale', 'hero
 $('#settings-reset').addEventListener('click', () => {
   for (const key of ['monsterScale', 'heroScale']) parent.postMessage({ type:'hv-side-scroll:setting', key, value: 1 }, '*');
   parent.postMessage({ type:'hv-side-scroll:setting', key:'quality', value:'quality' }, '*');
+  parent.postMessage({ type:'hv-side-scroll:setting', key:'bgm', value:.5 }, '*');
 });
 
 let quickSignature = '';
@@ -1283,9 +1287,9 @@ $('#close-button').addEventListener('click', () => parent.postMessage({ type:'hv
 const voiceRaw = { light: [], heavy: [], potion: [] }, voiceBuf = { light: [], heavy: [], potion: [] };
 let lastVoice = -1;
 function setVoices(v) {
-  for (const g of ['light', 'heavy', 'potion']) { voiceRaw[g] = (v?.[g] || []).map(x => x.buf); voiceBuf[g] = []; }
-  const n = voiceRaw.light.length + voiceRaw.heavy.length + voiceRaw.potion.length;
-  setText($('#voice-count'), n ? `약하게 ${voiceRaw.light.length} · 세게 ${voiceRaw.heavy.length} · 포션 ${voiceRaw.potion.length}` : '없음');
+  // 0.16.24: 내 소리 파일 기능 삭제. 예전에 넣어 둔 파일은 재생하지 않고 저장소에서도 지운다.
+  for (const g of ['light', 'heavy', 'potion']) { voiceRaw[g] = []; voiceBuf[g] = []; }
+  if (['light', 'heavy', 'potion'].some(g => v?.[g]?.length)) parent.postMessage({ type: 'hv-side-scroll:voice-save', clear: true }, '*');
 }
 async function voiceList(g) {
   if (!audio) return [];
@@ -1308,15 +1312,6 @@ async function playVoice(group, force = false) {
   src.connect(g); g.connect(master()); src.onended = () => g.disconnect(); src.start();
   return true;
 }
-document.querySelectorAll('input[data-voice]').forEach(input => input.addEventListener('change', async () => {
-  const files = [...input.files].filter(f => f.size <= 2 * 1024 * 1024).slice(0, 12);
-  if (input.files.length && !files.length) { setText($('#voice-count'), '파일이 너무 커요(2MB 이하)'); return; }
-  const list = await Promise.all(files.map(async f => ({ name: f.name, buf: await f.arrayBuffer() })));
-  parent.postMessage({ type: 'hv-side-scroll:voice-save', group: input.dataset.voice, files: list }, '*');
-  input.value = '';
-}));
-$('#voice-clear').addEventListener('click', () => parent.postMessage({ type: 'hv-side-scroll:voice-save', clear: true }, '*'));
-$('#voice-test').addEventListener('click', () => { unlockAudio(); setTimeout(() => playVoice(Math.random() < .5 ? 'light' : 'heavy', true), 80); });
 
 // 원래 결과창: 횡스크롤을 잠시 닫고 핸버스 원래 화면(획득 아이템·경험치 등)을 보여 준다. 결과 문구를 눌러도 된다.
 const showNative = () => { result.hidden = true; resultDismissedFor = lastCompletion; parent.postMessage({ type:'hv-side-scroll:show-native' }, '*'); };
@@ -1742,12 +1737,18 @@ function hitVoice03() {
   osc.frequency.exponentialRampToValueAtTime(540 * pv, now + .07);
   osc.frequency.exponentialRampToValueAtTime(360 * pv, now + duration);
   const formant = audio.createBiquadFilter(); formant.type = 'bandpass'; formant.frequency.setValueAtTime(1350, now); formant.Q.value = 3.2;
-  const vg = audio.createGain(); vg.gain.setValueAtTime(.0001, now); vg.gain.linearRampToValueAtTime(.22, now + .03); vg.gain.exponentialRampToValueAtTime(.0001, now + duration);
+  // 0.16.24: 타격음에 묻히지 않게 약 3배 크게 + 2.6kHz 둘째 포먼트로 또렷하게, 타격음 직후(40ms)에 나오게
+  const at = now + .04;
+  formant.Q.value = 2.4;
+  const formant2 = audio.createBiquadFilter(); formant2.type = 'bandpass'; formant2.frequency.setValueAtTime(2600, now); formant2.Q.value = 3;
+  const f2g = audio.createGain(); f2g.gain.value = .45; osc.connect(formant2).connect(f2g);
+  const vg = audio.createGain(); vg.gain.setValueAtTime(.0001, now); vg.gain.setValueAtTime(.0001, at); vg.gain.linearRampToValueAtTime(.7, at + .03); vg.gain.exponentialRampToValueAtTime(.0001, at + duration);
+  f2g.connect(vg);
   const noise = audio.createBufferSource(); noise.buffer = noise_(duration);
   const bf = audio.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.setValueAtTime(2200, now); bf.Q.value = 1.5;
-  const bg = audio.createGain(); bg.gain.setValueAtTime(.0001, now); bg.gain.linearRampToValueAtTime(.12, now + .04); bg.gain.exponentialRampToValueAtTime(.0001, now + duration);
+  const bg = audio.createGain(); bg.gain.setValueAtTime(.0001, now); bg.gain.setValueAtTime(.0001, at); bg.gain.linearRampToValueAtTime(.26, at + .04); bg.gain.exponentialRampToValueAtTime(.0001, at + duration);
   osc.connect(formant).connect(vg).connect(master()); noise.connect(bf).connect(bg).connect(master());
-  osc.start(now); osc.stop(now + duration); noise.start(now); noise.stop(now + duration);
+  osc.start(now); osc.stop(at + duration); noise.start(now); noise.stop(at + duration);
 }
 let noiseCache = null;
 function noise_(dur) {
@@ -1757,10 +1758,10 @@ function noise_(dur) {
   for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
   return noiseCache;
 }
-// [성녀 스킬] '천사의 축복' Cmaj9 오픈 보이싱 (0.16.24). 2.4초 안에 연달아 쓰면 C4→G4→D5→E5→C5→E5→D5→G4→C4로 왕복한다.
+// [성녀 스킬] '천사의 축복' Cmaj9 오픈 보이싱. 패턴 B(0.16.24): 2.4초 안에 연달아 쓰면 1-2-3-4-5-4-3-2-1 왕복.
 // 145Hz 하이패스·520Hz 흉성 부스트·2단 로우패스·3kHz 노치·리미터, 성당 에코, 동시 4보이스 제한.
 const SAINT_NOTES = [261.63, 392.00, 587.33, 659.25, 523.25], SAINT_VOL = [1.0, .90, .78, .72, .68], SAINT_PAN = [0, -.22, .22, -.35, 0];
-let saintStep = 0, saintDirection = 1, saintReset = 0, saintChain = null, saintVoices = [];
+let saintStep = 0, saintDir = 1, saintReset = 0, saintChain = null, saintVoices = [];
 function saintChainFor(ctx) {
   if (saintChain && saintChain.ctx === ctx) return saintChain;
   const now = ctx.currentTime, bq = (type, f, q, gain) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.setValueAtTime(f, now); n.Q.setValueAtTime(q, now); if (gain != null) n.gain.setValueAtTime(gain, now); return n; };
@@ -1800,8 +1801,114 @@ function saintSkill03() {
   lfo.connect(lg); oscs.forEach(o => lg.connect(o.frequency)); lfo.start(now); lfo.stop(now + dur + .05); oscs.push(lfo);
   if (step >= 2) voice(base * 1.498, (step === 4 ? .045 : .055) * vol, .13, dur * .92);
   saintVoices.push({ g: mg, oscs });
-  saintStep += saintDirection;
-  if (saintStep >= SAINT_NOTES.length - 1) { saintStep = SAINT_NOTES.length - 1; saintDirection = -1; }
-  else if (saintStep <= 0) { saintStep = 0; saintDirection = 1; }
-  clearTimeout(saintReset); saintReset = setTimeout(() => { saintStep = 0; saintDirection = 1; }, 2400);
+  const last = SAINT_NOTES.length - 1;
+  if (saintStep >= last) saintDir = -1; else if (saintStep <= 0) saintDir = 1;
+  saintStep = Math.max(0, Math.min(last, saintStep + saintDir));
+  clearTimeout(saintReset); saintReset = setTimeout(() => { saintStep = 0; saintDir = 1; }, 2400);
 }
+
+// ── 맵과 배경음악 (0.16.24) ──
+// 숲·유적 그림(1280×720)은 바닥 흙/돌판 윗선보다 조금 아래(아래에서 115px)에 발이 닿게 바닥선을 계산한다. 동굴은 기존 CSS 그대로.
+const MAP_GROUND = { forest: { w: 1280, h: 720, g: 115 }, ruins: { w: 1280, h: 720, g: 115 } };
+let mapId = '', bgmVol = .5, bgmNode = null, bgmMap = '';
+const bgmBufs = new Map();
+function fitMapFloor() {
+  const st = $('#stage'), info = MAP_GROUND[mapId];
+  if (!st) return;
+  if (!info || !STAGES[mapId]) { st.style.removeProperty('--floor'); return; }
+  const W = st.clientWidth, H = st.clientHeight;
+  if (!W || !H) return;
+  let floor;
+  if (matchMedia('(max-aspect-ratio:1/1)').matches) {           // 세로 화면: 그림은 위 4%부터 높이 68%
+    floor = 1 - (.04 + .68 * (1 - info.g / info.h));
+  } else {                                                      // 가로 화면: cover + 아래 정렬
+    const sc = Math.max(W / info.w, H / info.h);
+    floor = info.g * sc / H;
+  }
+  st.style.setProperty('--floor', `${(Math.min(.4, Math.max(.06, floor)) * 100).toFixed(2)}%`);
+}
+addEventListener('resize', fitMapFloor);
+function applyMap(id, setting) {
+  if (setting) document.querySelectorAll('#map-opts [data-map]').forEach(b => b.classList.toggle('on', b.dataset.map === setting));
+  id = ['cave', 'forest', 'ruins'].includes(id) ? id : 'cave';
+  if (id === mapId) return;
+  mapId = id;
+  const st = $('#stage');
+  if (STAGES[id]) st.style.setProperty('--stage-bg', `url("${STAGES[id]}")`); else st.style.removeProperty('--stage-bg');
+  app.dataset.map = id;
+  fitMapFloor(); setTimeout(fitMapFloor, 60);
+  if (typeof relayoutMonsters === 'function') relayoutMonsters();
+  playBgm();
+}
+function setBgmVol(v) {
+  v = Number.isFinite(+v) ? Math.min(1, Math.max(0, +v)) : .5;
+  const r = $('#bgm-vol');
+  if (r && !settingsDragging) { r.value = Math.round(v * 100); setText($('#bgm-text'), v ? `${Math.round(v * 100)}%` : '끔'); }
+  if (v === bgmVol) { playBgm(); return; }
+  bgmVol = v;
+  if (bgmNode && audio) bgmNode.g.gain.setTargetAtTime(bgmLevel(), audio.currentTime, .15);
+  playBgm();
+}
+const bgmLevel = () => soundEnabled ? bgmVol * .45 : 0;   // 효과음보다 한참 뒤에 깔리게
+async function bgmBuffer(id) {
+  if (!BGM[id] || !audio) return null;
+  if (!bgmBufs.has(id)) bgmBufs.set(id, fetch(BGM[id]).then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b)).catch(() => null));
+  return bgmBufs.get(id);
+}
+function stopBgm(fade = .8) {
+  if (!bgmNode || !audio) { bgmNode = null; bgmMap = ''; return; }
+  const n = bgmNode, t = audio.currentTime; bgmNode = null; bgmMap = '';
+  try { n.g.gain.cancelScheduledValues(t); n.g.gain.setValueAtTime(n.g.gain.value, t); n.g.gain.linearRampToValueAtTime(0, t + fade); n.src.stop(t + fade + .05); } catch {}
+}
+async function playBgm() {
+  if (!audio || audio.state !== 'running') return;
+  const want = mapId || 'cave';
+  if (!soundEnabled || bgmVol <= 0 || !BGM[want]) { stopBgm(); return; }
+  if (bgmNode && bgmMap === want) { bgmNode.g.gain.setTargetAtTime(bgmLevel(), audio.currentTime, .15); return; }
+  bgmMap = want;
+  const buf = await bgmBuffer(want);
+  if (!buf || bgmMap !== want || mapId !== want) return;
+  stopBgm(1.2); bgmMap = want;
+  const src = audio.createBufferSource(), g = audio.createGain(), t = audio.currentTime;
+  src.buffer = buf; src.loop = true;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(bgmLevel(), t + 1.5);
+  src.connect(g); g.connect(master()); src.start(t);
+  bgmNode = { src, g };
+}
+// 소리를 켜거나(화면 첫 터치) 소리 버튼을 누르면 배경음악도 따라간다
+setInterval(() => {
+  if (!audio || audio.state !== 'running') return;
+  if (!soundEnabled || bgmVol <= 0) { if (bgmNode) stopBgm(); return; }
+  if (!bgmNode || bgmMap !== (mapId || 'cave')) playBgm();
+}, 700);
+(function mapControls() {
+  const r = $('#bgm-vol');
+  document.querySelectorAll('#map-opts [data-map]').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('#map-opts [data-map]').forEach(x => x.classList.toggle('on', x === b));
+    unlockAudio(); parent.postMessage({ type: 'hv-side-scroll:setting', key: 'map', value: b.dataset.map }, '*');
+  }));
+  r?.addEventListener('input', () => { settingsDragging = true; const v = +r.value / 100; setText($('#bgm-text'), v ? `${r.value}%` : '끔'); bgmVol = v; if (bgmNode && audio) bgmNode.g.gain.setTargetAtTime(bgmLevel(), audio.currentTime, .1); unlockAudio(); playBgm(); });
+  r?.addEventListener('change', () => { settingsDragging = false; parent.postMessage({ type: 'hv-side-scroll:setting', key: 'bgm', value: +r.value / 100 }, '*'); });
+})();
+// 맵 창이 몬스터 카드 줄과 겹치면 카드 줄 바로 아래로 내린다
+function placeMapOpts() {
+  const box = $('#map-opts'), opts = box?.parentElement, roster = $('#roster');
+  if (!box || !opts || matchMedia('(max-aspect-ratio:1/1)').matches) { box?.style.removeProperty('top'); return; }
+  const o = opts.getBoundingClientRect(), b = box.getBoundingClientRect();
+  let top = -1;
+  if (roster && roster.offsetParent && roster.childElementCount) {
+    const r = roster.getBoundingClientRect(), zoom = o.height / (opts.offsetHeight || o.height) || 1;
+    if (r.right > b.left && r.left < b.right + 20 && r.bottom + 6 > o.top) top = Math.max(-1, (r.bottom + 6 - o.top) / zoom);
+  }
+  box.style.top = `${top.toFixed(0)}px`;
+}
+setInterval(placeMapOpts, 600); addEventListener('resize', placeMapOpts);
+// BGM 켜기/끄기: 끄면 0, 켜면 마지막 음량(기본 50%)
+let bgmLastOn = .5;
+function syncBgmToggle() { const t = $('#bgm-toggle'); if (!t) return; const on = bgmVol > 0; t.classList.toggle('on', on); setText(t, on ? 'ON' : 'OFF'); if (on) bgmLastOn = bgmVol; }
+$('#bgm-toggle')?.addEventListener('click', () => {
+  const v = bgmVol > 0 ? 0 : (bgmLastOn || .5);
+  unlockAudio(); bgmVol = v; syncBgmToggle(); setBgmVol(v); playBgm();
+  parent.postMessage({ type: 'hv-side-scroll:setting', key: 'bgm', value: v }, '*');
+});
+setInterval(syncBgmToggle, 500);

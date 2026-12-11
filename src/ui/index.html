@@ -50,6 +50,7 @@
           <label class="opt-sel"><span>직업</span><select id="hero-char" title="캐릭터 직업"></select></label>
           <div class="opt-step" data-key="heroScale"><span>캐릭터</span><button type="button" data-d="-10">−</button><b id="hero-scale-mini">100%</b><button type="button" data-d="10">+</button></div>
           <div class="opt-step" data-key="monsterScale"><span>몬스터</span><button type="button" data-d="-10">−</button><b id="monster-scale-mini">100%</b><button type="button" data-d="10">+</button></div>
+          <div class="map-opts" id="map-opts"><b>맵</b><div class="map-seg"><button type="button" data-map="auto">기본(랜덤)</button><button type="button" data-map="forest">숲길</button><button type="button" data-map="cave">던전</button><button type="button" data-map="ruins">신전</button></div><i class="map-sep"></i><b>BGM</b><button type="button" class="bgm-toggle" id="bgm-toggle">ON</button></div>
         </div>
         <div class="hud-buffs" id="buffs"></div>
       </div>
@@ -65,17 +66,10 @@
           <div class="res-actions"><button type="button" id="res-keep">2직업만 남기기</button><button type="button" id="res-reset">초기화(전부 다시 받기)</button></div>
           <div class="res-status" id="res-status"></div>
         </div>
+        <label>배경음악 <b id="bgm-text">50%</b><input type="range" id="bgm-vol" min="0" max="100" step="5" value="50"></label>
         <label class="sound-pack-set">효과음 <select id="sound-pack"></select></label>
         <div class="quality-set"><b>그래픽</b><div class="seg" id="quality-seg"><button type="button" data-q="performance">성능</button><button type="button" data-q="quality">품질</button></div><small>품질(기본): 숨쉬기·대기 동작·발광까지 모두. 성능: 움직이는 장식 효과를 줄여 가볍게.</small></div>
-        <div class="voice-set">
-          <b>내 소리 파일 (피격·포션)</b>
-          <small>각자 가진 목소리 파일(wav·ogg·mp3)을 넣으면 맞을 때 재생돼요. 이 브라우저에만 저장되고 다른 사람에게 공유되지 않아요.</small>
-          <label class="voice-pick">약하게 맞을 때 <input type="file" accept="audio/*" multiple data-voice="light"></label>
-          <label class="voice-pick">세게 맞을 때·체력 낮을 때 <input type="file" accept="audio/*" multiple data-voice="heavy"></label>
-          <label class="voice-pick">포션 마실 때 <input type="file" accept="audio/*" multiple data-voice="potion"></label>
-          <label class="hitvoice-set"><input type="checkbox" id="hit-voice" checked> 피격 음성(모브·서브컬처 캐릭터가 맞을 때 짧은 비명)</label>
-          <div class="voice-row"><span id="voice-count">없음</span><button type="button" id="voice-test">들어보기</button><button type="button" id="voice-clear">지우기</button></div>
-        </div>
+        <label class="hitvoice-set"><input type="checkbox" id="hit-voice" checked> 피격 음성(모브·서브컬처 캐릭터가 맞을 때 짧은 비명)</label>
         <button type="button" id="settings-reset">기본값으로</button>
       </div>
       <div class="hud hud-tc">
