@@ -1174,6 +1174,8 @@ $('#hero-style').addEventListener('change', e => parent.postMessage({ type:'hv-s
 $('#hero-char').addEventListener('change', e => parent.postMessage({ type:'hv-side-scroll:setting', key:'heroChar', value:e.target.value }, '*'));
 // 새로고침: 핸버스 페이지 전체를 다시 불러온다(횡스크롤·JPX 연결 포함 재시작)
 $('#refresh-button').addEventListener('click', () => { $('#refresh-button').classList.add('spinning'); parent.postMessage({ type:'hv-side-scroll:refresh' }, '*'); });
+// 0.16.44: 세로 화면은 위 버튼 줄이 프로필과 겹치지 않게 ⟳를 ⚙ 설정 안으로 옮긴다
+$('#settings-refresh')?.addEventListener('click', () => parent.postMessage({ type:'hv-side-scroll:refresh' }, '*'));
 // 설정 패널
 // HUD 크기: 1280×760 기준으로 작은 화면에서는 줄인다
 function isMobileLand() { return innerWidth > innerHeight && innerHeight < 600 && (matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0); }
@@ -1951,7 +1953,8 @@ function placeMapOpts() {
 setInterval(placeMapOpts, 600); addEventListener('resize', placeMapOpts);
 // BGM 켜기/끄기: 끄면 0, 켜면 마지막 음량(기본 50%)
 var bgmLastOn = .5, bgmLocalUntil = 0;
-function syncBgmToggle() { const t = $('#bgm-toggle'); if (!t) return; const on = bgmVol > 0; t.classList.toggle('on', on); setText(t, on ? '♪ ON' : '♪ OFF'); setText($('#bgm-mini'), `${Math.round(bgmVol * 100)}%`); if (on) bgmLastOn = bgmVol; }
+// 0.16.44: BGM 켜기/끄기는 오른쪽 위 🎵 아이콘(효과음 🔊 옆). 꺼지면 흐려지고 사선이 그어진다. 음량은 ⚙ 설정의 배경음악 슬라이더.
+function syncBgmToggle() { const t = $('#bgm-toggle'); if (!t) return; const on = bgmVol > 0; t.classList.toggle('is-off', !on); t.setAttribute('aria-pressed', String(on)); if (on) bgmLastOn = bgmVol; }
 $('#bgm-toggle')?.addEventListener('click', () => {
   const v = bgmVol > 0 ? 0 : (bgmLastOn || .5);
   bgmLocalUntil = performance.now() + 4000; unlockAudio(); bgmVol = v; syncBgmToggle(); setBgmVol(v); playBgm();

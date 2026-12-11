@@ -9,7 +9,7 @@ module.exports = {
     ['Click to see the original HV result screen', '點擊查看HV原始結算畫面'], ['Close on this page (Esc)', '只在此頁面關閉（Esc）'], ['Reload (full restart)', '重新載入（完全重新啟動）'],
     ['Waiting for battle', '等待戰鬥'], ['Sound on/off', '音效開／關'], ['Original result screen', '原始結算畫面'], ['JPX manual/auto toggle', '切換JPX手動／自動'],
     ['Open/close JPX panel', '開啟／關閉JPX面板'], ['Keep 2 classes only', '只保留2個職業'], ['Character style', '角色風格'], ['Character class', '角色職業'],
-    ['BGM quieter', '降低背景音樂音量'], ['BGM louder', '提高背景音樂音量'], ['Random encounter', '隨機遭遇'], ['Random', '隨機'], ['Monster size', '怪物大小'],
+    ['BGM on/off', '背景音樂開/關'], ['Random encounter', '隨機遭遇'], ['Random', '隨機'], ['Monster size', '怪物大小'],
     ['Character size', '角色大小'], ['Monster list', '怪物列表'], ['⚡ Stamina', '⚡ 體力'], ['Level / EXP', '等級／經驗值'], ['Defaults', '預設設定'], ['Waiting', '等待中'],
     ['Battle result', '戰鬥結果'], ['Sub class', '副職業'], ['BGM', '背景音樂'], ['Reload', '重新載入'], ['JPX panel', 'JPX面板'], ['Style', '風格'], ['Hero', '角色'],
     ['Mobs', '怪物'], ['Sound', '音效'], ['Hit voice', '受擊語音'], ['Graphics', '畫面'], ['Customize', '自訂'], ['Minimap', '小地圖'], ['Item', '道具'], ['Spirit', '靈魂'],

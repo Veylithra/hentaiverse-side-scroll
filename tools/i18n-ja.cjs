@@ -14,7 +14,7 @@ module.exports = {
     ['Reload (full restart)', '再読み込み（全体を再起動）'],
     ['Waiting for battle', '戦闘待機中'], ['Sound on/off', '効果音オン／オフ'], ['Original result screen', '元のリザルト画面'],
     ['JPX manual/auto toggle', 'JPX 手動／自動切替'], ['Open/close JPX panel', 'JPXパネルを開く／閉じる'], ['Keep 2 classes only', '職業を2つだけ残す'],
-    ['Character style', 'キャラクタースタイル'], ['Character class', 'キャラクター職業'], ['BGM quieter', 'BGMを小さく'], ['BGM louder', 'BGMを大きく'],
+    ['Character style', 'キャラクタースタイル'], ['Character class', 'キャラクター職業'], ['BGM on/off', 'BGMオン/オフ'],
     ['Random encounter', 'ランダムエンカウント'], ['Random', 'ランダム'], ['Monster size', 'モンスターサイズ'], ['Character size', 'キャラクターサイズ'],
     ['Monster list', 'モンスター一覧'], ['⚡ Stamina', '⚡ スタミナ'], ['Level / EXP', 'レベル／経験値'], ['Defaults', '初期設定'], ['Waiting', '待機中'],
     ['Battle result', '戦闘結果'], ['Sub class', 'サブクラス'], ['BGM', 'BGM'], ['Reload', '再読み込み'], ['JPX panel', 'JPXパネル'],

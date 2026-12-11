@@ -1197,3 +1197,15 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 .app.pv .pv-map .map-seg button{padding:4px 5px!important}
 .app.pv .pv-map .map-opts{gap:3px!important}
 .app.pv .pv-map .map-opts>b:nth-of-type(2){display:none!important}
+
+/* 0.16.44: 소리 버튼 정리 — 🎵 BGM · 🔊 효과음을 나란히, 꺼지면 흐려지고 사선. 닫기 ✕는 조금 떨어뜨려 잘못 누르지 않게 */
+#bgm-toggle,#sound-toggle{position:relative}
+#bgm-toggle.is-off::after,#sound-toggle.is-off::after{content:"";position:absolute;left:18%;right:18%;top:50%;height:2px;background:#ff6b6b;transform:rotate(-40deg);border-radius:2px;pointer-events:none}
+#close-button{margin-left:10px!important}
+.app.pv #close-button,.app.ml #close-button{margin-left:8px!important}
+/* 0.16.44: 휴대폰 가로 — 오른쪽 위 버튼이 하나(🎵) 늘어 인카운터·상태 칸을 그만큼 왼쪽으로 */
+.app.ml .hud-tc>.encounter{right:240px!important}
+.app.ml .hud-bc{right:362px!important}
+#settings-refresh{display:none}
+.app.pv #refresh-button{display:none!important}
+.app.pv #settings-refresh{display:block;justify-self:start;padding:6px 12px;border-radius:8px;border:1px solid #ffffff2e;background:#ffffff0f;color:inherit;font:inherit}
