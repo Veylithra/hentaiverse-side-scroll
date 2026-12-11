@@ -603,7 +603,7 @@ function bumpCombo() {
   clearTimeout(comboTimer);
   comboTimer = setTimeout(() => { combo = 0; }, 2200);
   if (combo >= 3) {
-    const el = spawn('combo', `${combo} COMBO`, stage.clientWidth * .5, stage.clientHeight * .2, 900);
+    const el = spawn('combo', `${combo} COMBO`, stage.clientWidth * .5, comboY(), 900);
     el.style.fontSize = `${Math.min(42, 22 + combo * 2)}px`;
   }
 }
@@ -1989,3 +1989,14 @@ addEventListener('resize', applyPortrait); applyPortrait(); setTimeout(applyPort
 $('#deco-button')?.addEventListener('click', () => { const open = !app.classList.contains('deco-open'); app.classList.toggle('deco-open', open); $('#deco-button').setAttribute('aria-expanded', String(open)); });
 // 몬스터 수가 바뀌면(라운드마다) 세로 배치를 다시 계산
 new MutationObserver(() => { if (pvOn) layoutPortrait(); }).observe($('#roster'), { childList: true });
+// 0.16.35: 콤보 글자는 몬스터 카드 줄 아래(세로 화면은 전투 칸 위쪽)에 — 카드와 겹치지 않게
+function comboY() {
+  const st = stage.getBoundingClientRect();
+  if (app.classList.contains('pv')) return (parseFloat(getComputedStyle(app).getPropertyValue('--pv-top')) || st.height * .25) + 18;
+  let bottom = 0;
+  for (const el of [$('#roster'), document.querySelector('.hud-tc .encounter'), $('#map-opts')]) {
+    if (!el || !el.offsetParent) continue;
+    const r = el.getBoundingClientRect(); if (r.height) bottom = Math.max(bottom, r.bottom - st.top);
+  }
+  return Math.max(st.height * .2, bottom + 16);
+}
