@@ -799,7 +799,9 @@ let masterGain;
 function master() {
   if (masterGain) return masterGain;
   const comp = audio.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6;
-  masterGain = audio.createGain(); masterGain.gain.value = .9; masterGain.connect(comp).connect(audio.destination);
+  // 0.16.27: 효과음 전체를 압축기 뒤에서 약 -6dB 낮춰 배경음악(압축기·이 게인 우회)이 확실히 앞에 오게
+  const sfxOut = audio.createGain(); sfxOut.gain.value = .5;
+  masterGain = audio.createGain(); masterGain.gain.value = .9; masterGain.connect(comp).connect(sfxOut).connect(audio.destination);
   return masterGain;
 }
 function tone(type, f0, f1, at, dur, vol) {

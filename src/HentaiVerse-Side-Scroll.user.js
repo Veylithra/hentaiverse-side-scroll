@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.16.26
+// @version      0.16.27
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -255,15 +255,18 @@
     const row = document.querySelector('[data-row-id="battleStyle"]') ?? document.querySelector('[data-row-id="battleMode"]') ??
       [...document.querySelectorAll('.jpx-widget-info-row')].find(item => /^(?:(?:battle|fighting)\s*)?style$/i.test(item.querySelector('.jpx-widget-info-label')?.textContent.trim() ?? '') || /전투\s*(?:스타일|방식)/i.test(item.querySelector('.jpx-widget-info-label')?.textContent ?? ''));
     if (row) { const v = row.querySelector('.jpx-widget-info-value')?.textContent.trim() || visibleStyle.exec(row.textContent)?.[1]?.trim(); if (v) return v; }
+    // 0.16.27: JPX 위젯(#ctrl-widget)은 'Active…\nReady next…\nBattle style: One-Handed…'가 한 글 덩어리라 줄 단위로 찾는다
+    const ctrl = document.querySelector('#ctrl-widget');
+    if (ctrl) { const v = visibleStyle.exec(ctrl.textContent || '')?.[1]?.trim(); if (v && v !== '-') return v; }
     if (!legacyStyleRow?.isConnected && performance.now() - lastStyleSearch >= 1000) {
       lastStyleSearch = performance.now();
       const roots = [document.body, ...[...document.querySelectorAll('*')].map(e => e.shadowRoot).filter(Boolean)];
       outer: for (const root of roots) {
         const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-          if (!/^(?:(?:Battle|Fighting)\s*style|전투\s*(?:스타일|방식))\s*[:：]/i.test(node.data.trim())) continue;
+          if (!/(?:^|\n)\s*(?:(?:Battle|Fighting)\s*style|전투\s*(?:스타일|방식))\s*[:：]/i.test(node.data.trim())) continue;
           if (node.parentElement?.closest('#textlog, script, style')) continue;
-          legacyStyleRow = [node.parentElement, node.parentElement?.parentElement].find(c => c?.textContent.length < 150 && visibleStyle.test(c.textContent));
+          legacyStyleRow = [node.parentElement, node.parentElement?.parentElement].find(c => c?.textContent.length < 400 && visibleStyle.test(c.textContent));
           if (legacyStyleRow) break outer;
         }
       }
