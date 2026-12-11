@@ -800,7 +800,7 @@ function master() {
   if (masterGain) return masterGain;
   const comp = audio.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6;
   // 0.16.27: 효과음 전체를 압축기 뒤에서 약 -6dB 낮춰 배경음악(압축기·이 게인 우회)이 확실히 앞에 오게
-  const sfxOut = audio.createGain(); sfxOut.gain.value = .5;
+  const sfxOut = audio.createGain(); sfxOut.gain.value = .575;   // 0.16.28: 15% 키움
   masterGain = audio.createGain(); masterGain.gain.value = .9; masterGain.connect(comp).connect(sfxOut).connect(audio.destination);
   return masterGain;
 }
@@ -1916,10 +1916,19 @@ function placeMapOpts() {
 setInterval(placeMapOpts, 600); addEventListener('resize', placeMapOpts);
 // BGM 켜기/끄기: 끄면 0, 켜면 마지막 음량(기본 50%)
 let bgmLastOn = .5;
-function syncBgmToggle() { const t = $('#bgm-toggle'); if (!t) return; const on = bgmVol > 0; t.classList.toggle('on', on); setText(t, on ? 'ON' : 'OFF'); if (on) bgmLastOn = bgmVol; }
+function syncBgmToggle() { const t = $('#bgm-toggle'); if (!t) return; const on = bgmVol > 0; t.classList.toggle('on', on); setText(t, on ? 'ON' : 'OFF'); setText($('#bgm-mini'), `${Math.round(bgmVol * 100)}%`); if (on) bgmLastOn = bgmVol; }
 $('#bgm-toggle')?.addEventListener('click', () => {
   const v = bgmVol > 0 ? 0 : (bgmLastOn || .5);
   unlockAudio(); bgmVol = v; syncBgmToggle(); setBgmVol(v); playBgm();
   parent.postMessage({ type: 'hv-side-scroll:setting', key: 'bgm', value: v }, '*');
 });
 setInterval(syncBgmToggle, 500);
+// 0.16.28: 맵 창의 BGM − / + (10%씩, 설정 창 슬라이더와 같은 값). 0%가 되면 OFF.
+document.querySelectorAll('#map-opts [data-bd]').forEach(b => b.addEventListener('click', () => {
+  const v = Math.round(Math.min(1, Math.max(0, bgmVol + Number(b.dataset.bd) / 100)) * 100) / 100;
+  if (v === bgmVol) return;
+  unlockAudio(); bgmVol = v; if (v > 0) bgmLastOn = v;
+  if (bgmNode && audio) bgmNode.g.gain.setTargetAtTime(bgmLevel(), audio.currentTime, .1);
+  syncBgmToggle(); setBgmVol(v); playBgm();
+  parent.postMessage({ type: 'hv-side-scroll:setting', key: 'bgm', value: v }, '*');
+}));
