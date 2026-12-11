@@ -1757,10 +1757,10 @@ function noise_(dur) {
   for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
   return noiseCache;
 }
-// [성녀 스킬] '천사의 축복' Cmaj9 오픈 보이싱 (0.16.23). 2.4초 안에 연달아 쓰면 C4→G4→D5→E5→C5로 쌓인다.
+// [성녀 스킬] '천사의 축복' Cmaj9 오픈 보이싱 (0.16.24). 2.4초 안에 연달아 쓰면 C4→G4→D5→E5→C5→E5→D5→G4→C4로 왕복한다.
 // 145Hz 하이패스·520Hz 흉성 부스트·2단 로우패스·3kHz 노치·리미터, 성당 에코, 동시 4보이스 제한.
 const SAINT_NOTES = [261.63, 392.00, 587.33, 659.25, 523.25], SAINT_VOL = [1.0, .90, .78, .72, .68], SAINT_PAN = [0, -.22, .22, -.35, 0];
-let saintStep = 0, saintReset = 0, saintChain = null, saintVoices = [];
+let saintStep = 0, saintDirection = 1, saintReset = 0, saintChain = null, saintVoices = [];
 function saintChainFor(ctx) {
   if (saintChain && saintChain.ctx === ctx) return saintChain;
   const now = ctx.currentTime, bq = (type, f, q, gain) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.setValueAtTime(f, now); n.Q.setValueAtTime(q, now); if (gain != null) n.gain.setValueAtTime(gain, now); return n; };
@@ -1800,6 +1800,8 @@ function saintSkill03() {
   lfo.connect(lg); oscs.forEach(o => lg.connect(o.frequency)); lfo.start(now); lfo.stop(now + dur + .05); oscs.push(lfo);
   if (step >= 2) voice(base * 1.498, (step === 4 ? .045 : .055) * vol, .13, dur * .92);
   saintVoices.push({ g: mg, oscs });
-  if (saintStep < SAINT_NOTES.length - 1) saintStep++;
-  clearTimeout(saintReset); saintReset = setTimeout(() => { saintStep = 0; }, 2400);
+  saintStep += saintDirection;
+  if (saintStep >= SAINT_NOTES.length - 1) { saintStep = SAINT_NOTES.length - 1; saintDirection = -1; }
+  else if (saintStep <= 0) { saintStep = 0; saintDirection = 1; }
+  clearTimeout(saintReset); saintReset = setTimeout(() => { saintStep = 0; saintDirection = 1; }, 2400);
 }
