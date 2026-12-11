@@ -409,6 +409,15 @@ function applyState(state) {
     setText($('#jpx-delay'), jpx.delay ? `${jpx.delay}ms` : '—');
     jb.classList.toggle('mode-auto', mode === 'AUTO');
     jb.classList.toggle('mode-manual', mode === 'MANUAL');
+    // 0.16.16: JPX가 멈춰 있으면(예: 스피릿 엘릭서를 못 써서) 버튼을 빨갛게 하고 이유를 띄운다
+    const stop = String(jpx.stop || '').trim();
+    jb.classList.toggle('jpx-stop', !!stop);
+    if (stop) {
+      const why = stop.replace(/^Can'?t use\s+(.+)$/i, '$1 사용 불가').replace(/^Can'?t\s+(.+)$/i, '$1 불가').replace(/^Out of\s+(.+)$/i, '$1 부족')
+        .replace(/^No\s+(.+)$/i, '$1 없음').replace(/^Waiting(?: for)?\s*(.*)$/i, (m, x) => x ? `${x} 기다리는 중` : '기다리는 중').replace(/^Paused$/i, '일시정지');
+      setText($('#jpx-delay'), `멈춤 · ${why}`);
+      jb.title = `JPX 멈춤: ${stop}`;
+    } else jb.title = 'JPX 수동/자동 전환';
   }
   soundEnabled = state.soundEnabled !== false;
   applyQuality(state.quality);

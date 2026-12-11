@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.16.15
+// @version      0.16.16
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -985,7 +985,17 @@
       for(const el of line.parentElement.children){ if(el!==line && /^(Auto|Manual)$/i.test((el.innerText||el.textContent||'').trim())){ target=el; break; } }
     }
     jpxModeEl=target||line||anyMode||box;
-    return {mode:mode.toUpperCase(), delay};
+    // 0.16.16: JPX가 스스로 멈춘 이유('Ready next: Stop: Can't use Spirit Elixir' 등)를 버튼에 띄우도록 넘긴다
+    // 'Ready next'가 숫자(대기 시간)가 아니면 진행이 막힌 것이다: 'Stop: …'은 그 뒤 이유를, 그 밖의 글자는 그대로 이유로 쓴다
+    const ready=/Ready\s*next\s*:\s*(.*?)\s*(?=(?:Network delay|Battle style|Battle type|Round)\s*:|$)/i.exec(text)?.[1]||'';
+    let stop='';
+    if(/^Stop\b/i.test(ready)) stop=ready.replace(/^Stop\s*:?\s*/i,'')||'Stop';
+    // 다음 행동 이름(예: Cure)일 수도 있으니, 막힘을 뜻하는 말이 들어 있을 때만 이유로 쓴다
+    else if(/\b(?:can'?t|cannot|unable|no|out of|not enough|wait(?:ing)?|paus(?:e|ed)|halt(?:ed)?|error|fail(?:ed)?|blocked|disabled|riddle|captcha)\b/i.test(ready)) stop=ready;
+    // 퀴즈(리들마스터)가 떠서 전투가 멈춘 경우
+    const riddle=document.querySelector('#riddlemaster');
+    if(!stop && riddle && (riddle.textContent||'').trim() && riddle.getClientRects().length) stop='리들마스터 퀴즈 대기';
+    return {mode:mode.toUpperCase(), delay, stop};
   }
   // (이전) JPX 수동 모드의 주 행동 버튼(가장 큰 버튼)을 찾는다.
   let jpxPrimaryEl=null;

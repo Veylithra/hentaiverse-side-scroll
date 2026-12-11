@@ -941,3 +941,12 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 .elfx--holy .core{filter:none!important;animation-duration:.36s}
 .shot-pillar{animation-duration:.4s!important}
 .cc--holy .r1{box-shadow:0 0 12px #ffd45a!important}
+
+/* 0.16.16: JPX가 스스로 멈췄을 때(Ready next: Stop: …) 빨간 버튼 + 멈춘 이유 */
+.act--jpx.jpx-stop{--face:linear-gradient(#e0413a,#7a1010)!important;--accent:#ff5a4f!important;border-color:#ffb0aa!important;animation:jpxStop 1.4s ease-in-out infinite!important;box-shadow:0 0 0 3px #08090dcc,0 0 22px #ff3b30aa,0 8px 18px #000b!important}
+.act--jpx.jpx-stop::before{animation:none!important}
+.act--jpx.jpx-stop b{color:#fff!important;text-shadow:0 0 10px #ff6b60!important}
+.act--jpx.jpx-stop small{color:#fff!important;background:#5a0b0bcc!important;font:700 10.5px/1.2 system-ui,sans-serif!important;max-width:92%;white-space:normal;word-break:keep-all;text-align:center;padding:2px 6px!important;border-radius:6px!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@keyframes jpxStop{0%,100%{filter:none}50%{filter:brightness(1.25)}}
+.act--jpx.jpx-stop{background:radial-gradient(circle at 50% 35%,#ff8a80aa,transparent 62%),linear-gradient(#c62828,#5c0a0a)!important}
+.act--jpx.jpx-stop::before{background:conic-gradient(from 210deg,#ff5a4f,#ffb0aa,#d32f2f,#ff5a4f)!important}
