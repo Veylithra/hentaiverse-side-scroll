@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.16.46
+// @version      0.16.47
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -883,7 +883,18 @@
   }
   // JPX와 그 변형(jpx-plus·jpx-extended 등)의 모드 줄: 'Active: Auto' 외에 'Mode:'/'Status:' 표기도 인정
   const JPX_LABEL=/\bActive\s*:|\b(?:Mode|Status)\s*:\s*(?:Auto|Manual)\b/i;
+  // 0.16.47: 전체 문서 글자 훑기는 무거워서, 찾은 글자를 기억하고(아직 붙어 있고 글자가 맞으면 재사용)
+  // 못 찾았을 때는 3초에 한 번만 다시 훑는다. JPX 위젯(#ctrl-widget)이 있으면 애초에 이 함수까지 오지 않는다.
+  let jpxTextNode=null, jpxTextMiss=-Infinity;
   function findJpxText(){
+    if(jpxTextNode?.isConnected && JPX_LABEL.test(jpxTextNode.nodeValue||'')) return jpxTextNode;
+    jpxTextNode=null;
+    if(performance.now()-jpxTextMiss<3000) return null;
+    jpxTextNode=scanJpxText();
+    if(!jpxTextNode) jpxTextMiss=performance.now();
+    return jpxTextNode;
+  }
+  function scanJpxText(){
     for(const root of textRoots()){
       const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
       let node;
@@ -917,9 +928,10 @@
   function inside(host,el){ for(let cur=el;cur;cur=cur.parentElement||(cur.getRootNode&&cur.getRootNode().host)||null){ if(cur===host) return true; } return false; }
   function setImp(el,k,v){ if(el.style.getPropertyValue(k)!==v||el.style.getPropertyPriority(k)!=='important') el.style.setProperty(k,v,'important'); }
   function liftJpx(){
-    const node=findJpxText();
-    const widget=node?null:findJpxWidget();   // 0.16.45: 언어팩 JPX는 글자 대신 위젯으로
-    const host=node?outerHost(node.parentElement):widget?outerHost(widget):null;
+    // 0.16.47: JPX 위젯(#ctrl-widget)을 먼저 — 언어와 상관없이 가장 정확하고 가볍다. 없을 때만 글자로 찾는다(옛 JPX·확장판)
+    const widget=findJpxWidget();
+    const node=widget?null:findJpxText();
+    const host=widget?outerHost(widget):node?outerHost(node.parentElement):null;
     if(host!==jpxHost){ dropJpx(); }
     if(!host||host.id==='csp'||host.closest?.('#csp')) return null;
     if(host!==jpxHost){
@@ -962,6 +974,7 @@
   }
   // JPX 상자를 'Active:' 글자로 찾는다 (선택자가 달라도 동작하도록). 우리 화면 안은 제외.
   function findJpxBlock(){
+    const w=findJpxWidget(); if(w) return w;   // 0.16.47: 위젯 우선
     const tn=findJpxText();
     if(tn){ let box=tn.parentElement; for(let k=0;k<8&&box;k++){ if(/Network delay|Ready next|Battle style/i.test(box.textContent||'')) return box; box=box.parentElement; } return tn.parentElement; }
     if(activeWidget?.isConnected && JPX_LABEL.test(activeWidget.textContent||'')) return activeWidget;
@@ -1199,7 +1212,7 @@
   // 매크로 확인(포니 퀴즈)이 뜨면 화면을 비켜 준다
   const riddleUp=()=>{ const r=document.getElementById('riddlemaster'); if(!r) return false; const b=r.getBoundingClientRect(); return b.height>40 && b.width>100 && getComputedStyle(r).visibility!=='hidden' && Boolean(r.querySelector('img,input')); };
   function battlePresent(){ return gameCards().length>0 && !riddleUp(); }
-  setTimeout(()=>console.info('[핸버스 횡스크롤]', {version:'0.7.2', monsterCards:gameCards().length, riddle:riddleUp(), jpxFound:Boolean(findJpxText()), realm:REALM}), 2000);
+  setTimeout(()=>console.info('[핸버스 횡스크롤]', {version:'0.7.2', monsterCards:gameCards().length, riddle:riddleUp(), jpxFound:Boolean(findJpxWidget()||findJpxText()), realm:REALM}), 2000);
   function autoOpen(){ if(nativeResultView && !readCompletion()) { nativeResultView=false; dismissedForPage=false; } if(!overlay && !dismissedForPage && battlePresent()) openOverlay(); if(host) host.style.display=battlePresent()?'':'none'; }
   let host;
   function addLauncher(){
