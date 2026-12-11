@@ -1720,7 +1720,7 @@ const saintOnEvent0 = onEvent;
 onEvent = function (event) {
   // 0.16.19: 성녀가 스킬을 쓰면 '축복의 성역' 스킬음, 일반 공격은 4화음
   if (event.kind === 'player-action' && saintMode) {
-    if (event.action === 'skill') saintSkill03(); else holyChord();
+    saintSkill03();   // 0.16.21: 일반 공격도 스킬음으로 통일
   }
   saintOnEvent0(event);
 };
