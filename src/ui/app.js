@@ -1944,7 +1944,8 @@ function pvMove(on) {
   const dock = $('#pv-dock'), buffs = $('#buffs'), quick = $('#quickbar'), roster = $('#roster');
   if (!dock || !buffs || !quick || !roster) return;
   const mapBox = $('#map-opts'), pvMap = $('#pv-map'), opts = document.querySelector('.hero-opts');
-  if (mapBox && pvMap && opts) { if (on) { if (mapBox.parentElement !== pvMap) pvMap.append(mapBox); } else if (mapBox.parentElement !== opts) opts.append(mapBox); }
+  // 0.16.39: 세로→가로로 돌렸을 때 휴대폰 가로(ml)면 맵·BGM 줄을 위 줄에 그대로 둔다
+  if (mapBox && pvMap && opts) { if (on || app.classList.contains('ml')) { if (mapBox.parentElement !== pvMap) pvMap.append(mapBox); } else if (mapBox.parentElement !== opts) opts.append(mapBox); }
   if (on) { const mid = $('#pv-mid'); if (mid && roster.parentElement !== mid) mid.append(roster); if (buffs.parentElement !== dock) dock.append(buffs); if (quick.parentElement !== dock) dock.append(quick); }
   else {
     const tc = document.querySelector('.hud-tc'); if (roster.parentElement !== tc) tc.append(roster);
@@ -2008,7 +2009,7 @@ function comboY() {
   const st = stage.getBoundingClientRect();
   if (app.classList.contains('pv')) {   // 0.16.36: 세로 화면은 전투 칸(배경) 가운데 위쪽
     const cs = getComputedStyle(app), top = parseFloat(cs.getPropertyValue('--pv-top')) || st.height * .25, band = parseFloat(cs.getPropertyValue('--pv-h')) || st.height * .4;
-    return top + band * .28;
+    return top + band * .4;   // 'N차 공격' 띠 아래
   }
   let bottom = 0;
   for (const el of [$('#roster'), document.querySelector('.hud-tc .encounter'), $('#map-opts')]) {
