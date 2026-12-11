@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.16.18
+// @version      0.16.20
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -49,8 +49,8 @@
   function readSettings() {
     const clamp=(v,lo,hi,d)=>Number.isFinite(+v)?Math.min(hi,Math.max(lo,+v)):d;
     const style=v=>HERO_PACKS[v]?v:'mob';
-    try { const o=JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); return { sound:o.sound !== false, monsterScale:clamp(o.monsterScale,.5,3,1), heroScale:clamp(o.heroScale,.5,2,1), heroStyle:style(o.heroStyle), heroChar:typeof o.heroChar==='string'?o.heroChar:'auto', quality:o.quality==='performance'?'performance':'quality', soundPack:typeof o.soundPack==='string'?o.soundPack:'', keepMain:typeof o.keepMain==='string'?o.keepMain:'', keepSub:typeof o.keepSub==='string'?o.keepSub:'' }; }
-    catch { return { sound:true, monsterScale:1, heroScale:1, heroStyle:'mob', heroChar:'auto', quality:'quality', soundPack:'', keepMain:'', keepSub:'' }; }
+    try { const o=JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); return { sound:o.sound !== false, monsterScale:clamp(o.monsterScale,.5,3,1), heroScale:clamp(o.heroScale,.5,2,1), heroStyle:style(o.heroStyle), heroChar:typeof o.heroChar==='string'?o.heroChar:'auto', quality:o.quality==='performance'?'performance':'quality', soundPack:typeof o.soundPack==='string'?o.soundPack:'', hitVoice:o.hitVoice!==false, keepMain:typeof o.keepMain==='string'?o.keepMain:'', keepSub:typeof o.keepSub==='string'?o.keepSub:'' }; }
+    catch { return { sound:true, monsterScale:1, heroScale:1, heroStyle:'mob', heroChar:'auto', quality:'quality', soundPack:'', hitVoice:true, keepMain:'', keepSub:'' }; }
   }
   function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {} }
   function ensureAudio() {
@@ -671,7 +671,7 @@
       completionAction:completionControl()?.kind || '',
       encounter:readEncounterClock(), stamina:staminaText(), staminaInfo:{cost:STAM_COST, rounds:stam.rounds, base:stam.base}, commands:readCommands(),
       quick:quickSlots().map(q=>({src:q.src,title:q.title})), menuOpen:raiseMenus(), dock:dockHeight(), jpx:jpxStatus(), jpxPanel:jpxPanelBox(), buffs:readBuffs(), scale:{monster:settings.monsterScale, hero:settings.heroScale},
-      battleType:REALM_LABEL, realm:REALM, soundEnabled:settings.sound, quality:settings.quality, soundPack:settings.soundPack, res:resState(),
+      battleType:REALM_LABEL, realm:REALM, soundEnabled:settings.sound, quality:settings.quality, soundPack:settings.soundPack, hitVoice:settings.hitVoice!==false, res:resState(),
     };
   }
   function post(type, payload = {}) {
@@ -1089,6 +1089,7 @@
       if(k==='heroStyle'&&HERO_PACKS[event.data.value]) { settings.heroStyle=event.data.value; settings.heroChar='auto'; }
       if(k==='heroChar'&&typeof event.data.value==='string') settings.heroChar=event.data.value;
       if(k==='soundPack'&&typeof event.data.value==='string') settings.soundPack=event.data.value;
+      if(k==='hitVoice') settings.hitVoice=event.data.value!==false&&event.data.value!=='off';
       if(k==='quality') settings.quality=event.data.value==='performance'?'performance':'quality';
       saveSettings(); sync(); return; }
     if(event.data.type==='hv-side-scroll:res-keep'){ resKeep(String(event.data.main||''), String(event.data.sub||'')); return; }

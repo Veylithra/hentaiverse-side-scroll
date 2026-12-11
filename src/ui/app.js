@@ -420,6 +420,8 @@ function applyState(state) {
     } else jb.title = 'JPX 수동/자동 전환';
   }
   soundEnabled = state.soundEnabled !== false;
+  hitVoiceOn = state.hitVoice !== false; heroStyleNow = state.player?.style || heroStyleNow;
+  { const hv = $('#hit-voice'); if (hv && hv.checked !== hitVoiceOn) hv.checked = hitVoiceOn; }
   applyQuality(state.quality);
   if (state.soundPack) setSoundPack(state.soundPack);
   if (state.res) renderRes(state.res);
@@ -1226,7 +1228,7 @@ function onEvent(event) {
       // 피격 목소리: 세게 맞거나 체력이 적으면 '꺄앗', 아니면 '앗'/'읏'
       const low = heroWounded;
       // 내 목소리 파일이 있으면 재생(합성 목소리는 사람 소리처럼 안 나서 쓰지 않음)
-      playVoice(event.critical || low ? 'heavy' : 'light');
+      playVoice(event.critical || low ? 'heavy' : 'light').then(played => { if (!played) hitVoice03(); });
     };
     if (attacker) charge(attacker, land); else { heroHurt(); land(); }
     setText(logLine, `피격 · ${fmt(event.amount)} 피해`);
@@ -1294,9 +1296,9 @@ async function voiceList(g) {
   return voiceBuf[g];
 }
 async function playVoice(group, force = false) {
-  if (!soundEnabled || !audio || audio.state !== 'running') return;
+  if (!soundEnabled || !audio || audio.state !== 'running') return true;
   const now = audio.currentTime;
-  if (!force && now - lastVoice < .55) return;   // 연달아 맞아도 목소리는 0.55초에 한 번
+  if (!force && now - lastVoice < .55) return true;   // 연달아 맞아도 목소리는 0.55초에 한 번
   let list = await voiceList(group);
   if (!list.length && group !== 'potion') list = await voiceList(group === 'heavy' ? 'light' : 'heavy');
   if (!list.length) return;
@@ -1304,6 +1306,7 @@ async function playVoice(group, force = false) {
   const src = audio.createBufferSource(), g = audio.createGain();
   src.buffer = list[Math.floor(Math.random() * list.length)]; g.gain.value = .9;
   src.connect(g); g.connect(master()); src.onended = () => g.disconnect(); src.start();
+  return true;
 }
 document.querySelectorAll('input[data-voice]').forEach(input => input.addEventListener('change', async () => {
   const files = [...input.files].filter(f => f.size <= 2 * 1024 * 1024).slice(0, 12);
@@ -1715,6 +1718,64 @@ function holyChord() {
 }
 const saintOnEvent0 = onEvent;
 onEvent = function (event) {
-  if (event.kind === 'player-action' && saintMode) holyChord();
+  // 0.16.19: 성녀가 스킬을 쓰면 '축복의 성역' 스킬음, 일반 공격은 4화음
+  if (event.kind === 'player-action' && saintMode) {
+    if (event.action === 'skill') saintSkill03(); else holyChord();
+  }
   saintOnEvent0(event);
 };
+
+// ── 0.16.20: 합성 피격 음성 · 성녀 스킬음(코드로 만들어 가볍다) ──
+var hitVoiceOn = true, heroStyleNow = '';
+let lastHitVoice = 0;
+$('#hit-voice')?.addEventListener('change', e => parent.postMessage({ type:'hv-side-scroll:setting', key:'hitVoice', value:e.target.checked }, '*'));
+// [피격 03] 높고 짧은 미소녀풍 탄식(약 0.35초). 모브·서브컬처 캐릭터만, 설정에서 끌 수 있다.
+function hitVoice03() {
+  if (!hitVoiceOn || !soundEnabled || !audio || audio.state !== 'running') return;
+  if (!/^(mob|subculture)/.test(heroStyleNow)) return;
+  const now = audio.currentTime;
+  if (now - lastHitVoice < .55) return;
+  lastHitVoice = now;
+  const duration = .35, pv = .97 + Math.random() * .06;
+  const osc = audio.createOscillator(); osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(420 * pv, now);
+  osc.frequency.exponentialRampToValueAtTime(540 * pv, now + .07);
+  osc.frequency.exponentialRampToValueAtTime(360 * pv, now + duration);
+  const formant = audio.createBiquadFilter(); formant.type = 'bandpass'; formant.frequency.setValueAtTime(1350, now); formant.Q.value = 3.2;
+  const vg = audio.createGain(); vg.gain.setValueAtTime(.0001, now); vg.gain.linearRampToValueAtTime(.22, now + .03); vg.gain.exponentialRampToValueAtTime(.0001, now + duration);
+  const noise = audio.createBufferSource(); noise.buffer = noise_(duration);
+  const bf = audio.createBiquadFilter(); bf.type = 'bandpass'; bf.frequency.setValueAtTime(2200, now); bf.Q.value = 1.5;
+  const bg = audio.createGain(); bg.gain.setValueAtTime(.0001, now); bg.gain.linearRampToValueAtTime(.12, now + .04); bg.gain.exponentialRampToValueAtTime(.0001, now + duration);
+  osc.connect(formant).connect(vg).connect(master()); noise.connect(bf).connect(bg).connect(master());
+  osc.start(now); osc.stop(now + duration); noise.start(now); noise.stop(now + duration);
+}
+let noiseCache = null;
+function noise_(dur) {
+  const n = Math.ceil(audio.sampleRate * Math.max(dur, .5));
+  if (noiseCache && noiseCache.length >= n && noiseCache.sampleRate === audio.sampleRate) return noiseCache;
+  noiseCache = audio.createBuffer(1, n, audio.sampleRate); const d = noiseCache.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  return noiseCache;
+}
+// [성녀 스킬 03] 천상의 현악 + 빛의 입자. 1.5초 안에 연달아 쓰면 화음이 5단계까지 올라간다.
+let saintStack = 0, saintLast = -9;
+function saintSkill03() {
+  if (!soundEnabled || !audio || audio.state !== 'running') return;
+  const now = audio.currentTime;
+  saintStack = now - saintLast < 1.5 ? (saintStack + 1) % 5 : 0;
+  saintLast = now;
+  const baseFreq = 523.25 * [1, 1.125, 1.25, 1.5, 1.667][saintStack];
+  [1, 1.5, 2].forEach((h, idx) => {
+    const osc = audio.createOscillator(), g = audio.createGain(), f = audio.createBiquadFilter();
+    osc.type = idx === 0 ? 'triangle' : 'sine'; osc.frequency.setValueAtTime(baseFreq * h, now);
+    f.type = 'lowpass'; f.frequency.setValueAtTime(2400 - saintStack * 180, now);
+    g.gain.setValueAtTime(.0001, now); g.gain.linearRampToValueAtTime(.14 / (idx + 1), now + .12); g.gain.exponentialRampToValueAtTime(.0001, now + 1.15);
+    osc.connect(f).connect(g).connect(master()); osc.start(now); osc.stop(now + 1.2);
+  });
+  for (let i = 0; i < 3; i++) {
+    const d = i * .06, o = audio.createOscillator(), g = audio.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(baseFreq * (2.5 + i * .5), now + d);
+    g.gain.setValueAtTime(.0001, now + d); g.gain.linearRampToValueAtTime(.04, now + d + .02); g.gain.exponentialRampToValueAtTime(.0001, now + d + .45);
+    o.connect(g).connect(master()); o.start(now + d); o.stop(now + d + .5);
+  }
+}

@@ -958,3 +958,4 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 .ni-band b{font-size:32px!important}
 .ni-name{font-size:24px!important;margin-top:8px}
 .ni-band b{transform:translateX(calc(var(--ni-w) / -2 - 50%  - 28px));white-space:nowrap}
+.hitvoice-set{display:flex;align-items:center;gap:6px;margin:6px 0;font-size:12px}

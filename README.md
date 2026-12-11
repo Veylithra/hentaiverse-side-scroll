@@ -24,6 +24,8 @@ HentaiVerse 전투 화면을 읽어 독립된 횡스크롤 관전 화면으로 �
 - 0.13.0: 서브컬처 스타일에 직업별 6프레임을 추가했습니다: 암흑 마녀, 얼음 마법사, 양손 카타나, 쌍수 단검 도적(오리지널), 양손 메이스 성기사(오리지널), 검방(보내 준 시트). 전기·바람 마법사는 아직 그림이 없어 불법사로 표시합니다. 프레임 규칙: 1·2 대기, 3 스킬, 4 피격, 5·6 패배 직전.
 - 0.13.1: 리사이클 보스 러시만 대형(L)으로 되돌렸습니다(현실·업적 노가다는 중형).
 - 0.14.0: 일반 몬스터 13종을 새 그림으로 바꾸고(S: 스프라이트 / L: 드래곤킨·자이언트 / 나머지 M), 오른쪽 위 몬스터 카드는 눈 부분 아이콘으로 바꿨습니다. 리사이클 보스 러시는 대형입니다. 캐릭터 크기를 바꾸거나 공격·피격할 때 발이 바닥선에서 뜨거나 크기가 순간 1배로 돌아가던 문제를 고쳤고, 체력바·이름표는 캐릭터 크기와 상관없이 같은 크기로 보입니다.
+- 0.16.20: 성녀 스킬음을 코드로 만든 '천상의 현악 + 빛의 입자'로 바꿨습니다(파일보다 가볍고, 1.5초 안에 연달아 쓰면 화음이 5단계까지 올라감). 모브·서브컬처 캐릭터가 맞으면 짧은 피격 음성(높은 탄식, 약 0.35초)이 나고, 설정의 '피격 음성' 체크로 끄고 켤 수 있습니다. 직접 넣은 목소리 파일이 있으면 그쪽이 먼저 재생됩니다.
+- 0.16.19: 성녀가 스킬을 쓰면 새 스킬음 '축복의 성역'(assets/sounds/*/saintSkill.ogg)이 나고, 일반 공격은 그대로 4화음이 납니다.
 - 0.16.18: 네임드가 여러 마리 함께 나오면 강한 순서로 컷인이 나옵니다(현실·핑크 유니콘·스파게티 괴물 > 이그드라실 > 노른 세 여신 > 드래곤 > 게임 모드 6종 > 하루히·러키스타 > 포니 > 레어 몬스터 순의 추정 순위, 모르는 이름은 엘리트 > 레어).
 - 0.16.17: 네임드 등장 컷인 초상화를 1.5배 크게 키우고, 화면 위쪽 몬스터 썸네일 카드 줄 바로 밑에 붙어 나오게 했습니다. '네임드 등장' 글자는 초상화 왼쪽 띠에 보입니다.
 - 0.16.16: JPX가 스스로 멈췄을 때(상태 줄 'Ready next: Stop: …', 예: 스피릿 엘릭서를 쓸 수 없음) JPX 버튼이 빨갛게 바뀌고 버튼 안에 멈춘 이유(예: '멈춤 · Spirit Elixir 사용 불가')를 띄웁니다. Stop 말고도 'Ready next'에 막힘을 뜻하는 말(Can't·No·Out of·Waiting·Paused·Error 등)이 뜨면 그 내용을 이유로 띄우고, 리들마스터 퀴즈가 떠서 멈춘 경우도 표시합니다. 다시 진행되면 원래 색으로 돌아갑니다.
@@ -117,7 +119,7 @@ powershell -ExecutionPolicy Bypass -File tools/package-release.ps1
 
 ## 효과음 교체
 - 효과음 묶음은 `assets/sounds/<묶음 이름>/` 폴더 하나입니다. 새 묶음을 만들려면 폴더를 만들고 `pack.json`에 `{"label":"표시 이름","volume":{"hit":0.8}}`처럼 이름과 소리별 음량을 적습니다.
-- 소리 이름: hit, hitHeavy, crit, fire, cold, elec, wind, holy, dark, castFire, castCold, castElec, castWind, castHoly, castDark, castPhys, swing, monsterHit, monsterSwing, thud, kill, round, potion, scroll, gem, named, holy1~holy4(성녀 공격 화음: 천사 여성 합창 + 종)
+- 소리 이름: hit, hitHeavy, crit, fire, cold, elec, wind, holy, dark, castFire, castCold, castElec, castWind, castHoly, castDark, castPhys, swing, monsterHit, monsterSwing, thud, kill, round, potion, scroll, gem, named, holy1~holy4(성녀 공격 화음: 천사 여성 합창 + 종), saintSkill(0.16.19 성녀 스킬음 파일, 0.16.20부터는 코드 합성음을 써서 사용 안 함)
 - 묶음에 없는 소리는 v1 합성음으로 나옵니다. 바꾼 뒤 `node tools/build.cjs`로 빌드하세요.
 
 ## 캐릭터 그림 묶음
