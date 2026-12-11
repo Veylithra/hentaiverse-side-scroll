@@ -1631,7 +1631,7 @@ function namedIntro(m) {
   const h = stage.getBoundingClientRect();
   const box = document.createElement('div');
   box.className = 'named-intro';
-  box.innerHTML = '<div class="ni-band"><b>네임드 등장</b></div><div class="ni-portrait"><img alt=""></div><div class="ni-name"></div>';
+  box.innerHTML = '<div class="ni-band"><b class="ni-l">네임드</b><b class="ni-r">등장</b></div><div class="ni-portrait"><img alt=""></div><div class="ni-name"></div>';
   if (src) box.querySelector('img').src = src;
   box.querySelector('.ni-name').textContent = m.name || '';
   // 0.16.17: 위쪽 몬스터 썸네일 카드 줄 바로 밑에 붙여서 나온다
