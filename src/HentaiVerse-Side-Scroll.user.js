@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.16.45
+// @version      0.16.46
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -266,10 +266,11 @@
   // 플레이어 체력·마나·스피릿 (헨버스 전투 그래픽의 읽기 방식을 단순화)
   // ── JPX 전투 스타일 → 직업 (핸버스 전투 그래픽과 같은 규칙) ──
   let legacyStyleRow, lastStyleSearch = -Infinity;
-  const visibleStyle = /(?:(?:Battle|Fighting)\s*style|전투\s*(?:스타일|방식))\s*[:：]\s*([^\r\n]+)/i;
+  // 0.16.46: JPX 언어팩(중국어·일본어) 표기도 인정
+  const visibleStyle = /(?:(?:Battle|Fighting)\s*style|전투\s*(?:스타일|방식)|(?:战斗|戰鬥)\s*(?:风格|風格|方式|模式|样式|樣式)|戦闘\s*(?:スタイル|方式)|バトル\s*スタイル)\s*[:：]\s*([^\r\n]+)/i;
   function readJpxStyle() {
     const row = document.querySelector('[data-row-id="battleStyle"]') ?? document.querySelector('[data-row-id="battleMode"]') ??
-      [...document.querySelectorAll('.jpx-widget-info-row')].find(item => /^(?:(?:battle|fighting)\s*)?style$/i.test(item.querySelector('.jpx-widget-info-label')?.textContent.trim() ?? '') || /전투\s*(?:스타일|방식)/i.test(item.querySelector('.jpx-widget-info-label')?.textContent ?? ''));
+      [...document.querySelectorAll('.jpx-widget-info-row')].find(item => /^(?:(?:battle|fighting)\s*)?style$/i.test(item.querySelector('.jpx-widget-info-label')?.textContent.trim() ?? '') || /(?:Battle|Fighting)\s*style|전투\s*(?:스타일|방식)|(?:战斗|戰鬥)\s*(?:风格|風格|方式|模式|样式|樣式)|戦闘\s*(?:スタイル|方式)|バトル\s*スタイル/i.test(item.querySelector('.jpx-widget-info-label')?.textContent ?? ''));
     if (row) { const v = row.querySelector('.jpx-widget-info-value')?.textContent.trim() || visibleStyle.exec(row.textContent)?.[1]?.trim(); if (v) return v; }
     // 0.16.27: JPX 위젯(#ctrl-widget)은 'Active…\nReady next…\nBattle style: One-Handed…'가 한 글 덩어리라 줄 단위로 찾는다
     const ctrl = document.querySelector('#ctrl-widget');
@@ -280,7 +281,7 @@
       outer: for (const root of roots) {
         const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
         for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-          if (!/(?:^|\n)\s*(?:(?:Battle|Fighting)\s*style|전투\s*(?:스타일|방식))\s*[:：]/i.test(node.data.trim())) continue;
+          if (!/(?:^|\n)\s*(?:(?:Battle|Fighting)\s*style|전투\s*(?:스타일|방식)|(?:战斗|戰鬥)\s*(?:风格|風格|方式|模式|样式|樣式)|戦闘\s*(?:スタイル|方式)|バトル\s*スタイル)\s*[:：]/i.test(node.data.trim())) continue;
           if (node.parentElement?.closest('#textlog, script, style')) continue;
           legacyStyleRow = [node.parentElement, node.parentElement?.parentElement].find(c => c?.textContent.length < 400 && visibleStyle.test(c.textContent));
           if (legacyStyleRow) break outer;
@@ -302,27 +303,29 @@
   }
   function jobForStyle(style) {
     if (!style) return;
-    const n = String(style).replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').replace(/[^a-z0-9가-힣]+/gi, ' ').trim().toLowerCase().replace(/\s+/g, ' ')
+    const n = String(style).replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_-]+/g, ' ').replace(/[^a-z0-9가-힣\u3040-\u30ff\u4e00-\u9fff]+/gi, ' ').trim().toLowerCase().replace(/\s+/g, ' ')
       .replace(/\b(?:general|arena|encounter|colosseum|battle\s*1000|item|tower|grindfest)\b/g, ' ').trim().replace(/\s+/g, ' ');
-    if (/\b(?:mage|wizard|staff)\b|마법사|스태프|지팡이/i.test(n)) {
-      if (/\b(?:holy|divine)\b|신성|성속성/i.test(n)) return 'saint';
-      if (/\b(?:dark|darkness|shadow)\b|암흑|어둠/i.test(n)) return 'dark-witch';
-      if (/\b(?:fire|flame|fiery)\b|화염|불속성/i.test(n)) return 'fire-mage';
-      if (/\b(?:electric|elec|lightning|thunder)\b|전기|번개/i.test(n)) return 'lightning-mage';
-      if (/\b(?:wind|air|aero)\b|바람/i.test(n)) return 'wind-mage';
-      if (/\b(?:cold|ice|frost)\b|냉기|얼음/i.test(n)) return 'ice-mage';
+    if (/\b(?:mage|wizard|staff)\b|마법사|스태프|지팡이|法师|法師|魔法|魔導|魔术|魔術|メイジ|法杖|杖/i.test(n)) {
+      if (/\b(?:holy|divine)\b|신성|성속성|神圣|神聖|圣|聖/i.test(n)) return 'saint';
+      if (/\b(?:dark|darkness|shadow)\b|암흑|어둠|黑暗|暗黑|暗|闇/i.test(n)) return 'dark-witch';
+      if (/\b(?:fire|flame|fiery)\b|화염|불속성|火|炎/i.test(n)) return 'fire-mage';
+      if (/\b(?:electric|elec|lightning|thunder)\b|전기|번개|雷|电|電/i.test(n)) return 'lightning-mage';
+      if (/\b(?:wind|air|aero)\b|바람|风|風/i.test(n)) return 'wind-mage';
+      if (/\b(?:cold|ice|frost)\b|냉기|얼음|冰|冷|氷/i.test(n)) return 'ice-mage';
       return mainSpellJob() || 'saint';
     }
     if (/^(?:one handed|1h)(?: mage)?$/.test(n)) return n === 'one handed' ? 'shield-knight' : (mainSpellJob() || 'saint');
     if (/^(?:two handed|2h)(?: mage)?$/.test(n)) return n === 'two handed' ? (readTwoHandedWeapon() || 'katana-warrior') : (mainSpellJob() || 'saint');
     if (/^(?:dual wield(?:ing)?|dw)(?: mage)?$/.test(n)) return /^dual wield/.test(n) ? 'dagger-rogue' : (mainSpellJob() || 'saint');
     if (/^(?:niten ichiryu|ni)(?: mage)?$/.test(n)) return n === 'niten ichiryu' ? 'katana-warrior' : (mainSpellJob() || 'saint');
-    if (/\bmace\b|메이스/i.test(n)) return 'mace-warrior';
-    if (/\bkatana\b|카타나|이천일류/i.test(n)) return 'katana-warrior';
-    if (/\b(?:one handed|1h)\b|\bshield\b|한손|검방/i.test(n)) return 'shield-knight';
-    if (/\b(?:two handed|2h)\b|양손/i.test(n)) return readTwoHandedWeapon() || 'katana-warrior';
+    if (/\bmace\b|메이스|锤|錘|鎚|メイス/i.test(n)) return 'mace-warrior';
+    if (/二天一流/.test(n)) return 'katana-warrior';
+    if (/二刀|双持|雙持|双刀|雙刀|二刀流/.test(n)) return 'dagger-rogue';
+    if (/\bkatana\b|카타나|이천일류|太刀|刀/i.test(n)) return 'katana-warrior';
+    if (/\b(?:one handed|1h)\b|\bshield\b|한손|검방|单手|單手|片手|盾/i.test(n)) return 'shield-knight';
+    if (/\b(?:two handed|2h)\b|양손|双手|雙手|両手/i.test(n)) return readTwoHandedWeapon() || 'katana-warrior';
     if (/\b(?:dual|이도류|쌍수)\b/i.test(n)) return 'dagger-rogue';
-    if (/\bunarmed\b|맨손/i.test(n)) return mainSpellJob() || 'saint';
+    if (/\bunarmed\b|맨손|空手|徒手|素手|无武器|無武器/i.test(n)) return mainSpellJob() || 'saint';
   }
   // ── 캐릭터 그림 보관함(IndexedDB 'hvss-hero'): 받은 직업 그림을 저장해 두고, 정리하면 지운다 ──
   const heroMem = new Map();          // '스타일/직업' → 프레임 배열(지금 쓰는 것만 메모리에)
