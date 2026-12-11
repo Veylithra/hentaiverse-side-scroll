@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         HentaiVerse Side Scroll（繁體中文）
 // @namespace    local.hentaiverse.side-scroll.zh-tw
-// @version      0.16.44
+// @version      0.16.45
 // @description  以橫向動作畫面呈現HentaiVerse戰鬥（繁體中文介面）
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.zh-TW.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.zh-TW.user.js
@@ -914,7 +914,8 @@
   function setImp(el,k,v){ if(el.style.getPropertyValue(k)!==v||el.style.getPropertyPriority(k)!=='important') el.style.setProperty(k,v,'important'); }
   function liftJpx(){
     const node=findJpxText();
-    const host=node?outerHost(node.parentElement):null;
+    const widget=node?null:findJpxWidget();   // 0.16.45: 언어팩 JPX는 글자 대신 위젯으로
+    const host=node?outerHost(node.parentElement):widget?outerHost(widget):null;
     if(host!==jpxHost){ dropJpx(); }
     if(!host||host.id==='csp'||host.closest?.('#csp')) return null;
     if(host!==jpxHost){
@@ -975,8 +976,11 @@
       }
       return el.parentElement||el;
     }
-    return null;
+    // 0.16.45: JPX 언어팩(한국어·중국어 등)으로 'Active:' 글자가 바뀌어도 위젯 자체(#ctrl-widget)로 찾는다
+    return findJpxWidget();
   }
+  // JPX 모드 글자(언어팩 포함): 자동 / 수동
+  const JPX_AUTO=/\bAuto\b|자동|오토|自動|自动|オート/i, JPX_MANUAL=/\bManual\b|수동|매뉴얼|메뉴얼|手動|手动|マニュアル/i;
   // 수동↔자동 전환: 먼저 click, 모드가 안 바뀌었으면 mousedown/pointerdown 순서로 다시 시도 (두 번 바뀌는 것 방지)
   function toggleJpx(){
     const before=jpxStatus()?.mode; const el=jpxModeEl;
@@ -999,8 +1003,16 @@
     const box=findJpxBlock();
     if(!box){ jpxModeEl=null; return null; }
     const text=(box.innerText||box.textContent||'').replace(/\s+/g,' ');
-    const mode=/\b(?:Active|Mode|Status)\s*:\s*(Auto|Manual)/i.exec(text)?.[1]||'';
-    const delay=/Network delay\s*:\s*(\d+)/i.exec(text)?.[1]||'';
+    let mode=/\b(?:Active|Mode|Status)\s*:\s*(Auto|Manual)/i.exec(text)?.[1]||'';
+    let delay=/Network delay\s*:\s*(\d+)/i.exec(text)?.[1]||'';
+    // 0.16.45: 언어팩 JPX — 줄 순서·표시 항목이 바뀌어도 '자동/수동' 낱말이 든 첫 줄에서 모드를, 'NNN ms'에서 지연을 읽는다
+    let localLine=null;
+    if(!mode){
+      const lines=(box.innerText||box.textContent||'').split(/\n+/).map(t=>t.trim()).filter(Boolean);
+      const ln=lines.find(t=>t.length<40&&(JPX_AUTO.test(t)||JPX_MANUAL.test(t)));
+      if(ln){ mode=JPX_MANUAL.test(ln)?'Manual':'Auto'; localLine=ln; }
+    }
+    if(!delay) delay=/(\d{1,5})\s*ms\b/i.exec(text)?.[1]||'';
     // 누를 곳: 'Auto'/'Manual' 글자만 가진 가장 안쪽 요소 → 없으면 'Active:' 줄 전체
     // 'Active:' 줄 안의 Auto/Manual 글자를 먼저 고른다. AUTO일 때 다른 곳(설정 목록 등)에도 'Auto' 글자가 생겨
     // 엉뚱한 글자를 우리 버튼 위에 덮어 MANUAL로 못 돌아오던 문제를 막는다(0.15.35)
@@ -1014,6 +1026,10 @@
     if(!target && line && line.parentElement){
       // 'Active:' 와 모드 글자가 형제로 나뉜 경우: 같은 줄(부모) 안에서 찾는다
       for(const el of line.parentElement.children){ if(el!==line && /^(Auto|Manual)$/i.test((el.innerText||el.textContent||'').trim())){ target=el; break; } }
+    }
+    if(!target&&!line&&localLine){
+      // 언어팩: 모드 낱말이 든 가장 안쪽 요소를 누를 곳으로
+      for(const el of box.querySelectorAll('*')){ const own=(el.innerText||el.textContent||'').trim(); if(own&&own.length<40&&(JPX_AUTO.test(own)||JPX_MANUAL.test(own))) target=el; }
     }
     jpxModeEl=target||line||anyMode||box;
     // 0.16.16: JPX가 스스로 멈춘 이유('Ready next: Stop: Can't use Spirit Elixir' 등)를 버튼에 띄우도록 넘긴다
