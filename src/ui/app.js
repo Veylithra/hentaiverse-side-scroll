@@ -433,7 +433,7 @@ function applyState(state) {
   hitVoiceOn = state.hitVoice !== false; heroStyleNow = state.player?.style || heroStyleNow;
   { const hv = $('#hit-voice'); if (hv && hv.checked !== hitVoiceOn) hv.checked = hitVoiceOn; }
   applyQuality(state.quality);
-  applyMap(state.map, state.mapSetting); setBgmVol(state.bgm);
+  applyMap(state.map, state.mapSetting); if (performance.now() > bgmLocalUntil) setBgmVol(state.bgm);   // 0.16.42: 방금 직접 바꾼 음량을 이전 상태가 되돌리지 않게
   if (state.soundPack) setSoundPack(state.soundPack);
   if (state.res) renderRes(state.res);
   updateSoundHint();
@@ -606,6 +606,23 @@ function projectile(from, to, kind, onHit, element = 'phys') {
   setTimeout(onHit, elem === 'holy' ? 70 : magic || elem ? 160 : 60);
 }
 let combo = 0, comboTimer;
+// 0.16.42: 콤보 글자가 몬스터 카드·'N차 공격' 띠·맵 창과 겹치면 그 아래로 내린다(글자가 커져도, 카드 줄이 늘어도)
+function clearOfBoxes(el) {
+  const st = stage.getBoundingClientRect(), h = el.offsetHeight || 40, w = el.offsetWidth || 200;
+  const boxes = [...document.querySelectorAll('#roster > *, #map-opts, .hud-tc .encounter, #pv-map, #pv-mid .hud-roster > *')];
+  if (banner.classList.contains('show')) boxes.push(banner);
+  const rects = boxes.filter(b => b.offsetParent || b === banner).map(b => b.getBoundingClientRect()).filter(r => r.width && r.height);
+  let top = parseFloat(el.style.top) || 0;
+  const left = st.left + (parseFloat(el.style.left) || 0) - w / 2;
+  for (let i = 0; i < 6; i++) {
+    const y0 = st.top + top - 14, y1 = st.top + top + h + 8;   // 떠오르는 14px·확대 여유 포함
+    const hit = rects.filter(r => r.bottom > y0 && r.top < y1 && r.right > left && r.left < left + w);
+    if (!hit.length) break;
+    top = Math.max(...hit.map(r => r.bottom)) - st.top + 18;
+  }
+  top = Math.min(top, st.height * .78 - h);
+  el.style.top = `${Math.round(top)}px`;
+}
 function bumpCombo() {
   combo += 1;
   clearTimeout(comboTimer);
@@ -613,6 +630,7 @@ function bumpCombo() {
   if (combo >= 3) {
     const el = spawn('combo', `${combo} COMBO`, stage.clientWidth * .5, comboY(), 900);
     el.style.fontSize = `${Math.min(42, 22 + combo * 2) * (app.classList.contains('pv') ? (parseFloat(getComputedStyle(app).getPropertyValue('--pvz')) || 1) : 1)}px`;
+    clearOfBoxes(el);
   }
 }
 let lastAction = 'attack';
@@ -1334,6 +1352,12 @@ $('#result-close').addEventListener('click', () => { result.hidden = true; resul
 $('#result').addEventListener('click', e => { if (e.target === result) showNative(); });  // 결과창 바깥(어두운 부분)을 눌러도 원래 결과창
 document.addEventListener('keydown', event => { if (!result.hidden && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); $('#result-close').click(); } });
 document.addEventListener('keydown', event => { if (event.key === 'Escape') parent.postMessage({ type:'hv-side-scroll-test:close' }, '*'); });
+// 0.16.42: 횡스크롤 화면이 키보드를 가져가도 JPX·jpx-plus 같은 핸버스 쪽 단축키(m 등)가 먹도록 키 입력을 핸버스 페이지로 넘긴다
+for (const kind of ['keydown', 'keypress', 'keyup']) window.addEventListener(kind, event => {
+  if (event.defaultPrevented || event.key === 'Escape' || event.isComposing) return;
+  const t = event.target; if (t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return;
+  parent.postMessage({ type: 'hv-side-scroll:key', kind, key: event.key, code: event.code, keyCode: event.keyCode, which: event.which, charCode: event.charCode, shift: event.shiftKey, ctrl: event.ctrlKey, alt: event.altKey, meta: event.metaKey, repeat: event.repeat }, '*');
+});
 
 window.addEventListener('message', event => {
   if (event.source !== parent || !event.data || typeof event.data !== 'object') return;
@@ -1901,7 +1925,7 @@ setInterval(() => {
     document.querySelectorAll('#map-opts [data-map]').forEach(x => x.classList.toggle('on', x === b));
     unlockAudio(); parent.postMessage({ type: 'hv-side-scroll:setting', key: 'map', value: b.dataset.map }, '*');
   }));
-  r?.addEventListener('input', () => { settingsDragging = true; const v = +r.value / 100; setText($('#bgm-text'), v ? `${r.value}%` : '끔'); bgmVol = v; if (bgmNode && audio) bgmNode.g.gain.setTargetAtTime(bgmLevel(), audio.currentTime, .1); unlockAudio(); playBgm(); });
+  r?.addEventListener('input', () => { settingsDragging = true; bgmLocalUntil = performance.now() + 4000; const v = +r.value / 100; setText($('#bgm-text'), v ? `${r.value}%` : '끔'); bgmVol = v; if (bgmNode && audio) bgmNode.g.gain.setTargetAtTime(bgmLevel(), audio.currentTime, .1); unlockAudio(); playBgm(); });
   r?.addEventListener('change', () => { settingsDragging = false; parent.postMessage({ type: 'hv-side-scroll:setting', key: 'bgm', value: +r.value / 100 }, '*'); });
 })();
 // 맵 창이 몬스터 카드 줄과 겹치면 카드 줄 바로 아래로 내린다
@@ -1926,11 +1950,11 @@ function placeMapOpts() {
 }
 setInterval(placeMapOpts, 600); addEventListener('resize', placeMapOpts);
 // BGM 켜기/끄기: 끄면 0, 켜면 마지막 음량(기본 50%)
-let bgmLastOn = .5;
+var bgmLastOn = .5, bgmLocalUntil = 0;
 function syncBgmToggle() { const t = $('#bgm-toggle'); if (!t) return; const on = bgmVol > 0; t.classList.toggle('on', on); setText(t, on ? '♪ ON' : '♪ OFF'); setText($('#bgm-mini'), `${Math.round(bgmVol * 100)}%`); if (on) bgmLastOn = bgmVol; }
 $('#bgm-toggle')?.addEventListener('click', () => {
   const v = bgmVol > 0 ? 0 : (bgmLastOn || .5);
-  unlockAudio(); bgmVol = v; syncBgmToggle(); setBgmVol(v); playBgm();
+  bgmLocalUntil = performance.now() + 4000; unlockAudio(); bgmVol = v; syncBgmToggle(); setBgmVol(v); playBgm();
   parent.postMessage({ type: 'hv-side-scroll:setting', key: 'bgm', value: v }, '*');
 });
 setInterval(syncBgmToggle, 500);
@@ -1938,7 +1962,7 @@ setInterval(syncBgmToggle, 500);
 document.querySelectorAll('#map-opts [data-bd]').forEach(b => b.addEventListener('click', () => {
   const v = Math.round(Math.min(1, Math.max(0, bgmVol + Number(b.dataset.bd) / 100)) * 100) / 100;
   if (v === bgmVol) return;
-  unlockAudio(); bgmVol = v; if (v > 0) bgmLastOn = v;
+  bgmLocalUntil = performance.now() + 4000; unlockAudio(); bgmVol = v; if (v > 0) bgmLastOn = v;
   if (bgmNode && audio) bgmNode.g.gain.setTargetAtTime(bgmLevel(), audio.currentTime, .1);
   syncBgmToggle(); setBgmVol(v); playBgm();
   parent.postMessage({ type: 'hv-side-scroll:setting', key: 'bgm', value: v }, '*');
@@ -2025,7 +2049,7 @@ function comboY() {
 function fieldBand() {
   const st = stage.getBoundingClientRect();
   let bottom = 0;
-  for (const el of [$('#roster'), document.querySelector('.hud-tc .encounter'), $('#map-opts')]) {
+  for (const el of [$('#roster'), ...document.querySelectorAll('#roster > *'), document.querySelector('.hud-tc .encounter'), $('#map-opts')]) {
     if (!el || !el.offsetParent) continue;
     const r = el.getBoundingClientRect(); if (r.height) bottom = Math.max(bottom, r.bottom - st.top);
   }

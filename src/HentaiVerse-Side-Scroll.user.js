@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.16.41
+// @version      0.16.42
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -861,6 +861,8 @@
     for(const el of document.querySelectorAll('*')) if(el.shadowRoot) roots.push(el.shadowRoot);
     return roots;
   }
+  // JPX와 그 변형(jpx-plus·jpx-extended 등)의 모드 줄: 'Active: Auto' 외에 'Mode:'/'Status:' 표기도 인정
+  const JPX_LABEL=/\bActive\s*:|\b(?:Mode|Status)\s*:\s*(?:Auto|Manual)\b/i;
   function findJpxText(){
     for(const root of textRoots()){
       const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
@@ -868,7 +870,7 @@
       while((node=walker.nextNode())){
         const pe=node.parentElement;
         if(!pe||/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|TEXTAREA)$/.test(pe.tagName)) continue;
-        if(/\bActive\s*:/i.test(node.nodeValue||'') && !pe.closest('#hvss-overlay')) return node;
+        if(JPX_LABEL.test(node.nodeValue||'') && !pe.closest('#hvss-overlay')) return node;
       }
     }
     return null;
@@ -941,11 +943,11 @@
   function findJpxBlock(){
     const tn=findJpxText();
     if(tn){ let box=tn.parentElement; for(let k=0;k<8&&box;k++){ if(/Network delay|Ready next|Battle style/i.test(box.textContent||'')) return box; box=box.parentElement; } return tn.parentElement; }
-    if(activeWidget?.isConnected && /Active:/i.test(activeWidget.textContent||'')) return activeWidget;
+    if(activeWidget?.isConnected && JPX_LABEL.test(activeWidget.textContent||'')) return activeWidget;
     const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
     let node;
     while((node=walker.nextNode())){
-      if(!/\bActive\s*:/i.test(node.nodeValue||'')) continue;
+      if(!JPX_LABEL.test(node.nodeValue||'')) continue;
       let el=node.parentElement;
       if(el&&/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|TEXTAREA)$/.test(el.tagName)) continue;
       if(!el||el.closest('#hvss-overlay')) continue;
@@ -981,7 +983,7 @@
     const box=findJpxBlock();
     if(!box){ jpxModeEl=null; return null; }
     const text=(box.innerText||box.textContent||'').replace(/\s+/g,' ');
-    const mode=/Active\s*:\s*(Auto|Manual)/i.exec(text)?.[1]||'';
+    const mode=/\b(?:Active|Mode|Status)\s*:\s*(Auto|Manual)/i.exec(text)?.[1]||'';
     const delay=/Network delay\s*:\s*(\d+)/i.exec(text)?.[1]||'';
     // 누를 곳: 'Auto'/'Manual' 글자만 가진 가장 안쪽 요소 → 없으면 'Active:' 줄 전체
     // 'Active:' 줄 안의 Auto/Manual 글자를 먼저 고른다. AUTO일 때 다른 곳(설정 목록 등)에도 'Auto' 글자가 생겨
@@ -989,7 +991,7 @@
     let target=null, line=null, anyMode=null;
     for(const el of box.querySelectorAll('*')){
       const own=(el.innerText||el.textContent||'').trim();
-      if(!line && /^Active\s*:/i.test(own) && own.length<40) line=el;
+      if(!line && /^(?:Active\s*:|(?:Mode|Status)\s*:\s*(?:Auto|Manual)\b)/i.test(own) && own.length<40) line=el;
       if(!anyMode && /^(Auto|Manual)$/i.test(own)) anyMode=el;
     }
     if(line){ for(const el of line.querySelectorAll('*')){ if(/^(Auto|Manual)$/i.test((el.innerText||el.textContent||'').trim())) target=el; } }
@@ -1071,6 +1073,15 @@
     else if(data.group==='light'||data.group==='heavy'||data.group==='potion') v[data.group]=(Array.isArray(data.files)?data.files:[]).filter(f=>f&&f.buf instanceof ArrayBuffer&&f.buf.byteLength<=2*1024*1024).slice(0,12).map(f=>({name:String(f.name||''),buf:f.buf}));
     await voicePut(v); sendVoices();
   }
+  // 0.16.42: 횡스크롤 화면에서 누른 키를 핸버스 페이지에 그대로 전달(JPX·jpx-plus 단축키용). 스크립트가 스스로 누르지는 않는다.
+  function forwardKey(d){
+    if(!['keydown','keypress','keyup'].includes(d.kind)||typeof d.key!=='string') return;
+    const ev=new KeyboardEvent(d.kind,{key:d.key,code:String(d.code||''),shiftKey:!!d.shift,ctrlKey:!!d.ctrl,altKey:!!d.alt,metaKey:!!d.meta,repeat:!!d.repeat,bubbles:true,cancelable:true,composed:true});
+    for(const [k,v] of [['keyCode',d.keyCode],['which',d.which],['charCode',d.charCode]]) { try{ Object.defineProperty(ev,k,{get:()=>Number(v)||0}); }catch{} }
+    const target=(document.activeElement&&document.activeElement!==document.documentElement&&!document.activeElement.closest?.('#hvss-overlay'))?document.activeElement:(document.body||document.documentElement);
+    target.dispatchEvent(ev);
+    scheduleSync();
+  }
   function onFrameLoad(){sentAssets=new Set();lastPostedSignature='';sync();sendVoices();}
   function onMessage(event){
     if(event.source!==frame?.contentWindow||!event.data||typeof event.data!=='object') return;
@@ -1083,6 +1094,7 @@
     if(event.data.type==='hv-side-scroll:show-native') { closeOverlay(); nativeResultView=true; window.scrollTo(0,0); return; }
     if(event.data.type==='hv-side-scroll:command') { runCommand(String(event.data.key)); return; }
     if(event.data.type==='hv-side-scroll:jpx-toggle') { toggleJpx(); return; }
+    if(event.data.type==='hv-side-scroll:key') { forwardKey(event.data); return; }
     if(event.data.type==='hv-side-scroll:jpx-panel') { jpxView=jpxView==='embed'?'full':'embed'; liftJpx(); scheduleSync(); return; }
     if(event.data.type==='hv-side-scroll:jpx-rect') { const r=event.data; jpxRect={x:+r.x||0,y:+r.y||0,w:+r.w||0,h:+r.h||0}; liftJpx(); return; }
     if(event.data.type==='hv-side-scroll:quick') { clickNative(quickSlots()[Number(event.data.index)]?.slot); return; }
@@ -1164,6 +1176,8 @@
     // 전투가 늦게 그려지거나 퀴즈가 끝난 뒤 다시 열 수 있도록 페이지 변화를 가볍게 지켜본다
     let pending=false; const watch=new MutationObserver(()=>{ if(overlay||pending) return; pending=true; setTimeout(()=>{ pending=false; autoOpen(); },300); });
     watch.observe(document.body,{childList:true,subtree:true});
+    // 0.16.42: 포니 퀴즈를 푼 뒤 화면 변화가 없어도 다시 열리게 가볍게 확인(직접 닫은 경우는 열지 않음)
+    setInterval(()=>{ if(!overlay&&(!dismissedForPage||nativeResultView)) autoOpen(); },1500);
   }
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true}); else start();
 })();
