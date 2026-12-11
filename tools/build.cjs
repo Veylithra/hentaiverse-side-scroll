@@ -2,6 +2,17 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8');
+// 영문판: HVS_LANG=en 이면 tools/i18n-en.cjs 번역표로 화면 글자를 바꿔 dist/HentaiVerse-Side-Scroll.en.user.js 로 만든다
+const EN = process.env.HVS_LANG === 'en';
+const I18N = EN ? require('./i18n-en.cjs') : null;
+function tr(text, list) {
+  for (const [from, to] of list || []) {
+    if (!text.includes(from)) throw new Error(`i18n: 원문을 못 찾음 → ${from.slice(0, 80)}`);
+    text = text.split(from).join(to);
+  }
+  return text;
+}
+const readSrc = p => EN ? tr(read(p), I18N[p]) : read(p);
 const mime = p => p.endsWith('.gif') ? 'image/gif' : p.endsWith('.png') ? 'image/png' : p.endsWith('.webp') ? 'image/webp' : 'image/svg+xml';
 const data = p => `data:${mime(p)};base64,${fs.readFileSync(path.join(root,p)).toString('base64')}`;
 // ComfyUI로 만든 일반 몬스터 스프라이트(분류별)가 있으면 기존 초상 대신 쓴다
@@ -17,7 +28,7 @@ for (const key of Object.keys(ordinary)) {
   const file = `assets/generated/monster-${key}.webp`;
   if (fs.existsSync(path.join(root, file))) ordinary[key] = data(file);
 }
-let html = read('src/ui/index.html');
+let html = readSrc('src/ui/index.html');
 const css = read('src/ui/style.css').replaceAll('__HVS_STAGE_BG__', data('assets/generated/stage-cave.webp'));
 // ComfyUI로 만든 이펙트 이미지(검은 배경 → 화면에서 screen 합성)를 UI 스크립트에 넣는다
 const fx = {};
@@ -47,7 +58,7 @@ for (const m of ['cave','forest','ruins']) {
   if (fs.existsSync(path.join(root, img))) stages[m] = data(img);
   if (fs.existsSync(path.join(root, mus))) bgm[m] = `data:audio/ogg;base64,${fs.readFileSync(path.join(root, mus)).toString('base64')}`;
 }
-const js = read('src/ui/app.js').replace('__HVS_STAGES__', JSON.stringify(stages)).replace('__HVS_BGM__', JSON.stringify(bgm)).replace('__HVS_FX__', JSON.stringify(fx)).replace('__HVS_SOUNDS__', JSON.stringify(sounds));
+const js = readSrc('src/ui/app.js').replace('__HVS_STAGES__', JSON.stringify(stages)).replace('__HVS_BGM__', JSON.stringify(bgm)).replace('__HVS_FX__', JSON.stringify(fx)).replace('__HVS_SOUNDS__', JSON.stringify(sounds));
 const portrait = data('assets/placeholders/monster-portrait-pixel-tall.svg');
 const silhouette = data('assets/placeholders/monster-shadow-walk-2f.svg');
 html = html.replace('<link rel="stylesheet" href="style.css">', `<style>\n${css}\n</style>`)
@@ -69,7 +80,7 @@ for (const st of ['mob','hanrorong','subculture']) {
     heroIndex[st][job] = { n: frames.length, h: crypto.createHash('sha1').update(body).digest('hex').slice(0, 10), kb: Math.round(Buffer.byteLength(body) / 1024) };
   }
 }
-const source = read('src/HentaiVerse-Side-Scroll.user.js');
+const source = readSrc('src/HentaiVerse-Side-Scroll.user.js');
 const built = source
   .replace('__HVS_UI_DOCUMENT__', JSON.stringify(html))
   .replace('__HVS_HERO_INDEX__', JSON.stringify(heroIndex))
@@ -85,5 +96,5 @@ const built = source
   .replace('__HVS_SYSTEM_MONSTER_PORTRAITS__', JSON.stringify(JSON.parse(read('assets/monsters/system-map.json'))));
 if (built.includes('__HVS_')) throw new Error('Unresolved build placeholder');
 fs.mkdirSync(path.join(root,'dist'),{recursive:true});
-fs.writeFileSync(path.join(root,'dist','HentaiVerse-Side-Scroll.user.js'),built);
+fs.writeFileSync(path.join(root,'dist',EN ? 'HentaiVerse-Side-Scroll.en.user.js' : 'HentaiVerse-Side-Scroll.user.js'), EN ? tr(built, I18N.final) : built);
 console.log(`Built standalone userscript (${Buffer.byteLength(built)} bytes, ${Object.keys(JSON.parse(read('assets/monsters/ordinary.json'))).length} normal and ${Object.keys(JSON.parse(read('assets/monsters/elite.json'))).length} elite portraits).`);

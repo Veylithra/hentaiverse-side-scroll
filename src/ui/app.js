@@ -49,6 +49,11 @@ function updateHeroLevel(level) {
 
 function showBanner(text) {
   banner.textContent = text;
+  // 0.16.40: 가로(웹·모바일 가로)는 파란 띠를 몬스터 카드 줄 아래, 전투 배경 가운데 위쪽에
+  if (!app.classList.contains('pv')) {
+    const f = fieldBand(), z = app.classList.contains('ml') ? (parseFloat(getComputedStyle(app).getPropertyValue('--ui')) || 1) : 1;
+    banner.style.top = `${Math.round((f.top + (f.bot - f.top) * .12) / z)}px`;
+  } else banner.style.top = '';
   restart(banner, 'show', 1300);
 }
 
@@ -78,11 +83,13 @@ function enemySize() {
   const changed = !sizeRef || Math.abs(measured - sizeRef) / sizeRef > .2;
   if (sizeCache && !changed && sizeCache.scale === ENEMY_SCALE) return { w: sizeCache.w, h: sizeCache.h, step: 0 };
   const area = enemiesEl.clientWidth > 120 ? enemiesEl.clientWidth : (stage.clientWidth || innerWidth) * .55;
-  let h = Math.max(70, measured * SHOULDER * ENEMY_SCALE);
+  let h = Math.max(70, measured * SHOULDER);
   // 아주 좁은 화면에서만: 최대 10마리가 겹쳐 서도 한 줄에 들어가게 상한(마릿수와 무관한 고정 상한)
   const tall = stage.clientHeight > stage.clientWidth;
   const maxW = area / (1 + 9 * .18) * (tall ? 1.6 : 1.15);
   if (h / 1.1 > maxW) h = maxW * 1.1;
+  // 0.16.40: 설정 배율은 상한을 정한 뒤에 곱한다(전엔 상한에 막혀 키워도 커지지 않았음). 화면 높이의 70%는 넘지 않게.
+  h = Math.max(36, Math.min(h * ENEMY_SCALE, (stage.clientHeight || innerHeight) * .7));
   // 화면 배치가 끝난 뒤에 잰 값만 고정한다(배치 전 임시값은 다음에 다시 잰다)
   if (ready) { sizeRef = measured; sizeCache = { w: h / 1.1, h, scale: ENEMY_SCALE }; }
   return { w: h / 1.1, h, step: 0 };
@@ -1920,7 +1927,7 @@ function placeMapOpts() {
 setInterval(placeMapOpts, 600); addEventListener('resize', placeMapOpts);
 // BGM 켜기/끄기: 끄면 0, 켜면 마지막 음량(기본 50%)
 let bgmLastOn = .5;
-function syncBgmToggle() { const t = $('#bgm-toggle'); if (!t) return; const on = bgmVol > 0; t.classList.toggle('on', on); setText(t, on ? 'ON' : 'OFF'); setText($('#bgm-mini'), `${Math.round(bgmVol * 100)}%`); if (on) bgmLastOn = bgmVol; }
+function syncBgmToggle() { const t = $('#bgm-toggle'); if (!t) return; const on = bgmVol > 0; t.classList.toggle('on', on); setText(t, on ? '♪ ON' : '♪ OFF'); setText($('#bgm-mini'), `${Math.round(bgmVol * 100)}%`); if (on) bgmLastOn = bgmVol; }
 $('#bgm-toggle')?.addEventListener('click', () => {
   const v = bgmVol > 0 ? 0 : (bgmLastOn || .5);
   unlockAudio(); bgmVol = v; syncBgmToggle(); setBgmVol(v); playBgm();
@@ -2011,10 +2018,17 @@ function comboY() {
     const cs = getComputedStyle(app), top = parseFloat(cs.getPropertyValue('--pv-top')) || st.height * .25, band = parseFloat(cs.getPropertyValue('--pv-h')) || st.height * .4;
     return top + band * .4;   // 'N차 공격' 띠 아래
   }
+  const f = fieldBand();   // 0.16.40: 가로는 전투 배경(카드 줄 아래 ~ 바닥) 가운데쯤
+  return f.top + (f.bot - f.top) * .38;
+}
+// 몬스터 카드 줄 아래부터 캐릭터 머리 높이까지 — 배너·콤보를 띄울 빈 전투 칸
+function fieldBand() {
+  const st = stage.getBoundingClientRect();
   let bottom = 0;
   for (const el of [$('#roster'), document.querySelector('.hud-tc .encounter'), $('#map-opts')]) {
     if (!el || !el.offsetParent) continue;
     const r = el.getBoundingClientRect(); if (r.height) bottom = Math.max(bottom, r.bottom - st.top);
   }
-  return Math.max(st.height * .2, bottom + 16);
+  const top = Math.max(st.height * .12, bottom + 10), bot = Math.max(top + 80, st.height * .72);
+  return { top, bot };
 }

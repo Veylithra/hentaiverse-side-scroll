@@ -1192,3 +1192,8 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 /* 0.16.38: 휴대폰 가로 — 캐릭터와 몬스터가 화면 가운데에서 싸우게 */
 .app.ml .hero{left:20%!important;width:18vw!important}
 .app.ml .enemies{left:39%!important;right:calc(2% + 320px * var(--ui,1))!important}
+/* 0.16.40: 세로 화면 맵 줄 — 영문판처럼 글자가 길어도 한 줄에 들어가게 '맵' 글자를 빼고 여백을 줄임 */
+.app.pv .pv-map .map-opts>b:first-child{display:none!important}
+.app.pv .pv-map .map-seg button{padding:4px 5px!important}
+.app.pv .pv-map .map-opts{gap:3px!important}
+.app.pv .pv-map .map-opts>b:nth-of-type(2){display:none!important}
