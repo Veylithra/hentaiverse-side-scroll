@@ -40,7 +40,7 @@ module.exports = {
     ["[['mob','Mob'],['hanrorong','Hanrorong'],['subculture','Subculture']]", "[['mob','Mob'],['hanrorong','Hanrorong'],['subculture','Subculture']]"],
     ["'fire-mage':'Fire Mage', 'lightning-mage':'Lightning Mage', 'wind-mage':'Wind Mage', 'dark-witch':'Dark Witch', 'ice-mage':'Ice Mage', 'saint':'Saint'", "'fire-mage':'火法师', 'lightning-mage':'雷法师', 'wind-mage':'风法师', 'dark-witch':'暗黑女巫', 'ice-mage':'冰法师', 'saint':'圣女'"],
     ["'shield-knight':'Shield Knight', 'katana-warrior':'Katana Warrior', 'dagger-rogue':'Dual Dagger Rogue', 'mace-warrior':'Mace Warrior'", "'shield-knight':'盾剑战士', 'katana-warrior':'双手刀战士', 'dagger-rogue':'双持短剑盗贼', 'mace-warrior':'双手锤战士'"],
-    ["'Isekai' : 'Persistent'", "'异世界服务器' : '普通服务器'"], ["resBusy='Cleaning up…'", "resBusy='正在整理…'"], ['resBusy=`Downloading · ', 'resBusy=`正在下载 · '], ['resBusy=`Downloading again ${n}/${total} · ', 'resBusy=`正在重新下载 ${n}/${total} · '],
+    ["'Isekai' : 'Persistent'", "'异世界服务器' : '普通服务器'"],
     ["toggle.title='Open/close JPX panel'", "toggle.title='打开／关闭JPX面板'"], ["stop='Waiting for RiddleMaster'", "stop='等待回答谜题'"], ["(auto?'Auto':'Manual'):(auto?'AUTO':'MANUAL')", "(auto?'自动':'手动'):(auto?'自动':'手动')"],
     ["close.setAttribute('aria-label','Close Side Scroll')", "close.setAttribute('aria-label','关闭横版画面')"], ["child.title='HentaiVerse Side Scroll battle'", "child.title='HentaiVerse横版战斗'"], ["console.info('[HV Side Scroll]'", "console.info('[HV横版]'"],
     ["launch.textContent='⚔ Side Scroll'; launch.title='Open HentaiVerse Side Scroll battle view'", "launch.textContent='⚔ 横版战斗'; launch.title='打开HentaiVerse横版战斗画面'"],

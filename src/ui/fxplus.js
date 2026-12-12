@@ -124,7 +124,19 @@ const FXP = (() => {
       bctx.globalAlpha = Math.max(0, a); bctx.globalCompositeOperation = p.add ? 'lighter' : 'source-over';
       const s = p.size * (1 + p.grow * t);
       if (p.type === 'glow') bctx.drawImage(glow(p.col), p.x - s, p.y - s, s * 2, s * 2);
-      else if (p.type === 'ring') { bctx.strokeStyle = p.col; bctx.lineWidth = p.width * (1 - t) + .5; bctx.beginPath(); bctx.arc(p.x, p.y, p.size + (p.r1 - p.size) * (1 - (1 - t) ** 3), 0, 6.283); bctx.stroke(); }
+      else if (p.type === 'ring') {
+        // Two tapered arcs leave the centre and the damage label clear.
+        const radius = p.size + (p.r1 - p.size) * (1 - (1 - t) ** 3);
+        const angle = .24 + .68 * t;
+        bctx.strokeStyle = p.col;
+        bctx.lineWidth = p.width * (1 - t) * .75 + .45;
+        bctx.globalAlpha = (1 - t) ** 1.4 * .86;
+        bctx.beginPath();
+        bctx.arc(p.x, p.y, radius, angle, angle + 2.62);
+        bctx.moveTo(p.x - Math.cos(angle) * radius, p.y - Math.sin(angle) * radius);
+        bctx.arc(p.x, p.y, radius, angle + Math.PI, angle + Math.PI + 2.62);
+        bctx.stroke();
+      }
       else if (p.type === 'smoke') { bctx.globalAlpha = a * .5; bctx.drawImage(glow(p.col), p.x - s, p.y - s, s * 2, s * 2); }
       else {
         bctx.save(); bctx.translate(p.x, p.y); bctx.rotate(p.type === 'streak' ? Math.atan2(p.vy, p.vx) : p.rot); bctx.fillStyle = p.col; bctx.beginPath();
@@ -186,10 +198,10 @@ const FXP = (() => {
     if (!root) return;
     const col = COL[o.elem] || COL.phys, big = isBig(o.amount, o.crit), at = o.at;
     squash(o.el, o.crit ? 1.25 : 1);
-    if (level >= 1) { if (detail('rim', at)) rim(o.el, col[1]); light(at, col[1], o.crit ? .16 : .10); }
+    if (level >= 1) { if (detail('rim', at)) rim(o.el, col[1]); light(at, col[1], o.crit ? .13 : .085); }
     if (big) {
       const rw = Math.min(at.w || 80, 170);
-      ringFx(at, rw * .2, rw * (o.crit ? 1.6 : 1.15), col[0], .42, o.crit ? 9 : 6);
+      ringFx(at, rw * .2, rw * (o.crit ? 1.38 : 1.06), col[0], .42, o.crit ? 9 : 6);
       if (detail('burst', at)) {
         if (level >= 1) crack({ x: at.x + rnd(-10, 10), y: at.floor ?? (at.y + (at.h || 0) * .45) }, (at.w || 80) * (o.crit ? .9 : .65));
         envKick(at, o.crit ? 1.2 : .8);

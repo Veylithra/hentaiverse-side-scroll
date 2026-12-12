@@ -374,8 +374,9 @@ function damageAt(el, amount, critical, kind, pos) {
   const show = () => {
     if (generation !== dmgQueue || !el.isConnected) return;
     const box = pos || FXP.hitBox(el, [el]);
-    const x = box.x + (lane % 2 ? 1 : -1) * Math.min(22, box.w * (lane < 2 ? .045 : .16));
-    const y = box.y - (kind === 'taken' && app.classList.contains('pv') ? -.05 : .38) * box.h - Math.floor(lane / 2) * 17;
+    const spread = Math.min(27, box.w * .19);
+    const x = box.x + [0,-1,1,-.55,.55,0][lane] * spread;
+    const y = box.y - (kind === 'taken' && app.classList.contains('pv') ? -.05 : .38) * box.h - [0,1,1,2,2,3][lane] * Math.min(19,box.h * .14);
     const d = spawn(`dmg-float${critical ? ' is-crit' : ''}${kind === 'taken' ? ' is-taken' : ''}`, '', x, y, 1050);
     if (critical) {
       const label = document.createElement('span');
@@ -436,6 +437,7 @@ function applyState(state) {
   const jb = $('#jpx-main');
   // 진짜 JPX 글자가 이 버튼 위에 투명하게 겹쳐 있어서, 이 버튼을 누르면 실제로 JPX가 눌린다
   const panelOpen = state.jpxPanel?.view === 'full';
+  updateActions(jpx, state.jpxPanel);
   jb.hidden = !jpx; $('#jpx-panel').hidden = !state.jpxPanel;
   setText($('#jpx-panel span'), panelOpen ? 'JPX 창 닫기' : 'JPX 창');
   reportJpxRect();
@@ -497,7 +499,7 @@ function applyState(state) {
     // 라운드가 바뀌면 화면의 몬스터·이펙트를 싹 비우고 새로 소환한다
     for (const el of enemies.values()) removeEnemy(el);
     enemies.clear(); lastMonsters = [];
-    fx.querySelectorAll('.bolt,.shot-ice,.shot-bolt,.shot-wind,.shot-dark,.shot-pillar,.cc,.elfx,.impact,.dmg,.dmg-float,.combo,.fx-sky-bolt,.crit-line,.fxb,.fx-dark-ring').forEach(n => n.remove());
+    fx.querySelectorAll('.bolt,.shot-pillar,.cc,.elfx,.impact,.dmg,.dmg-float,.combo,.fx-sky-bolt,.crit-line,.fxb,.fx-dark-ring').forEach(n => n.remove());
     entryClock = 0;
     attackCount = 0;
   }
@@ -591,51 +593,6 @@ function fxImage(parent, src, size, cls, delay) {
   if (delay) img.style.animationDelay = `${delay}ms`;
   parent.append(img);
   return img;
-}
-// 속성마다 날아가는 모양이 다르다: 불=불덩이, 얼음=고드름 3발, 전기=번개 줄기, 바람=회전 칼날, 신성=빛기둥 낙하, 암흑=흔들리는 어둠 구체
-function elementShot(from, to, element, onHit) {
-  const dx = to.x - from.x, dy = to.y - from.y, angle = Math.atan2(dy, dx) * 180 / Math.PI, dist = Math.hypot(dx, dy);
-  const fly = (el, dur, ease, extra = '') => el.animate([
-    { transform: `translate(-50%,-50%) rotate(${angle}deg) ${extra}` },
-    { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(${angle}deg) ${extra}` },
-  ], { duration: dur, easing: ease, fill: 'forwards' });
-  if (element === 'cold') {
-    for (let k = 0; k < 3; k++) {
-      const el = spawn('shot-ice', '', from.x, from.y + (k - 1) * 14, 700);
-      el.style.opacity = 0;
-      setTimeout(() => { el.style.opacity = 1; fly(el, Math.max(150, dist * .38), 'linear').onfinish = () => { el.remove(); if (k === 2) onHit(); }; }, k * 60);
-    }
-  } else if (element === 'elec') {
-    const svgNS = 'http://www.w3.org/2000/svg';
-    const box = spawn('shot-bolt', '', 0, 0, 380);
-    const svg = document.createElementNS(svgNS, 'svg');
-    svg.setAttribute('width', stage.clientWidth); svg.setAttribute('height', stage.clientHeight);
-    for (let r = 0; r < 2; r++) {
-      let pts = `${from.x},${from.y}`;
-      const n = 9;
-      for (let k = 1; k < n; k++) { const t = k / n; pts += ` ${from.x + dx * t + (Math.random() - .5) * 18},${from.y + dy * t + (Math.random() - .5) * 46}`; }
-      pts += ` ${to.x},${to.y}`;
-      const pl = document.createElementNS(svgNS, 'polyline'); pl.setAttribute('points', pts); pl.setAttribute('class', r ? 'b2' : 'b1'); svg.append(pl);
-    }
-    box.append(svg);
-    setTimeout(onHit, 90);
-  } else if (element === 'wind') {
-    const el = spawn('shot-wind', '', from.x, from.y, 700);
-    el.animate([
-      { transform: 'translate(-50%,-50%) rotate(0deg) scale(.6)' },
-      { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) rotate(900deg) scale(1.1)` },
-    ], { duration: Math.max(220, dist * .5), easing: 'cubic-bezier(.3,.2,.6,1)', fill: 'forwards' }).onfinish = () => { el.remove(); onHit(); };
-  } else if (element === 'holy') {
-    spawn('shot-glint', '', from.x, from.y, 500);
-    const pil = spawn('shot-pillar', '', to.x, to.y, 700); pil.style.width = `${Math.max(70, to.w * 1.5)}px`;
-    setTimeout(onHit, 90);   // 0.16.15: 신성은 빛기둥이 떨어지자마자 맞게(예전 0.23초 지연)
-  } else if (element === 'dark') {
-    const el = spawn('shot-dark', '<i></i>', from.x, from.y, 900);
-    el.innerHTML = '<i></i>';
-    const wob = (t) => `translate(calc(-50% + ${dx * t}px), calc(-50% + ${dy * t + Math.sin(t * Math.PI * 3) * 22}px))`;
-    el.animate([0, .25, .5, .75, 1].map(t => ({ transform: wob(t) })), { duration: Math.max(320, dist * .7), easing: 'ease-in', fill: 'forwards' }).onfinish = () => { el.remove(); onHit(); };
-  } else return false;
-  return true;
 }
 function projectile(to, kind, onHit, element = 'phys') {
   // 0.15.14: 날아가는 구슬(빙글빙글 불덩이 등) 없이, 몬스터 발밑에서 이펙트가 터진다
@@ -915,7 +872,6 @@ function buildBank() {
   // 라그나로크 마법사 계열 느낌(새로 만든 소리): 시전할 때 '우웅~' 올라가는 영창 + 속성 소리
   const chant = (s, t, len, f0, f1) => (sweep(s, 'c1', f0 + (f1 - f0) * Math.min(1, t / len), t) * .6 + sweep(s, 'c2', (f0 + (f1 - f0) * Math.min(1, t / len)) * 1.5, t) * .3) * (.75 + .25 * Math.sin(t * 2 * Math.PI * 9)) * Math.min(1, t / .1) * Math.exp(-Math.max(0, t - len) * 9);
   // ── 목소리(애니메 여성 캐릭터풍 짧은 피격 소리) — 성대 떨림 + 모음 공명으로 새로 합성 ──
-  const bqf = (f, q) => { const w0 = 2 * Math.PI * f / SR, al = Math.sin(w0) / (2 * q), a0 = 1 + al; return { b0: al / a0, b2: -al / a0, a1: -2 * Math.cos(w0) / a0, a2: (1 - al) / a0, x1: 0, x2: 0, y1: 0, y2: 0 }; };
   const bqr = (f, x) => { const y = f.b0 * x + f.b2 * f.x2 - f.a1 * f.y1 - f.a2 * f.y2; f.x2 = f.x1; f.x1 = x; f.y2 = f.y1; f.y1 = y; return y; };
   // 미소녀(일본 애니풍) 짧은 비명: 높고 맑은 목소리, 올라갔다 떨어지는 억양, 끝은 'っ'처럼 딱 끊김
   const voice = ({ dur, f0, F, A, burst = 0, breath = .04, rel = .018, oq = .42 }) => () => {
@@ -1139,7 +1095,7 @@ function hitSound(element, critical, heavy) {
   playBuf(name, element && element !== 'phys' ? .6 : .7);
 }
 function castSound(element) {
-  if (saintMode && packFile('holy1')) return;   // 성녀는 오르간 화음이 대신 난다
+  if (saintMode && packFile('holy1')) return;   // 성녀는 전용 스킬음을 사용한다
   const map = { fire:'castFire', cold:'castCold', elec:'castElec', wind:'castWind', holy:'castHoly', dark:'castDark' };
   playBuf(map[element] || 'castPhys', element === 'holy' ? .7 : .5);
 }
@@ -1377,10 +1333,10 @@ $('#jpx-main').addEventListener('click', () => parent.postMessage({ type:'hv-sid
 let lastJpxRect = '';
 function reportJpxRect() {
   const jb = $('#jpx-main');
-  if (jb.hidden) return;
+  if (jb.hidden || actionDock.hidden) return;
   const r = jb.getBoundingClientRect();
-  const pad = r.width * .05;   // 버튼 거의 전체를 진짜 JPX 글자가 덮도록
-  const rect = { x: Math.round(r.left + pad), y: Math.round(r.top + pad), w: Math.round(r.width - pad * 2), h: Math.round(r.height - pad * 2) };
+  if (!r.width || !r.height) return;
+  const rect = {x:r.left,y:r.top,w:r.width,h:r.height};
   const sig = JSON.stringify(rect);
   if (sig === lastJpxRect) return;
   lastJpxRect = sig;
@@ -1437,13 +1393,26 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape') pare
 // 0.16.42: 횡스크롤 화면이 키보드를 가져가도 JPX·jpx-plus 같은 핸버스 쪽 단축키(m 등)가 먹도록 키 입력을 핸버스 페이지로 넘긴다
 for (const kind of ['keydown', 'keypress', 'keyup']) window.addEventListener(kind, event => {
   if (event.defaultPrevented || event.key === 'Escape' || event.isComposing) return;
-  const t = event.target; if (t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return;
+  const t = event.target; if (t?.closest?.('#settings-panel, #actions') || (t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName))) return;
   parent.postMessage({ type: 'hv-side-scroll:key', kind, key: event.key, code: event.code, keyCode: event.keyCode, which: event.which, charCode: event.charCode, shift: event.shiftKey, ctrl: event.ctrlKey, alt: event.altKey, meta: event.metaKey, repeat: event.repeat }, '*');
 });
 
 window.addEventListener('message', event => {
   if (event.source !== parent || !event.data || typeof event.data !== 'object') return;
   const { type } = event.data;
+  // Some Chromium resizes deliver a bottom-edge click to the iframe element only.
+  if (type === 'hv-side-scroll:frame-click') {
+    const {x,y}=event.data;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    const target=document.elementFromPoint(x,y);
+    const control=target?.closest('#actions button, #settings-panel button, #settings-panel summary, #settings-panel label, #settings-button, #quickbar button, #roster .roster-card, #foes .foe, .enemy');
+    if (control && !control.disabled) control.click();
+    return;
+  }
+  if (type === 'hv-side-scroll:resource-progress') {
+    setText($('#res-status'), event.data.busy);
+    return;
+  }
   if (type === 'hv-side-scroll:voices') { setVoices(event.data); return; }
   if (type === 'hv-side-scroll:asset' && typeof event.data.key === 'string') {
     const src = String(event.data.src || ''); assets.set(event.data.key, src);
@@ -1665,6 +1634,106 @@ document.querySelectorAll('.act[data-cmd="defend"],.act[data-cmd="focus"],.act[d
 })();
 
 // ── 설정: 리소스 관리(메인·부클래스만 남기기 / 초기화). 실수 방지를 위해 버튼은 두 번 눌러야 실행 ──
+// Keep the settings panel accessible even when the battle canvas is scaled down.
+const settingsHeader = $('#settings-panel h3');
+settingsHeader.id = 'settings-heading';
+$('#settings-panel').setAttribute('aria-labelledby', settingsHeader.id);
+const hideSettings = document.createElement('button');
+hideSettings.type = 'button';
+hideSettings.textContent = '×';
+hideSettings.setAttribute('aria-label', $('#close-button')?.getAttribute('aria-label') || $('#settings-close')?.textContent || '×');
+hideSettings.addEventListener('click', () => {
+  $('#settings-panel').hidden = true;
+  $('#settings-button').setAttribute('aria-expanded', 'false');
+  $('#settings-button').focus({preventScroll:true});
+});
+settingsHeader.append(hideSettings);
+const resourceHeading = $('#res-box summary');
+resourceHeading.id = 'resource-heading';
+$('#res-list').setAttribute('aria-labelledby', resourceHeading.id);
+resourceHeading.parentElement.addEventListener('toggle', () => {
+  if (resourceHeading.parentElement.open) resourceHeading.scrollIntoView({block:'start'});
+});
+const resText = __HVS_RESOURCE_TEXT__;
+// Keep the original button nodes and handlers. The dock uses viewport coordinates
+// so the native JPX control can cover the same rectangle on every screen.
+const actionDock = $('#actions');
+const commandList = document.createElement('div');
+commandList.id = 'command-list';
+const commandToggle = document.createElement('button');
+commandToggle.id = 'command-toggle';
+commandToggle.type = 'button';
+commandToggle.textContent = resText.actions;
+commandToggle.setAttribute('aria-controls', commandList.id);
+const modeButton = $('#jpx-main'), panelButton = $('#jpx-panel');
+const buttons = [...actionDock.querySelectorAll('[data-cmd]')];
+for (const key of ['attack','skill','items','defend','focus','spirit']) {
+  const button = buttons.find(b => b.dataset.cmd === key);
+  if (button) commandList.append(button);
+}
+actionDock.className = 'battle-controls';
+modeButton.className = 'mode-switch';
+modeButton.querySelector('i')?.remove();
+panelButton.className = 'panel-switch';
+const mark = document.createElement('span');
+mark.className = 'mode-mark';
+mark.textContent = 'JPX';
+modeButton.prepend(mark);
+actionDock.append(commandList, modeButton, commandToggle, panelButton);
+document.body.append(actionDock);
+function showCommands(open) {
+  commandList.hidden = !open;
+  commandToggle.setAttribute('aria-expanded', String(open));
+}
+let previousJpx;
+function updateActions(jpx, panel) {
+  if (previousJpx !== !!jpx) {
+    previousJpx = !!jpx;
+    showCommands(!jpx);
+    lastJpxRect = '';
+  }
+  actionDock.classList.toggle('with-panel', !!panel);
+  modeButton.setAttribute('aria-pressed', String(jpx?.mode === 'AUTO'));
+  panelButton.setAttribute('aria-expanded', String(panel?.view === 'full'));
+}
+commandToggle.addEventListener('click', () => showCommands(commandList.hidden));
+commandList.addEventListener('click', e => {
+  if (previousJpx && e.target.closest('button[data-cmd]')) showCommands(false);
+});
+document.addEventListener('pointerdown', e => {
+  if (previousJpx && !actionDock.contains(e.target)) showCommands(false);
+});
+panelButton.addEventListener('click', () => showCommands(false));
+actionDock.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !commandList.hidden) {
+    e.stopPropagation();
+    showCommands(false);
+    commandToggle.focus();
+  }
+});
+// An invisible native click target must not cover the settings or result dialog.
+const covers = [$('#settings-panel'), $('#result'), $('#deco')].filter(Boolean);
+let dockCovered;
+function updateDockCover() {
+  const covered = covers.some(p => !p.hidden);
+  if (covered === dockCovered) return;
+  dockCovered = covered;
+  actionDock.hidden = covered;
+  parent.postMessage({type:'hv-side-scroll:jpx-covered', covered}, '*');
+  if (!covered) { lastJpxRect = ''; requestAnimationFrame(reportJpxRect); }
+}
+const coverObserver = new MutationObserver(updateDockCover);
+for (const p of covers) coverObserver.observe(p, {attributes:true,attributeFilter:['hidden']});
+updateDockCover();
+
+const restoreFiles = document.createElement('button');
+restoreFiles.id = 'res-resume';
+restoreFiles.type = 'button';
+restoreFiles.hidden = true;
+restoreFiles.addEventListener('click', () => parent.postMessage({type:'hv-side-scroll:res-resume'}, '*'));
+document.body.append(restoreFiles);
+$('#res-clear').addEventListener('click', e => resArm(e.currentTarget, resText.clear, () =>
+  parent.postMessage({type:'hv-side-scroll:res-clear'}, '*')));
 let resSig = '', resArmed = '', resArmTimer;
 function renderRes(r) {
   const sig = JSON.stringify(r);
@@ -1677,12 +1746,22 @@ function renderRes(r) {
     for (const j of r.jobs) { sub.append(new Option(j.label, j.id)); }
     main.value = r.main || r.jobs[0].id; sub.value = r.sub || '';
   }
-  if (r.main && document.activeElement !== main) main.value = r.main;
-  if (document.activeElement !== sub) sub.value = r.sub || (r.main ? '' : sub.value);
+  const choice = JSON.stringify([r.main, r.sub]);
+  if (main.dataset.choice !== choice) {
+    main.dataset.choice = choice;
+    main.value = r.main || r.jobs[0].id;
+    sub.value = r.sub || '';
+  }
   renderResChecks(r);
   const extraN = (r.extra || []).length;
   const kept = r.main ? `지금: ${r.jobs.find(j => j.id === r.main)?.label || r.main}${r.sub ? ' + ' + (r.jobs.find(j => j.id === r.sub)?.label || r.sub) : ''}${extraN ? ` + 추가 ${extraN}` : ''}만 남김` : '지금: 전체 직업 사용';
-  setText($('#res-status'), r.busy || `${kept} · 저장된 그림 ${r.count}/${r.total}개 (${r.mb}MB)`);
+  const summary = `${resText.saved} ${r.count}/${r.total} (${r.mb} MB)`;
+  setText($('#res-status'), r.busy || [r.notice, kept, summary].filter(Boolean).join(' · '));
+  for (const btn of document.querySelectorAll('#res-box button')) {
+    btn.disabled = !!r.busy || (!!r.paused && btn.id === 'res-keep');
+  }
+  restoreFiles.hidden = !!r.busy || !(r.paused || r.notice);
+  restoreFiles.textContent = `${r.notice} · ${resText.resume}`;
   $('#res-box')?.classList.toggle('is-busy', !!r.busy);
 }
 
@@ -1712,6 +1791,11 @@ const checked = sel => [...document.querySelectorAll(`${sel} input:checked`)].ma
 const unchecked = sel => [...document.querySelectorAll(`${sel} input:not(:checked)`)].map(c => c.value);
 function resArm(btn, label, run) {
   if (resArmed === btn.id) { clearTimeout(resArmTimer); resArmed = ''; btn.textContent = label; run(); return; }
+  if (resArmed) {
+    const previous = document.getElementById(resArmed);
+    previous.textContent = previous.dataset.label;
+  }
+  btn.dataset.label = label;
   resArmed = btn.id; btn.textContent = '한 번 더 누르면 실행';
   clearTimeout(resArmTimer); resArmTimer = setTimeout(() => { resArmed = ''; btn.textContent = label; }, 3000);
 }
@@ -1872,28 +1956,9 @@ function placeResult() {
   });
 }
 
-// ── 성녀 공격음(0.16.8, 0.16.11에 천사 여성 합창 + 종으로 교체): 4화음(G → A → F#m → Bm)을 돌려 쓴다 ──
-// (0.16.12: 전체를 4음(약 20%) 낮춰 Eb → F → Dm → Gm)
-// 두 번 칠 때마다 다음 화음으로, 연타가 쌓일수록 하나하나는 작게(시끄러워지지 않고 두꺼워짐), 1.5초 쉬면 첫 화음부터.
 var saintMode = false;
-let holyHit = 0, holyLast = 0;
-const holyRecent = [];
-function holyChord() {
-  if (!packFile('holy1')) return;
-  const now = performance.now();
-  if (now - holyLast > 1500) holyHit = 0;
-  holyLast = now;
-  while (holyRecent.length && now - holyRecent[0] > 1000) holyRecent.shift();
-  const stack = holyRecent.length; holyRecent.push(now);
-  const name = `holy${(Math.floor(holyHit / 2) % 4) + 1}`;
-  holyHit++;
-  const prev = lastSfx.get('buf:' + name); lastSfx.delete('buf:' + name);   // 같은 화음 두 번째 타격도 울리게
-  playBuf(name, .75 / Math.sqrt(1 + Math.min(stack, 3) * .25));
-  if (prev === undefined) {}
-}
 const saintOnEvent0 = onEvent;
 onEvent = function (event) {
-  // 0.16.19: 성녀가 스킬을 쓰면 '축복의 성역' 스킬음, 일반 공격은 4화음
   if (event.kind === 'player-action' && saintMode) {
     saintSkill03();   // 0.16.21: 일반 공격도 스킬음으로 통일
   }
@@ -2130,7 +2195,22 @@ function placeMapOpts() {
   }
   box.style.top = `${top.toFixed(0)}px`;
 }
-setInterval(placeMapOpts, 600); addEventListener('resize', placeMapOpts);
+// Measure in viewport pixels. The side panels and the roster inherit HUD zoom.
+function fitRoster() {
+  if (app.classList.contains('pv')) return;
+  const tc = $('.hud-tc'), roster = $('#roster');
+  if (!tc || !roster || !tc.offsetWidth) return;
+  const area = tc.getBoundingClientRect(), center = area.left + area.width / 2;
+  const zoom = area.width / tc.offsetWidth;
+  const panels = selector => Array.from(document.querySelectorAll(selector), el => el.getBoundingClientRect()).filter(b => b.width);
+  const left = Math.max(area.left, ...panels('.hud-tl,.profile,.hero-opts').map(b => b.right));
+  const right = Math.min(area.right, ...panels('.hud-tr,#minimap').map(b => b.left));
+  const half = Math.min(center - left, right - center) - 14;
+  roster.style.setProperty('--roster-width', Math.max(0, Math.floor(2 * half / zoom)) + 'px');
+  placeMapOpts();
+}
+const rosterObserver = new ResizeObserver(fitRoster);
+document.querySelectorAll('.hud-tl,.profile,.hero-opts,.hud-tr,#minimap,#map-opts').forEach(el => rosterObserver.observe(el));
 // BGM 켜기/끄기: 끄면 0, 켜면 마지막 음량(기본 50%)
 var bgmLastOn = .5, bgmLocalUntil = 0;
 // 0.16.44: BGM 켜기/끄기는 오른쪽 위 🎵 아이콘(효과음 🔊 옆). 꺼지면 흐려지고 사선이 그어진다. 음량은 ⚙ 설정의 배경음악 슬라이더.
@@ -2212,12 +2292,12 @@ function applyPortrait() {
     if (!on) { app.classList.remove('deco-open'); for (const k of ['--pv-mid','--pvz','--pv-top','--pv-top-d','--pv-h','--pv-rh','--pv-auto','--pv-btn','--pv-ctl']) app.style.removeProperty(k); $('#stage')?.style.removeProperty('--floor'); fitMapFloor(); }
     if (typeof relayoutMonsters === 'function') { sizeCache = null; relayoutMonsters(); }
   }
-  if (on) layoutPortrait();
+  if (on) layoutPortrait(); else fitRoster();
 }
 addEventListener('resize', applyPortrait); applyPortrait(); setTimeout(applyPortrait, 300);
 $('#deco-button')?.addEventListener('click', () => { const open = !app.classList.contains('deco-open'); app.classList.toggle('deco-open', open); $('#deco-button').setAttribute('aria-expanded', String(open)); });
 // 몬스터 수가 바뀌면(라운드마다) 세로 배치를 다시 계산
-new MutationObserver(() => { if (pvOn) layoutPortrait(); }).observe($('#roster'), { childList: true });
+new MutationObserver(() => { if (pvOn) layoutPortrait(); else fitRoster(); }).observe($('#roster'), { childList: true });
 // 0.16.35: 콤보 글자는 몬스터 카드 줄 아래(세로 화면은 전투 칸 위쪽)에 — 카드와 겹치지 않게
 function comboY() {
   const st = stage.getBoundingClientRect();

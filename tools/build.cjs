@@ -19,11 +19,14 @@ function tr(text, list, strict = true) {
   }
   return text;
 }
+const resourceText = Object.fromEntries(Object.entries(require('./resource-text.json')).map(([key,values])=>
+  [key,values[['ko','en','ja','zh-CN','zh-TW'].indexOf(LANG)]]));
 const readSrc = p => {
   let text = read(p);
   if (EN_I18N) text = tr(text, EN_I18N[p]);
   if (LOCALE_I18N) text = tr(text, LOCALE_I18N[p], false);
-  return text;
+  return text.replaceAll('__HVS_RESOURCE_TEXT__', JSON.stringify(resourceText))
+    .replaceAll('__HVS_DELETE__', resourceText.clear).replaceAll('__HVS_HELP__', resourceText.help);
 };
 const mime = p => p.endsWith('.gif') ? 'image/gif' : p.endsWith('.png') ? 'image/png' : p.endsWith('.webp') ? 'image/webp' : 'image/svg+xml';
 const data = p => `data:${mime(p)};base64,${(p.endsWith('.svg') ? Buffer.from(read(p), 'utf8') : fs.readFileSync(path.join(root,p))).toString('base64')}`;
@@ -93,7 +96,7 @@ html = html.replace('<link rel="stylesheet" href="style.css">', `<style>\n${css}
   .replaceAll('../assets/placeholders/monster-shadow-walk-2f.svg', silhouette)
   .replace('<script src="app.js" defer></script>', `<script>\n${js}\n</script>`)
   .replace('</body>', `<script>document.addEventListener('keydown',event=>{if(event.key==='Escape')parent.postMessage({type:'hv-side-scroll-test:close'},'*')});</script>\n</body>`);
-// 캐릭터 그림은 직업별 파일로 나눠 dist/packs/hero/<스타일>/<직업>.json 에 쓴다(스크립트는 필요한 것만 받아 씀)
+// 캐릭터 그림은 직업별 파일로 나눠 dist/packs/hero/<스타일>/<직업>.json 에 쓴다(첫 실행에 전체 다운로드)
 const crypto = require('node:crypto');
 const heroIndex = {};
 for (const st of ['mob','hanrorong','subculture']) {

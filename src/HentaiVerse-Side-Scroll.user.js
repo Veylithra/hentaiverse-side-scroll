@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.16.55
+// @version      0.16.57
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -19,7 +19,7 @@
   window.__hentaiVerseSideScroll = true;
 
   const UI_DOCUMENT = __HVS_UI_DOCUMENT__;
-  // 캐릭터 그림은 스크립트 밖(GitHub의 dist/packs/hero/<스타일>/<직업>.json)에 두고, 필요한 직업만 받아 브라우저에 보관한다(0.16.0)
+  // 캐릭터 그림은 스크립트 밖(GitHub의 dist/packs/hero/<스타일>/<직업>.json)에 두고, 첫 실행에 모두 받아 브라우저에 보관한다(0.16.0)
   const HERO_INDEX = __HVS_HERO_INDEX__; // { 스타일: { 직업: { n:프레임 수, h:내용 지문, kb } } }
   const HERO_PACKS = Object.fromEntries(Object.entries(HERO_INDEX).map(([st, jobs]) => [st, Object.fromEntries(Object.keys(jobs).map(j => [j, true]))]));
   const PACK_BASE = 'https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/packs/hero/';
@@ -47,8 +47,7 @@
   let sentAssets = new Set(), shownRound = 0, shownTotal = 0, lastSoundRound = 0;
   const ORDINARY_KEYS = Object.keys(MONSTER_PORTRAITS.ordinary);
   const roundPattern = /(?:Round|라운드)\s*[:：]?\s*(\d+)\s*\/\s*(\d+)/i;
-  let audioContext, activeVoices = 0;
-  const seenCombatEvents = new Set();
+  let audioContext;
 
   function readSettings() {
     const clamp=(v,lo,hi,d)=>Number.isFinite(+v)?Math.min(hi,Math.max(lo,+v)):d;
@@ -63,36 +62,6 @@
     if (!audioContext || audioContext.state === 'closed') audioContext = new Ctx();
     if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
   }
-  // ── 효과음 (메이플·테일즈위버 느낌을 참고해 직접 합성한 소리, 외부 음원 없음) ──
-  let noiseBuffer;
-  function noise() {
-    if (noiseBuffer) return noiseBuffer;
-    noiseBuffer = audioContext.createBuffer(1, audioContext.sampleRate * .6, audioContext.sampleRate);
-    const data = noiseBuffer.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    return noiseBuffer;
-  }
-  function out(gainValue, at) {
-    const g = audioContext.createGain();
-    g.gain.setValueAtTime(.0001, at);
-    g.gain.linearRampToValueAtTime(gainValue, at + .004);
-    g.connect(audioContext.destination);
-    return g;
-  }
-  function tone(type, f0, f1, at, dur, vol) {
-    const o = audioContext.createOscillator(), g = out(vol, at);
-    o.type = type; o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), at + dur);
-    g.gain.exponentialRampToValueAtTime(.0001, at + dur);
-    o.connect(g); o.start(at); o.stop(at + dur + .02);
-  }
-  function hiss(filterType, f0, f1, q, at, dur, vol) {
-    const src = audioContext.createBufferSource(), f = audioContext.createBiquadFilter(), g = out(vol, at);
-    src.buffer = noise(); f.type = filterType; f.Q.value = q;
-    f.frequency.setValueAtTime(f0, at); f.frequency.exponentialRampToValueAtTime(Math.max(40, f1), at + dur);
-    g.gain.exponentialRampToValueAtTime(.0001, at + dur);
-    src.connect(f).connect(g); src.start(at, Math.random() * .3, dur + .05);
-  }
-  const lastSfx = new Map();
   // 소리는 전투 화면(iframe)에서 낸다. 사용자가 그 화면을 누르면 브라우저가 소리를 허용하기 때문.
   function sfx(name, opts = {}) {
     if (!settings.sound) return;
@@ -159,7 +128,6 @@
     const width = Number.parseFloat(fill?.style.width || fill?.getAttribute('width'));
     return Number.isFinite(width) ? Math.max(0, Math.min(100, Math.round(width / (maxWidth > 0 ? maxWidth : 120) * 100))) : null;
   }
-  // 쓰러진 몬스터: 핸버스는 카드를 흐리게(opacity) 만들고 초록 체력바를 없앤다
   // 쓰러진 몬스터: 체력바(초록)가 0이거나, 전투 그래픽 표시가 있거나, 카드가 흐려지고(인라인 opacity) 체력도 읽히지 않을 때만.
   // 신호 하나만으로 판단하면 살아 있는 몬스터가 투명해지는 문제가 있어 보수적으로 본다.
   function isDefeated(card) {
@@ -334,134 +302,218 @@
     if (/\bunarmed\b|맨손|空手|徒手|素手|无武器|無武器/i.test(n)) return mainSpellJob() || 'saint';
   }
 
-  // ── 에셋 묶음(몬스터·맵·효과음): 지문이 같으면 보관함에서, 다르면 GitHub에서 한 번 받는다 ──
-  const assetMem = new Map(), assetLoading = new Map(), assetFailed = new Map();
-  let sentPacks = new Set();
-  function assetDb(){ return new Promise((ok,no)=>{ const r=indexedDB.open('hvss-assets',1); r.onupgradeneeded=()=>r.result.createObjectStore('p'); r.onsuccess=()=>ok(r.result); r.onerror=()=>no(r.error); }); }
-  async function assetDbDo(mode, fn){ const db=await assetDb(); try { return await new Promise((ok,no)=>{ const tx=db.transaction('p',mode), st=tx.objectStore('p'); let out; Promise.resolve(fn(st)).then(v=>{out=v;}); tx.oncomplete=()=>ok(out); tx.onerror=()=>no(tx.error); }); } finally { db.close(); } }
-  function loadAsset(name){
-    const meta=ASSET_INDEX[name]; if(!meta) return Promise.resolve(null);
-    if(assetMem.has(name)) return Promise.resolve(assetMem.get(name));
-    if(assetLoading.has(name)) return assetLoading.get(name);
-    if(Date.now()-(assetFailed.get(name)||0)<30000) return Promise.resolve(null);
-    const p=(async()=>{
-      let rec=null; try { rec=await assetDbDo('readonly', st=>idbReq(st.get(name))); } catch {}
-      let d=rec && rec.h===meta.h ? rec.d : null;
-      if(!d){
-        const r=await fetch(`${ASSET_BASE}${name}.json?v=${meta.h}`, { cache:'no-cache' });
-        if(!r.ok) throw new Error('HTTP '+r.status);
-        d=await r.json();
-        await assetDbDo('readwrite', st=>st.put({ h:meta.h, d, kb:meta.kb }, name)).catch(()=>{});
-      }
-      assetMem.set(name, d); resStored=null; return d;
-    })().catch(e=>{ assetFailed.set(name, Date.now()); console.info('[핸버스 횡스크롤] 묶음 받기 실패', name, e); return null; })
-      .finally(()=>{ assetLoading.delete(name); sync(); });
-    assetLoading.set(name, p); return p;
-  }
-  // '@묶음/키' 참조를 실제 그림으로. 아직 없으면 받기를 시작하고 빈 값(받으면 sync로 다시 보냄)
-  function packRef(v){
-    if(typeof v!=='string'||v[0]!=='@') return v||'';
-    const i=v.indexOf('/'), name=v.slice(1,i), d=assetMem.get(name);
-    if(!d){ loadAsset(name); return ''; }
-    return d[v.slice(i+1)]||'';
-  }
+  // The cache manifest belongs to this script only. Voice files and settings are separate.
+  const resourceText = __HVS_RESOURCE_TEXT__;
+  const pauseKey = 'hvss-downloads-paused';
+  const readyKey=pauseKey+'-ready:'+REALM;
+  function manifest() { return files.filter(wanted).map(f=>f.id+':'+f.meta.h).join('|'); }
+  const cached = new Map(), stored = new Set();
+  let sentPacks = new Set(), busy = '', notice = '', started = false, paused = false;
   const packNames = cat => Object.keys(ASSET_INDEX).filter(n=>ASSET_INDEX[n].cat===cat);
-  function usableMaps(){ const m=MAP_IDS.filter(id=>!(settings.skipPacks||[]).includes(`map-${id}`)); return m.length?m:[MAP_IDS[0]]; }
-  function usableSfx(){ const s=packNames('sfx').filter(n=>!(settings.skipPacks||[]).includes(n)); return s.length?s:packNames('sfx').slice(-1); }
-  function currentSfx(){ const list=usableSfx(), want=settings.soundPack?`sfx-${settings.soundPack}`:''; return list.includes(want)?want:(list.includes('sfx-v2')?'sfx-v2':list[list.length-1]); }
-  // 화면에 지금 필요한 맵·효과음 묶음을 받아서 한 번씩 넘긴다
-  function sendPacks(map){
-    if(!frame?.contentWindow) return;
-    for(const name of [`map-${map}`, currentSfx()]){
-      if(!name||!ASSET_INDEX[name]||sentPacks.has(name)) continue;
-      const d=assetMem.get(name);
-      if(d){ sentPacks.add(name); post('pack',{ name, data:d }); } else loadAsset(name);
+  function usableMaps(){ const m=MAP_IDS.filter(id=>!settings.skipPacks.includes('map-'+id)); return m.length?m:[MAP_IDS[0]]; }
+  function usableSfx(){ const s=packNames('sfx').filter(n=>!settings.skipPacks.includes(n)); return s.length?s:packNames('sfx').slice(-1); }
+  function currentSfx(){ const list=usableSfx(), want='sfx-'+settings.soundPack; return list.includes(want)?want:(list.includes('sfx-v2')?'sfx-v2':list[list.length-1]); }
+  const files = Object.entries(ASSET_INDEX).map(([id,meta])=>({
+    id, meta, db:'hvss-assets', key:id, url:ASSET_BASE+id+'.json', field:'d'
+  }));
+  for (const [style,jobs] of Object.entries(HERO_INDEX)) {
+    for (const [job,meta] of Object.entries(jobs)) {
+      const key=style+'/'+job;
+      files.push({id:key,job,meta,db:'hvss-hero',key,url:PACK_BASE+key+'.json',field:'frames'});
     }
   }
-  // ── 캐릭터 그림 보관함(IndexedDB 'hvss-hero'): 받은 직업 그림을 저장해 두고, 정리하면 지운다 ──
-  const heroMem = new Map();          // '스타일/직업' → 프레임 배열(지금 쓰는 것만 메모리에)
-  const heroLoading = new Map();      // '스타일/직업' → Promise
-  const heroFailed = new Map();       // '스타일/직업' → 마지막 실패 시각
-  let resBusy = '', resStored = null;  // 진행 상황 글, 저장된 목록 [{k,h,kb}]
-  function keptJobs(){ const m=settings.keepMain; if(!m||!HERO_JOB_ORDER.includes(m)) return null; return [...new Set([m, settings.keepSub, ...(settings.keepExtra||[])].filter(j=>HERO_JOB_ORDER.includes(j)))]; }
-  function heroDb(){ return new Promise((ok,no)=>{ const r=indexedDB.open('hvss-hero',1); r.onupgradeneeded=()=>r.result.createObjectStore('p'); r.onsuccess=()=>ok(r.result); r.onerror=()=>no(r.error); }); }
-  async function heroDbDo(mode, fn){ const db=await heroDb(); try { return await new Promise((ok,no)=>{ const tx=db.transaction('p',mode), st=tx.objectStore('p'); let out; Promise.resolve(fn(st)).then(v=>{out=v;}); tx.oncomplete=()=>ok(out); tx.onerror=()=>no(tx.error); }); } finally { db.close(); } }
-  const idbReq = r => new Promise((ok,no)=>{ r.onsuccess=()=>ok(r.result); r.onerror=()=>no(r.error); });
-  async function fetchPack(st, job){
-    const meta=HERO_INDEX[st][job];
-    const r=await fetch(`${PACK_BASE}${st}/${job}.json?v=${meta.h}`, { cache:'no-cache' });
-    if(!r.ok) throw new Error('HTTP '+r.status);
-    const frames=await r.json();
-    if(!Array.isArray(frames)||!frames.length) throw new Error('bad pack');
-    await heroDbDo('readwrite', st2=>st2.put({ h:meta.h, frames, kb:meta.kb }, `${st}/${job}`)).catch(()=>{});
-    return frames;
+  function keptJobs() {
+    const main=settings.keepMain;
+    if (!HERO_JOB_ORDER.includes(main)) return null;
+    return [...new Set([main,settings.keepSub,...settings.keepExtra].filter(j=>HERO_JOB_ORDER.includes(j)))];
   }
-  function loadHero(st, job){
-    const k=`${st}/${job}`, meta=HERO_INDEX[st]?.[job];
-    if(!meta) return Promise.resolve(null);
-    if(heroLoading.has(k)) return heroLoading.get(k);
-    if(Date.now()-(heroFailed.get(k)||0)<30000) return Promise.resolve(null);   // 받기 실패 후 30초는 다시 시도하지 않음
-    const p=(async()=>{
-      let rec=null; try { rec=await heroDbDo('readonly', st2=>idbReq(st2.get(k))); } catch {}
-      const frames = rec && rec.h===meta.h && Array.isArray(rec.frames) ? rec.frames : await fetchPack(st, job);
-      heroMem.set(k, frames); resStored=null; return frames;
-    })().catch(()=>{ heroFailed.set(k, Date.now()); return null; }).finally(()=>{ heroLoading.delete(k); sync(); });
-    heroLoading.set(k, p); return p;
+  function heroFrames(style,job) { return cached.get(style+'/'+job); }
+  function packRef(v) {
+    if (typeof v!=='string' || v[0]!=='@') return v||'';
+    const i=v.indexOf('/');
+    return cached.get(v.slice(1,i))?.[v.slice(i+1)] || '';
   }
-  // 지금 보여 줄 직업 그림: 메모리에 있으면 바로, 없으면 받아 오기를 시작하고 빈 값(받으면 다시 그림)
-  function heroFrames(st, job){
-    const k=`${st}/${job}`;
-    if(heroMem.has(k)) return heroMem.get(k);
-    loadHero(st, job); return null;
+  function wanted(file) {
+    if (file.job) return keptJobs()?.includes(file.job) ?? true;
+    return !settings.skipPacks.includes(file.id);
   }
-  async function listStored(){
-    try { return await heroDbDo('readonly', async st=>{ const keys=await idbReq(st.getAllKeys()); const out=[]; for(const k of keys){ const v=await idbReq(st.get(k)); out.push({ k, kb:v?.kb||0 }); } return out; }); } catch { return []; }
-  }
-  async function refreshStored(){ resStored=await listStored(); resPacksStored=await listStoredPacks(); sync(); }
-  // 리소스 정리: 메인·부클래스·추가 직업 그림만 남기고, 체크를 뺀 맵·효과음 묶음은 지운다(0.16.48: 묶음이 늘면 항목이 저절로 생김)
-  async function resKeep(main, sub, extra=[], skip=[]){
-    if(!HERO_JOB_ORDER.includes(main)) return;
-    settings.keepMain=main; settings.keepSub=HERO_JOB_ORDER.includes(sub)&&sub!==main?sub:'';
-    settings.keepExtra=[...new Set(extra)].filter(j=>HERO_JOB_ORDER.includes(j)&&j!==main&&j!==settings.keepSub);
-    // 맵·효과음은 종류마다 하나 이상 남긴다
-    const okSkip=[...new Set(skip)].filter(n=>ASSET_INDEX[n]&&ASSET_INDEX[n].cat!=='core');
-    for(const cat of ['map','sfx']){ const all=packNames(cat); if(all.every(n=>okSkip.includes(n))) okSkip.splice(okSkip.indexOf(all[0]),1); }
-    settings.skipPacks=okSkip; saveSettings();
-    const keep=keptJobs();
-    resBusy='정리하는 중…'; sync();
-    try { await heroDbDo('readwrite', async st=>{ const keys=await idbReq(st.getAllKeys()); for(const k of keys){ if(!keep.includes(String(k).split('/')[1])) st.delete(k); } }); } catch {}
-    for(const k of [...heroMem.keys()]) if(!keep.includes(k.split('/')[1])) heroMem.delete(k);
-    try { await assetDbDo('readwrite', st=>{ for(const n of okSkip) st.delete(n); }); } catch {}
-    for(const n of okSkip){ assetMem.delete(n); sentPacks.delete(n); }
-    // 남긴 직업은 세 스타일 모두, 남긴 맵·효과음 묶음도 미리 받아 둔다
-    for(const [st] of HERO_STYLES) for(const j of keep){ resBusy=`받는 중 · ${HERO_STYLES.find(x=>x[0]===st)[1]} ${JOB_LABELS[j]||j}`; sync(); await loadHero(st, j); }
-    for(const n of Object.keys(ASSET_INDEX).filter(n=>!okSkip.includes(n))){ resBusy=`받는 중 · ${ASSET_INDEX[n].label||n}`; sync(); await loadAsset(n); }
-    resBusy=''; sentAssets=new Set(); sentPacks=new Set(); await refreshStored();
-  }
-  // 초기화: 정리를 풀고 모든 그림·묶음을 다시 받아 원래대로
-  async function resReset(){
-    settings.keepMain=''; settings.keepSub=''; settings.keepExtra=[]; settings.skipPacks=[]; saveSettings();
-    const all=HERO_STYLES.flatMap(([st])=>Object.keys(HERO_INDEX[st]||{}).map(j=>[st,j]));
-    const packs=Object.keys(ASSET_INDEX), total=all.length+packs.length;
-    let n=0, fail=0;
-    for(const [st,j] of all){
-      n++; resBusy=`다시 받는 중 ${n}/${total} · ${HERO_STYLES.find(x=>x[0]===st)[1]} ${JOB_LABELS[j]||j}`; sync();
-      try { const k=`${st}/${j}`, rec=await heroDbDo('readonly', s2=>idbReq(s2.get(k))).catch(()=>null);
-        if(!(rec && rec.h===HERO_INDEX[st][j].h)) await fetchPack(st, j); } catch { fail++; }
+  function sendPacks(map) {
+    if (!frame?.contentWindow) return;
+    for (const name of ['map-'+map, currentSfx()]) {
+      const data=cached.get(name);
+      if (!data || sentPacks.has(name)) continue;
+      sentPacks.add(name);
+
+      post('pack',{name,data});
     }
-    for(const name of packs){ n++; resBusy=`다시 받는 중 ${n}/${total} · ${ASSET_INDEX[name].label||name}`; sync(); assetFailed.delete(name); if(!await loadAsset(name)) fail++; }
-    resBusy=fail?`${fail}개를 받지 못했어요(인터넷·GitHub 연결 확인)`:''; sentPacks=new Set(); await refreshStored();
-    if(fail) setTimeout(()=>{ resBusy=''; sync(); }, 6000);
   }
-  async function listStoredPacks(){ try { return await assetDbDo('readonly', async st=>{ const keys=await idbReq(st.getAllKeys()); const out=[]; for(const k of keys){ const v=await idbReq(st.get(k)); out.push({ k, kb:v?.kb||0, h:v?.h }); } return out; }); } catch { return []; } }
-  let resPacksStored=[];
-  function resState(){
-    if(resStored===null){ resStored=[]; refreshStored(); listStoredPacks().then(v=>{ resPacksStored=v; sync(); }); }
-    const kb=resStored.reduce((a,b)=>a+(b.kb||0),0)+resPacksStored.reduce((a,b)=>a+(b.kb||0),0);
-    const skip=settings.skipPacks||[];
-    return { main:settings.keepMain||'', sub:settings.keepSub||'', extra:settings.keepExtra||[], jobs:HERO_JOB_ORDER.map(j=>({ id:j, label:JOB_LABELS[j]||j })), count:resStored.length,
-      total:HERO_STYLES.reduce((a,[st])=>a+Object.keys(HERO_INDEX[st]||{}).length,0), mb:+(kb/1024).toFixed(1), busy:resBusy,
-      packs:Object.entries(ASSET_INDEX).filter(([,m])=>m.cat!=='core').map(([name,m])=>({ name, cat:m.cat, label:m.label||name, kb:m.kb, keep:!skip.includes(name), stored:resPacksStored.some(x=>x.k===name&&x.h===m.h) })) };
+
+  // Resolve writes only after commit, so quota failures never count as saved files.
+  function transact(name, mode, run) {
+    return new Promise((resolve,reject)=>{
+      const req=indexedDB.open(name,1);
+      req.onupgradeneeded=()=>req.result.createObjectStore('p');
+      req.onerror=()=>reject(req.error);
+      req.onsuccess=()=>{
+        const db=req.result;
+        try {
+          const tx=db.transaction('p',mode);
+          tx.onabort=()=>reject(tx.error || new Error('Cache transaction aborted'));
+          const result=run(tx.objectStore('p'));
+          tx.oncomplete=()=>resolve(result?.result);
+        } catch(err) { reject(err); }
+        finally { db.close(); }
+      };
+    });
+  }
+  function verify(file,data) {
+    if (!data || typeof data!=='object') return false;
+    if (file.job) return Array.isArray(data) && data.length===file.meta.n;
+    if (file.meta.cat==='sfx') return !!data.files && Object.keys(data.files).length>0;
+    if (file.meta.cat==='map') return !!(data.bgm || data.hall || data.stage);
+    return Object.keys(data).length>0;
+  }
+  async function download(file) {
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),30000);
+    async function get(url) {
+      const r=await fetch(url+'?v='+file.meta.h,{cache:'no-store',priority:file.id==='monsters'||file.id===latestState?.player?.style+'/'+latestState?.player?.char?'high':'low',signal:controller.signal});
+      if (!r.ok) throw new Error('HTTP '+r.status);
+      return r;
+    }
+    try {
+
+      return await (await get(file.url)).json();
+    } finally { clearTimeout(timeout); }
+  }
+  function publish(file,data) {
+    cached.set(file.id,data);
+    if (!uiReady) return;
+    const p=latestState?.player;
+    if (file.id==='monsters' || file.id===p?.style+'/'+p?.char) scheduleSync();
+    else if (!file.job) sendPacks(latestState?.map);
+  }
+  async function prepare(file) {
+    const {id,db,key,field,meta}=file;
+    let record;
+    try { record=await transact(db,'readonly',s=>s.get(key)); } catch {}
+    if (record?.h===meta.h && verify(file,record[field])) {
+      publish(file,record[field]);
+    } else {
+      const data=await download(file);
+      if (!verify(file,data)) throw new Error('Invalid resource '+id);
+      publish(file,data);
+      await transact(db,'readwrite',s=>s.put({h:meta.h,kb:meta.kb,[field]:data},key));
+    }
+    stored.add(id);
+  }
+  async function prune(all) {
+    for (const db of new Set(files.map(f=>f.db))) {
+      const keep=new Set(files.filter(f=>f.db===db && wanted(f)).map(f=>f.key));
+      await transact(db,'readwrite',store=>{
+        if (all) return store.clear();
+        const req=store.getAllKeys();
+        req.onsuccess=()=>{ for (const key of req.result) if (!keep.has(key)) store.delete(key); };
+      });
+      for (const f of files) if (f.db===db && (all || !keep.has(f.key))) {
+        stored.delete(f.id);
+        cached.delete(f.id);
+        sentPacks.delete(f.id);
+      }
+    }
+  }
+  function selectPacks(skip) {
+    const omitted=new Set(skip.filter(n=>ASSET_INDEX[n] && ASSET_INDEX[n].cat!=='core'));
+    for (const cat of ['map','sfx']) {
+      const names=packNames(cat);
+      if (names.every(n=>omitted.has(n))) omitted.delete(names[0]);
+    }
+    settings.skipPacks=[...omitted];
+    saveSettings();
+  }
+  async function runResources(action,selection) {
+    if (busy || (paused && action==='keep')) return;
+    started=true;
+    notice='';
+    busy=action==='clear'?resourceText.clean:resourceText.loading;
+    scheduleSync();
+    async function work() {
+      if (action==='clear') {
+        paused=true;
+        localStorage.setItem(pauseKey,'1');
+        await prune(true);
+        if (frame?.isConnected) { uiReady=false; frame.srcdoc=UI_DOCUMENT; }
+        return;
+      }
+      if (action==='auto') {
+        try { paused=localStorage.getItem(pauseKey)==='1'; } catch {}
+        if (paused) return;
+      } else {
+        localStorage.removeItem(pauseKey);
+        paused=false;
+      }
+      if (action==='keep' || action==='reset') {
+        const {main,sub,extra}=selection || {main:'',sub:'',extra:[]};
+        if (action==='keep' && !HERO_JOB_ORDER.includes(main)) return;
+        settings.keepMain=main;
+        settings.keepSub=HERO_JOB_ORDER.includes(sub) && sub!==main ? sub : '';
+        settings.keepExtra=[...new Set(extra)].filter(j=>HERO_JOB_ORDER.includes(j) && j!==main && j!==sub);
+        sentAssets.clear();
+      }
+      if (action==='reset') selectPacks([]);
+      if (action==='keep') selectPacks(selection.skip);
+      let failed=0, done=0;
+      try { await prune(false); } catch { notice=resourceText.storage; }
+      const queue=files.filter(wanted);
+      if (overlay) {
+        const hero=heroChoice();
+        const first=[hero.style+'/'+hero.id,'monsters',currentSfx(),'map-'+mapNow(shownRound)];
+        const priority=f=>first.includes(f.id)?first.indexOf(f.id):first.length;
+        queue.sort((a,b)=>priority(a)-priority(b));
+      }
+      const total=queue.length;
+      async function worker() {
+        while (queue.length) {
+          const file=queue.shift();
+          try { await prepare(file); }
+          catch(err) {
+            console.warn('Resource unavailable',file.id,err);
+            if (cached.has(file.id)) notice=resourceText.storage;
+            else failed++;
+          }
+          busy=resourceText.loading+' '+(++done)+'/'+total;
+          if (uiReady) post('resource-progress',{busy});
+        }
+      }
+      await Promise.all(Array.from({length:4},worker));
+      if (failed) notice=resourceText.failed+' '+failed;
+      try {
+        if (!notice) localStorage.setItem(readyKey,manifest());
+        else localStorage.removeItem(readyKey);
+      } catch {}
+    }
+    try {
+      if (navigator.locks) await navigator.locks.request(pauseKey,work);
+      else await work();
+    } catch(err) {
+      console.warn('Resource storage',err);
+      notice=resourceText.storage;
+    } finally {
+      busy='';
+      sync();
+    }
+  }
+  function resState() {
+    const kb=files.reduce((n,f)=>n+(stored.has(f.id)?f.meta.kb:0),0);
+    return {
+      main:settings.keepMain,sub:settings.keepSub,extra:settings.keepExtra,
+      jobs:HERO_JOB_ORDER.map(id=>({id,label:JOB_LABELS[id]||id})),
+      count:stored.size,total:files.filter(wanted).length,mb:+(kb/1024).toFixed(1),
+      busy,paused,notice:notice || (paused?resourceText.paused:''),
+      packs:Object.entries(ASSET_INDEX).filter(([,m])=>m.cat!=='core').map(([name,m])=>({
+        name,cat:m.cat,label:m.label||name,kb:m.kb,keep:!settings.skipPacks.includes(name),stored:stored.has(name)
+      }))
+    };
   }
   // 선택한 스타일에서 보여 줄 캐릭터: 수동 선택이 있으면 그것, 없으면 JPX 직업
   function heroChoice() {
@@ -474,7 +526,6 @@
     // 리소스 정리로 지운 직업이면 메인 직업으로 보여 준다
     const keep = keptJobs();
     if (keep && !keep.includes(id)) id = pack[keep[0]] ? keep[0] : keep.find(j => pack[j]) || id;
-    heroFrames(style, id);   // 아직 없으면 받아 오기 시작
     const count = HERO_INDEX[style][id].n;
     return { style, id, job, size: style === 'subculture' ? (HERO_SIZE[id] || 1) : 1, name: JOB_LABELS[id] || id, frames: Array.from({ length: count }, (_, i) => `hero:${style}:${id}:${i}`),
       options: HERO_STYLES.map(([k, label]) => ({ k, label, chars: [...new Set([...HERO_JOB_ORDER.filter(c => HERO_PACKS[k]?.[c]), ...Object.keys(HERO_PACKS[k] || {}).filter(c => !HERO_JOB_ORDER.includes(c))])].filter(c => !keep || keep.includes(c)).map(c => ({ id: c, label: JOB_LABELS[c] || c })) })) };
@@ -614,7 +665,8 @@
     }).filter(Boolean).sort((a,b)=>b.score-a.score);
     const found=ranked[0]?.el;
     return found?.closest('button,a,[role="button"],[onclick],[id^="ckey_"]')||found||null;
-  }  function readCommands(){
+  }
+  function readCommands(){
     return COMMANDS.map(([key,aliases])=>{
       const el=findCommand(aliases);
       const pic=el&&(el.matches('img')?el:el.querySelector('img'));
@@ -779,7 +831,7 @@
     if (frame?.contentWindow) frame.contentWindow.postMessage({type:`hv-side-scroll:${type}`,...payload}, '*');
   }
   function sync() {
-    if (!overlay?.isConnected) return;
+    if (!overlay?.isConnected || !uiReady) return;
     if (riddleUp()) { closeOverlay(); dismissedForPage=false; return; }
     const rows = readLogRows();
     latestState = readBattleState(rows);
@@ -909,7 +961,7 @@
     for(const [key,entry] of Object.entries(styles)){if(entry.value) activeWidget.style.setProperty(key,entry.value,entry.priority);else activeWidget.style.removeProperty(key);}
     activeWidget=undefined;widgetHome=undefined;
   }
-  let nativeResultView=false, dismissedForPage=false, pageOverflow='', jpxDock, jpxModes, jpxToggle, addedViewport, savedViewport;
+  let nativeResultView=false, dismissedForPage=false, pageOverflow='', jpxDock, jpxModes, addedViewport, savedViewport;
   // 핸버스 페이지에는 viewport 설정이 없어 좁은 화면에서 페이지가 축소된다. 열려 있는 동안만 기기 폭으로 맞춘다.
   function setViewport(on){
     let meta=document.querySelector('meta[name="viewport"]');
@@ -926,7 +978,7 @@
   function buildJpxDock(){
     const root=document.createElement('div'); root.id='hvss-jpx-dock';
     Object.assign(root.style,{position:'absolute',right:'max(14px, env(safe-area-inset-right))',bottom:'max(14px, env(safe-area-inset-bottom))',zIndex:'3',display:'flex',alignItems:'flex-end',gap:'10px',flexDirection:'row-reverse'});
-    const toggle=document.createElement('button'); toggle.type='button'; toggle.textContent='JPX'; toggle.title='JPX 창 열기/닫기'; jpxToggle=toggle;
+    const toggle=document.createElement('button'); toggle.type='button'; toggle.textContent='JPX'; toggle.title='JPX 창 열기/닫기';
     Object.assign(toggle.style,{width:'64px',height:'64px',flex:'none',borderRadius:'50%',border:'3px solid #ffd36a',background:'radial-gradient(circle at 35% 30%,#3b4a74,#141a2c)',color:'#ffe9b0',font:'900 16px/1 system-ui,sans-serif',boxShadow:'0 8px 20px #000c, 0 0 16px #ffd36a55',cursor:'pointer'});
     const modes=document.createElement('div'); jpxModes=modes;
     Object.assign(modes.style,{display:'flex',padding:'4px',gap:'4px',borderRadius:'999px',background:'#10131bee',border:'1px solid #ffffff33',boxShadow:'0 6px 16px #000b',marginBottom:'12px'});
@@ -1007,11 +1059,12 @@
   let jpxWrittenStyle=null;
   // 'embed': JPX의 Manual/Auto 글자만 잘라 투명하게 우리 큰 버튼 위에 겹친다(보이는 건 우리 버튼, 클릭은 진짜 JPX)
   // 'full' : 원래 JPX 창 전체를 행동 버튼 위쪽에 보여 준다(Open stats/settings 용)
-  let jpxView='embed', jpxRect=null;
+  let jpxView='embed', jpxRect=null, jpxCovered=false;
   // 섀도 DOM 경계를 넘어 조상 관계를 확인
   function inside(host,el){ for(let cur=el;cur;cur=cur.parentElement||(cur.getRootNode&&cur.getRootNode().host)||null){ if(cur===host) return true; } return false; }
   function setImp(el,k,v){ if(el.style.getPropertyValue(k)!==v||el.style.getPropertyPriority(k)!=='important') el.style.setProperty(k,v,'important'); }
   function liftJpx(){
+    if (!overlay?.isConnected) return null;
     // 0.16.47: JPX 위젯(#ctrl-widget)을 먼저 — 언어와 상관없이 가장 정확하고 가볍다. 없을 때만 글자로 찾는다(옛 JPX·확장판)
     const widget=findJpxWidget();
     const node=widget?null:findJpxText();
@@ -1020,16 +1073,18 @@
     if(!host||host.id==='csp'||host.closest?.('#csp')) return null;
     if(host!==jpxHost){
       jpxHost=host; jpxHostStyle=host.getAttribute('style');
-      host.addEventListener('pointerdown',()=>{ if(jpxView==='embed') post('jpx-press'); },true);
+      host.addEventListener('pointerdown',jpxPress,true);
       // 눌러서 Manual↔Auto 글자 폭이 바뀌면 다시 맞춘다
-      host.addEventListener('click',()=>{ for(const t of [60,250,700]) setTimeout(()=>{ liftJpx(); scheduleSync(); },t); },true);
+      host.addEventListener('click',jpxRefresh,true);
     }
     jpxStatus();
     const target=jpxModeEl;
-    setImp(host,'position','fixed'); setImp(host,'z-index','2147483647'); setImp(host,'margin','0');
+    // Keep the native control behind the iframe while a modal is open.
+    setImp(host,'position','fixed');
+    setImp(host,'z-index',jpxCovered || (jpxView==='embed' && !jpxRect) ? '2147483645' : '2147483647'); setImp(host,'margin','0');
     if(jpxView==='embed' && jpxRect && target && inside(host,target)){
       // 변환 없는 상태에서 글자 위치를 잰 뒤, 그 글자가 우리 버튼을 꼭 덮도록 늘리고 옮긴다
-      for(const k of ['transform','clip-path','opacity']) host.style.removeProperty(k);
+      for(const k of ['transform','clip-path','opacity','max-height']) host.style.removeProperty(k);
       setImp(host,'left','0px'); setImp(host,'top','0px'); setImp(host,'right','auto'); setImp(host,'bottom','auto');
       setImp(host,'box-shadow','none'); setImp(host,'border-radius','0');
       const hr=host.getBoundingClientRect(), tr=target.getBoundingClientRect();
@@ -1039,20 +1094,30 @@
       const ob=overlay?.getBoundingClientRect(); const ox=ob?ob.left:0, oy=ob?ob.top:0;
       setImp(host,'transform-origin','0 0');
       setImp(host,'transform',`translate(${ox+jpxRect.x-lx*sx}px, ${oy+jpxRect.y-ly*sy}px) scale(${sx}, ${sy})`);
-      setImp(host,'clip-path',`inset(${ly}px ${Math.max(0,hr.width-lx-tr.width)}px ${Math.max(0,hr.height-ly-tr.height)}px ${lx}px)`);
+      // Non-uniform scaling maps this ellipse exactly to the circular button.
+      setImp(host,'clip-path',`ellipse(${tr.width/2}px ${tr.height/2}px at ${lx+tr.width/2}px ${ly+tr.height/2}px)`);
       setImp(host,'opacity','0.01');   // 거의 투명: 보이지 않지만 진짜 클릭은 받는다
       setImp(host,'cursor','pointer');
     } else {
       for(const k of ['transform','clip-path','opacity','transform-origin','left','top']) host.style.removeProperty(k);
-      setImp(host,'right','calc(env(safe-area-inset-right) + 18px)'); setImp(host,'bottom','calc(env(safe-area-inset-bottom) + 250px)');
+      setImp(host,'right','calc(env(safe-area-inset-right) + 18px)'); setImp(host,'bottom','calc(env(safe-area-inset-bottom) + 194px)');
       setImp(host,'left','auto'); setImp(host,'top','auto');
-      setImp(host,'border-radius','14px'); setImp(host,'overflow','hidden'); setImp(host,'box-shadow','0 0 0 3px #ffd36a, 0 12px 30px #000c');
+      setImp(host,'border-radius','14px'); setImp(host,'overflow','auto'); setImp(host,'max-height','calc(100dvh - 211px)'); setImp(host,'box-shadow','0 0 0 3px #ffd36a, 0 12px 30px #000c');
     }
     jpxWrittenStyle=host.getAttribute('style');
     return host;
   }
+  function jpxPress(){ if (jpxView==='embed') post('jpx-press'); }
+  function jpxRefresh(){
+    const host=jpxHost;
+    for(const ms of [60,250,700]) setTimeout(()=>{
+      if (host===jpxHost && overlay) scheduleSync();
+    },ms);
+  }
   function dropJpx(){
     if(!jpxHost) return;
+    jpxHost.removeEventListener('pointerdown',jpxPress,true);
+    jpxHost.removeEventListener('click',jpxRefresh,true);
     jpxView='embed';
     if(jpxHostStyle===null) jpxHost.removeAttribute('style'); else jpxHost.setAttribute('style',jpxHostStyle);
     jpxHost=null; jpxHostStyle=null; jpxWrittenStyle=null;
@@ -1083,23 +1148,11 @@
   }
   // JPX 모드 글자(언어팩 포함): 자동 / 수동
   const JPX_AUTO=/\bAuto\b|자동|오토|自動|自动|オート/i, JPX_MANUAL=/\bManual\b|수동|매뉴얼|메뉴얼|手動|手动|マニュアル/i;
-  // 수동↔자동 전환: 먼저 click, 모드가 안 바뀌었으면 mousedown/pointerdown 순서로 다시 시도 (두 번 바뀌는 것 방지)
+  // Keyboard or an uncovered edge: a single activation, never retry a delayed switch.
   function toggleJpx(){
-    const before=jpxStatus()?.mode; const el=jpxModeEl;
-    if(!el) return;
-    el.click();
-    // AUTO→MANUAL 은 JPX가 글자를 늦게 바꿀 수 있어, 충분히 기다린 뒤에도 그대로일 때만 한 번 더 누른다
-    // (예전엔 0.08초 만에 다시 눌러 MANUAL로 바뀌던 것을 도로 AUTO로 되돌렸다)
-    setTimeout(()=>{
-      if(jpxStatus()?.mode===before){
-        const r=el.getBoundingClientRect(); const o={bubbles:true,cancelable:true,view:window,clientX:r.left+r.width/2,clientY:r.top+r.height/2,button:0};
-        try{ el.dispatchEvent(new PointerEvent('pointerdown',{...o,pointerType:'mouse',isPrimary:true})); }catch{}
-        el.dispatchEvent(new MouseEvent('mousedown',o));
-        try{ el.dispatchEvent(new PointerEvent('pointerup',{...o,pointerType:'mouse',isPrimary:true})); }catch{}
-        el.dispatchEvent(new MouseEvent('mouseup',o));
-      }
-      scheduleSync();
-    },450);
+    if (jpxCovered) return;
+    jpxStatus();
+    if (jpxModeEl?.isConnected) jpxModeEl.click();
   }
   function jpxStatus(){
     const box=findJpxBlock();
@@ -1133,7 +1186,7 @@
       // 언어팩: 모드 낱말이 든 가장 안쪽 요소를 누를 곳으로
       for(const el of box.querySelectorAll('*')){ const own=(el.innerText||el.textContent||'').trim(); if(own&&own.length<40&&(JPX_AUTO.test(own)||JPX_MANUAL.test(own))) target=el; }
     }
-    jpxModeEl=target||line||anyMode||box;
+    jpxModeEl=target||line||anyMode||null;
     // 0.16.16: JPX가 스스로 멈춘 이유('Ready next: Stop: Can't use Spirit Elixir' 등)를 버튼에 띄우도록 넘긴다
     // 'Ready next'가 숫자(대기 시간)가 아니면 진행이 막힌 것이다: 'Stop: …'은 그 뒤 이유를, 그 밖의 글자는 그대로 이유로 쓴다
     const ready=/Ready\s*next\s*:\s*(.*?)\s*(?=(?:Network delay|Battle style|Battle type|Round)\s*:|$)/i.exec(text)?.[1]||'';
@@ -1145,24 +1198,6 @@
     const riddle=document.querySelector('#riddlemaster');
     if(!stop && riddle && (riddle.textContent||'').trim() && riddle.getClientRects().length) stop='리들마스터 퀴즈 대기';
     return {mode:mode.toUpperCase(), delay, stop};
-  }
-  // (이전) JPX 수동 모드의 주 행동 버튼(가장 큰 버튼)을 찾는다.
-  let jpxPrimaryEl=null;
-  function jpxPrimary(){
-    const widget=activeWidget;
-    if(!widget?.isConnected){ jpxPrimaryEl=null; return null; }
-    const modes=new Set(jpxModeButtons(widget).map(({el})=>el.closest('button,label,[onclick],a')||el));
-    let best=null, bestArea=0;
-    for(const el of widget.querySelectorAll('button,input[type="button"],input[type="submit"],[onclick],[role="button"]')){
-      if(modes.has(el)||[...modes].some(m=>m.contains(el)||el.contains(m))) continue;
-      const text=(el.value||el.innerText||el.title||'').trim().replace(/\s+/g,' ');
-      if(!text) continue;
-      // 패널이 접혀 있어도 크기를 비교할 수 있게 스타일 크기를 함께 본다
-      const r=el.getBoundingClientRect(); const area=(r.width*r.height)||((el.offsetWidth||0)*(el.offsetHeight||0))||text.length;
-      if(area>bestArea){ best={el,text}; bestArea=area; }
-    }
-    jpxPrimaryEl=best?.el||null;
-    return best?{label:best.text.slice(0,40)}:null;
   }
   let modeSignature='';
   function syncJpxModes(widget){
@@ -1216,7 +1251,16 @@
     target.dispatchEvent(ev);
     scheduleSync();
   }
-  function onFrameLoad(){sentAssets=new Set();sentPacks=new Set();lastPostedSignature='';loadAsset('monsters');sync();sendVoices();}
+  let uiReady=false;
+  function onFrameLoad(){
+    if (uiReady) return;
+    uiReady=true;
+    sentAssets.clear();
+    sentPacks.clear();
+    lastPostedSignature='';
+    sync();
+    sendVoices();
+  }
   function onMessage(event){
     if(event.source!==frame?.contentWindow||!event.data||typeof event.data!=='object') return;
     if(event.data.type==='hv-side-scroll:ready') onFrameLoad();
@@ -1230,6 +1274,11 @@
     if(event.data.type==='hv-side-scroll:jpx-toggle') { toggleJpx(); return; }
     if(event.data.type==='hv-side-scroll:key') { forwardKey(event.data); return; }
     if(event.data.type==='hv-side-scroll:jpx-panel') { jpxView=jpxView==='embed'?'full':'embed'; liftJpx(); scheduleSync(); return; }
+    if(event.data.type==='hv-side-scroll:jpx-covered') {
+      jpxCovered=event.data.covered===true;
+      liftJpx();
+      return;
+    }
     if(event.data.type==='hv-side-scroll:jpx-rect') { const r=event.data; jpxRect={x:+r.x||0,y:+r.y||0,w:+r.w||0,h:+r.h||0}; liftJpx(); return; }
     if(event.data.type==='hv-side-scroll:quick') { clickNative(quickSlots()[Number(event.data.index)]?.slot); return; }
     if(event.data.type==='hv-side-scroll:target') {
@@ -1253,15 +1302,21 @@
       if(k==='hitVoice') settings.hitVoice=event.data.value!==false&&event.data.value!=='off';
       if(k==='quality') settings.quality=event.data.value==='performance'?'performance':'quality';
       saveSettings(); sync(); return; }
-    if(event.data.type==='hv-side-scroll:res-keep'){ const arr=v=>Array.isArray(v)?v.map(String):[]; resKeep(String(event.data.main||''), String(event.data.sub||''), arr(event.data.extra), arr(event.data.skip)); return; }
-    if(event.data.type==='hv-side-scroll:res-reset'){ resReset(); return; }
+    if(event.data.type==='hv-side-scroll:res-keep'){
+      const d=event.data, arr=v=>Array.isArray(v)?v.map(String):[];
+      runResources('keep',{main:String(d.main||''),sub:String(d.sub||''),extra:arr(d.extra),skip:arr(d.skip)});
+      return;
+    }
+    if(event.data.type==='hv-side-scroll:res-reset'){ runResources('reset'); return; }
+    if(event.data.type==='hv-side-scroll:res-clear'){ runResources('clear'); return; }
+    if(event.data.type==='hv-side-scroll:res-resume'){ runResources('resume'); return; }
     if(event.data.type==='hv-side-scroll:sound-toggle'){settings.sound=!settings.sound;saveSettings();sync();}
   }
   // 모바일(태블릿) 브라우저가 페이지를 축소해 보여 줄 때도 보이는 화면 전체를 덮는다
   let jpxLiftTimer;
   function fitOverlay(){
     if(!overlay) return;
-    requestAnimationFrame(()=>liftJpx());
+    requestAnimationFrame(()=>{ if(overlay) liftJpx(); });
     const vv=window.visualViewport;
     if(!vv){ return; }
     Object.assign(overlay.style,{inset:'auto',left:`${vv.offsetLeft}px`,top:`${vv.offsetTop}px`,width:`${vv.width}px`,height:`${vv.height}px`});
@@ -1276,14 +1331,22 @@
     const bar=dock.panel;
     const close=document.createElement('button'); close.type='button'; close.textContent='×'; close.setAttribute('aria-label','횡스크롤 닫기'); Object.assign(close.style,{position:'absolute',top:'max(5px, env(safe-area-inset-top))',right:'max(8px, env(safe-area-inset-right))',zIndex:'2147483647',width:'38px',height:'38px',border:'1px solid #8e8a9d',borderRadius:'10px',background:'#171a27ed',color:'#f4f1e8',font:'28px/1 system-ui,sans-serif',cursor:'pointer'}); close.addEventListener('click',closeOverlay);
     const child=document.createElement('iframe'); child.title='핸버스 횡스크롤 전투'; child.setAttribute('sandbox','allow-scripts'); child.setAttribute('allow','autoplay'); child.setAttribute('referrerpolicy','no-referrer'); Object.assign(child.style,{position:'absolute',inset:'0',display:'block',width:'100%',height:'100%',border:'0',zIndex:'1'}); child.srcdoc=UI_DOCUMENT;
+    // Normal iframe clicks stay inside its document and never reach this listener.
+    child.addEventListener('click',e=>{
+      if (!e.isTrusted || e.target!==child || child!==frame || !uiReady || e.button!==0) return;
+      const rect=child.getBoundingClientRect();
+      post('frame-click',{x:e.clientX-rect.left,y:e.clientY-rect.top});
+    });
     shell.append(child,dock.root); document.documentElement.append(shell);
     ensureMenuStyle(); setViewport(true);
     pageOverflow=document.documentElement.style.overflow; document.documentElement.style.overflow='hidden';
-    overlay=shell;frame=child;jpxBar=bar;jpxDock=dock.root;button?.classList.add('is-open');
+    jpxRect=null; jpxCovered=false;
+    uiReady=false; overlay=shell;frame=child;jpxBar=bar;jpxDock=dock.root;button?.classList.add('is-open');
     if(!window.__hvssGestureRelay){ window.__hvssGestureRelay=true; for(const t of ['pointerup','touchend','click','keydown']) window.addEventListener(t,()=>{ if(overlay) post('gesture'); },true); }
     fitOverlay(); jpxLiftTimer=setInterval(()=>{ if(overlay) liftJpx(); },1000); window.visualViewport?.addEventListener('resize',fitOverlay); window.visualViewport?.addEventListener('scroll',fitOverlay); window.addEventListener('resize',fitOverlay);
     window.addEventListener('message',onMessage); child.addEventListener('load',onFrameLoad);
     previousLogRows=readLogRows();
+    if (!started) runResources('auto');
     dockJpx(); sync();
     // 0.5초 폴링 대신 전투 화면이 실제로 바뀔 때만 갱신한다. 횡스크롤 화면은 body 밖에 있어 자기 변경에는 반응하지 않는다.
     pageObserver=new MutationObserver(records => {
@@ -1302,8 +1365,10 @@
   // 매크로 확인(포니 퀴즈)이 뜨면 화면을 비켜 준다
   const riddleUp=()=>{ const r=document.getElementById('riddlemaster'); if(!r) return false; const b=r.getBoundingClientRect(); return b.height>40 && b.width>100 && getComputedStyle(r).visibility!=='hidden' && Boolean(r.querySelector('img,input')); };
   function battlePresent(){ return gameCards().length>0 && !riddleUp(); }
-  setTimeout(()=>console.info('[핸버스 횡스크롤]', {version:'0.7.2', monsterCards:gameCards().length, riddle:riddleUp(), jpxFound:Boolean(findJpxWidget()||findJpxText()), realm:REALM}), 2000);
-  function autoOpen(){ if(nativeResultView && !readCompletion()) { nativeResultView=false; dismissedForPage=false; } if(!overlay && !dismissedForPage && battlePresent()) openOverlay(); if(host) host.style.display=battlePresent()?'':'none'; }
+  setTimeout(()=>console.info('[핸버스 횡스크롤]', {version:'0.16.57', monsterCards:gameCards().length, riddle:riddleUp(), jpxFound:Boolean(findJpxWidget()||findJpxText()), realm:REALM}), 2000);
+  function autoOpen(){
+    if(document.getElementById('hvcb-overlay')) { if(host) host.style.display=battlePresent()?'':'none'; return; }
+    if(nativeResultView && !readCompletion()) { nativeResultView=false; dismissedForPage=false; } if(!overlay && !dismissedForPage && battlePresent()) openOverlay(); if(host) host.style.display=battlePresent()?'':'none'; }
   let host;
   function addLauncher(){
     host=document.createElement('div'); host.id='hvss-launcher'; Object.assign(host.style,{position:'fixed',right:'12px',top:'max(12px, env(safe-area-inset-top))',zIndex:'2147483645'});
@@ -1311,9 +1376,15 @@
   }
   function start(){
     addLauncher(); autoOpen();
+    // Prepare the first encounter on a non-battle page without scanning IDB on every visit.
+    if (!started && !battlePresent()) {
+      try {
+        if (!localStorage.getItem(pauseKey) && localStorage.getItem(readyKey)!==manifest()) runResources('auto');
+      } catch {}
+    }
     // 전투가 늦게 그려지는 경우를 위해 잠깐 동안만 확인한다
     // 전투가 늦게 그려지거나 퀴즈가 끝난 뒤 다시 열 수 있도록 페이지 변화를 가볍게 지켜본다
-    let pending=false; const watch=new MutationObserver(()=>{ if(overlay||pending) return; pending=true; setTimeout(()=>{ pending=false; autoOpen(); },300); });
+    let pending=false; const watch=new MutationObserver(()=>{ if(overlay||pending) return; pending=true; requestAnimationFrame(()=>{ pending=false; autoOpen(); }); });
     watch.observe(document.body,{childList:true,subtree:true});
     // 0.16.42: 포니 퀴즈를 푼 뒤 화면 변화가 없어도 다시 열리게 가볍게 확인(직접 닫은 경우는 열지 않음)
     setInterval(()=>{ if(!overlay&&(!dismissedForPage||nativeResultView)) autoOpen(); },1500);
