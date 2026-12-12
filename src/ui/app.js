@@ -12,10 +12,11 @@ const banner = $('#banner');
 const logLine = $('#log-line');
 const result = $('#result');
 const assets = new Map();
+const FX = (() => { try { return __HVS_FX__; } catch { return {}; } })();
 // 효과음 묶음(v1 기본 합성, v2 Gemini …): assets/sounds/<묶음>/ 의 파일이 빌드 때 들어간다
 const STAGES = (() => { try { return __HVS_STAGES__; } catch { return {}; } })();
 const BGM = (() => { try { return __HVS_BGM__; } catch { return {}; } })();
-const SOUND_PACKS = (() => { try { return __HVS_SOUNDS__; } catch { return {}; } })();  // 빌드 때 이펙트 이미지가 들어간다
+const SOUND_PACKS = (() => { try { return __HVS_SOUNDS__; } catch { return {}; } })();
 const enemies = new Map();
 let lastRound = 0;
 let resultDismissedFor = '';
@@ -228,33 +229,92 @@ function reviveEnemy(el) {
   el.classList.remove('dead', 'dying');
   const sprite = el.querySelector('.enemy-sprite');
   sprite?.getAnimations().forEach(a => a.cancel());
+  const img = el.querySelector('.enemy-art');
+  if (img) img.style.visibility = '';
 }
 
+// 몬스터가 튕겨 오른 뒤 타격 지점에서 파편이 퍼진다.
 function deathSequence(el, named) {
   el._dying = true;
   el.classList.add('dying');
+  clearRecoil(el);
   const sprite = el.querySelector('.enemy-sprite');
   const dur = named ? 620 : 480;
   const anim = sprite.animate([
-    { transform:'none', opacity:1 },
-    { transform:'translate(10px,-9px) rotate(4deg)', opacity:1, offset:.44 },
-    { transform:'translate(18px,6px) rotate(9deg)', opacity:0 },
+    // Restrained local hit highlight; no whole-screen death flash.
+    { transform: 'none', filter: 'brightness(1.25) saturate(.8)' },
+    { transform: 'translate(-3px,1px)', filter: 'brightness(1.12) sepia(.6) saturate(2) hue-rotate(-35deg)', offset: .22 },
+    { transform: 'translate(14px,-18px) rotate(7deg)', filter: 'sepia(1) saturate(5) hue-rotate(-35deg)', offset: .62 },
+    { transform: 'translate(18px,-12px) rotate(10deg)', filter: 'sepia(1) saturate(4) hue-rotate(-20deg) brightness(.9)' },
   ], { duration: dur, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
   playSfx('thud');
+  setTimeout(() => shake(3), dur * .22);
   anim.onfinish = () => {
-    if (!el.isConnected) return;
     if (!el._deadNow) { reviveEnemy(el); return; }
     const box = el.getBoundingClientRect(), host = stage.getBoundingClientRect();
     const cx = box.left - host.left + box.width / 2, cy = box.top - host.top + box.height * .45;
+    disintegrate(el, named);
     el.classList.add('dead');
     el._dying = false;
     FXP.aura(el, false);
-    FXP.kill({ at: { x: cx, y: cy, w: box.width, h: box.height, floor: box.bottom - host.top }, elem: el._elem || 'phys', last: ![...enemies.values()].some(o => o !== el && !o.classList.contains('dead') && !o._dying && !o._deadNow) });
+    FXP.kill({ el: null, at: { x: cx, y: cy, w: box.width, h: box.height, floor: box.bottom - host.top }, elem: el._elem || 'phys', last: ![...enemies.values()].some(o => o !== el && !o.classList.contains('dead') && !o._dying && !o._deadNow) });
     shake(named ? 7 : 6);
     playSfx('kill');
+    const at = { x: cx, y: cy };
+    fxSprite('shatter', at, box.width * 2.1, { dur: 800, cls: 'boom' });
+    sparks(at, FXP.detail('accent', at) ? 18 : 2, ['#fff4c8','#d9a441'], { speed: 230, size: 10, life: 900, gravity: 120, shard: true });
+    ring(at, box.width * 2.2, '#ffd36a', 600);
     dropGems(cx, cy, named);
     spawn('kill' + (named ? ' kill--named' : ''), named ? 'ELITE DOWN' : 'KILL', cx, box.top - host.top - 6, 1500);
   };
+}
+
+// 처치 연출: 스프라이트를 작은 조각으로 나눠 가루처럼 흩날리며 사라지게 한다
+function disintegrate(el, named = false) {
+  const img = el.querySelector('.enemy-art');
+  if (!img || !img.complete || !img.naturalWidth) return;
+  const box = img.getBoundingClientRect(), host = stage.getBoundingClientRect();
+  if (!box.width || !box.height) return;
+  const W = Math.round(box.width), H = Math.round(box.height);
+  const src = document.createElement('canvas'); src.width = W; src.height = H;
+  const sctx = src.getContext('2d');
+  // object-fit: contain 과 같은 위치로 그린다
+  const ratio = Math.min(W / img.naturalWidth, H / img.naturalHeight);
+  const dw = img.naturalWidth * ratio, dh = img.naturalHeight * ratio;
+  sctx.drawImage(img, (W - dw) / 2, H - dh, dw, dh);
+  let data;
+  try { data = sctx.getImageData(0, 0, W, H).data; } catch { return; }
+  const cell = Math.max(3, Math.round(Math.min(W, H) / 60));
+  const parts = [];
+  for (let y = 0; y < H; y += cell) for (let x = 0; x < W; x += cell) {
+    const i = ((y + (cell >> 1)) * W + (x + (cell >> 1))) * 4;
+    if (data[i + 3] > 90) parts.push({ x, y, c: `rgb(${data[i]},${data[i + 1]},${data[i + 2]})`,
+      vx: 20 + Math.random() * (named ? 90 : 70), vy: -(15 + Math.random() * (named ? 80 : 60)), d: (1 - y / H) * .25 + (x / W) * .35 + Math.random() * .15 });
+  }
+  const cv = document.createElement('canvas');
+  const pad = named ? 160 : 120;
+  cv.width = W + pad * 2; cv.height = H + pad * 2;
+  Object.assign(cv.style, { position: 'absolute', left: `${box.left - host.left - pad}px`, top: `${box.top - host.top - pad}px`, pointerEvents: 'none', zIndex: 7 });
+  fx.append(cv);
+  img.style.visibility = 'hidden';
+  const ctx = cv.getContext('2d');
+  const t0 = performance.now(), life = named ? 2 : 1.6;
+  (function frame(now) {
+    const t = (now - t0) / 1000;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    let alive = false;
+    for (const p of parts) {
+      const k = Math.max(0, t - p.d);                 // 오른쪽 위부터 차례로 부서지기 시작
+      const a = k <= 0 ? 1 : Math.max(0, 1 - k / (life - p.d));
+      if (a <= 0) continue;
+      alive = true;
+      ctx.globalAlpha = a;
+      ctx.fillStyle = k > .05 ? (Math.random() < .25 ? '#ffe9b0' : p.c) : p.c;
+      const sz = cell * (k > 0 ? Math.max(.35, a) : 1);
+      ctx.fillRect(pad + p.x + p.vx * k + Math.sin(k * 9 + p.y) * 4, pad + p.y + p.vy * k - 30 * k * k, sz, sz);
+    }
+    if (alive && t < life + .4) requestAnimationFrame(frame); else cv.remove();
+  })(t0);
 }
 
 function spawn(className, text, x, y, life) {
@@ -324,7 +384,7 @@ function damageAt(el, amount, critical, kind, pos) {
     d.style.setProperty('--rise', `${Math.min(58, Math.max(34, box.h * .14))}px`);
   };
   if (at === now) show(); else setTimeout(show, at - now);
-
+  if (kind === 'taken') takenFx();
 }
 
 function resolveAssets(state) {
@@ -424,14 +484,16 @@ function applyState(state) {
 
   if (state.round && state.round !== lastRound) {
     if (lastRound) showBanner(`라운드 ${state.round}`);
-    lastRound = state.round; FXP.clearTransient();
+    lastRound = state.round; FXP.clearTransient(); FXP.clearDecals();
     dmgQueue = new WeakMap();
     cancelAnimationFrame(comboFrame); comboFrame = 0; combo = 0; clearTimeout(comboTimer);
     clearNamedIntros();
     // 라운드가 바뀌면 화면의 몬스터·이펙트를 싹 비우고 새로 소환한다
     for (const el of enemies.values()) removeEnemy(el);
     enemies.clear(); lastMonsters = [];
-    fx.querySelectorAll('.dmg-float,.combo,.kill').forEach(n => n.remove());
+    fxLayer.replaceChildren();
+    fx.replaceChildren(fxLayer);
+    fxLastAction = -Infinity; fxFast = false;
     entryClock = 0;
     attackCount = 0;
   }
@@ -472,10 +534,92 @@ function shake(strength = 6) {
     { translate:`${-k * .6}px ${k * .25}px`, offset:.5 }, { translate:'0 0' },
   ], { duration:180, easing:'ease-out', composite:'add' });
 }
-// Resolve the hit against the current target when the wind-up ends.
-function windUp(kind, element, onHit) {
-  const spell = kind === 'magic' || kind === 'skill' || kind === 'physicalSkill' || (element && element !== 'phys');
-  setTimeout(onHit, element === 'holy' ? 70 : spell ? 105 : 60);
+// All contact artwork lives in the stage coordinate system, underneath the damage labels.
+const fxLayer = document.createElement('div');
+fxLayer.className = 'contact-art';
+fx.prepend(fxLayer);
+const ELEM_COLOR = { phys:['#fff6d8','#ffd36a'], fire:['#fff1a8','#ff6a2a'], cold:['#e9fbff','#6fd3ff'], elec:['#f6eaff','#a77bff'], wind:['#eaffef','#4fe38f'], holy:['#fffbe6','#ffd45a'], dark:['#f0d9ff','#8a3cff'], heal:['#eafff2','#4fe38f'], blood:['#ffd9d9','#ff3b4e'] };
+const ELEM_FX = { phys:'slash', fire:'fire', cold:'cold', elec:'elec', wind:'wind', holy:'holy', dark:'dark' };
+const lowFx = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// app 좌표(디자인 px)로 요소의 가운데
+function fxSprite(name, at, size, { rot = 0, dur = 520, cls = '', hue = 0 } = {}) {
+  const src = FX[name]; if (!src) return null;
+  const im = document.createElement('img'); im.src = src; im.alt = ''; im.className = `fxs ${cls}`;
+  im.style.cssText = `left:${at.x}px;top:${at.y}px;width:${size}px;height:${size}px;--r:${rot}deg;animation-duration:${dur}ms;${hue ? `filter:hue-rotate(${hue}deg)` : ''}`;
+  fxLayer.append(im); setTimeout(() => im.remove(), dur + 40); return im;
+}
+function sparks(at, n, colors, { speed = 160, size = 7, life = 520, gravity = 0, shard = false } = {}) {
+  if (lowFx()) n = Math.ceil(n / 3);
+  // 한꺼번에 너무 많으면(광역·연타) 새 불꽃을 줄인다: 휴대폰에서 DOM 조각이 쌓여 느려지지 않게
+  const count = fxLayer.childElementCount; if (count > 160) return; if (count > 90) n = Math.ceil(n / 2);
+  for (let i = 0; i < n; i++) {
+    const p = document.createElement('i'); p.className = shard ? 'shard' : 'spark';
+    const a = Math.random() * Math.PI * 2, v = speed * (.45 + Math.random() * .75);
+    const dx = Math.cos(a) * v, dy = Math.sin(a) * v + gravity;
+    const sz = size * (.5 + Math.random());
+    p.style.cssText = `left:${at.x}px;top:${at.y}px;width:${shard ? sz * 1.6 : sz}px;height:${shard ? sz * 2.2 : sz}px;--dx:${dx}px;--dy:${dy}px;--rot:${(Math.random() * 720 - 360) | 0}deg;--c1:${colors[0]};--c2:${colors[1]};animation-duration:${life * (.7 + Math.random() * .5)}ms`;
+    fxLayer.append(p); setTimeout(() => p.remove(), life * 1.25);
+  }
+}
+function ring(at, size, color, dur = 420) {
+  return FXP.ring(at, size * .1, size * .5, color, dur / 1000, 3);
+}
+// Apply recoil to the sprite only. The outer enemy keeps its walking and charge limits.
+function clearRecoil(el) {
+  clearTimeout(el._hitStop);
+  clearTimeout(el._hitRelease);
+  el.classList.remove('freeze', 'hit', 'hitc');
+}
+function hitstop(el, ms, crit) {
+  if (lowFx()) return;
+  if (el.classList.contains('freeze')) { el._freezeCrit ||= crit; return; }
+  clearRecoil(el);
+  el._freezeCrit = crit;
+  el.style.setProperty('--kx', (crit ? 16 : 9) + 'px');
+  el.style.setProperty('--kr', (crit ? 7 : 4) + 'deg');
+  el.classList.add('freeze');
+  el._hitStop = setTimeout(() => {
+    el.classList.remove('freeze');
+    if (!el.isConnected || el._dying || el._deadNow) return;
+    el.classList.add(el._freezeCrit ? 'hitc' : 'hit');
+    el._hitRelease = setTimeout(() => el.classList.remove('hit', 'hitc'), el._freezeCrit ? 480 : 420);
+  }, ms);
+}
+function hitFx(el, event, c) {
+  const elem = Object.prototype.hasOwnProperty.call(ELEM_FX, event.element) ? event.element : 'phys', col = ELEM_COLOR[elem];
+  const crit = Boolean(event.critical), big = c.w * 1.38;
+  // Only merge duplicate artwork on the same monster within a short burst.
+  const now = performance.now();
+  if (el._elem === elem && now - el._paintAt < 65 && (!crit || el._paintCrit)) return;
+  el._paintAt = now; el._paintCrit = crit;
+  const accent = FXP.detail('accent', c);
+  if (!el._dying && !el._deadNow) hitstop(el, crit ? 90 : 45, crit);
+  el._elem = elem;
+  FXP.hit({ el: el.querySelector('.enemy-art') || el, at: { ...c, floor: c.y + c.h * .52 }, elem, crit, amount: event.amount });
+  const at = { x: c.x, y: c.y - c.h * .06 };
+  if (elem === 'phys') fxSprite(Math.random() < .5 || !FX.cross ? 'slash' : 'cross', at, big, { rot: (Math.random() * 40 - 20) | 0, dur: 380, cls: 'cut' });
+  else fxSprite(ELEM_FX[elem], at, big * 1.05, { rot: (Math.random() * 30 - 15) | 0, dur: 560 });
+  if (accent) fxSprite('spark', at, big * .8, { rot: (Math.random() * 90) | 0, dur: 300, cls: 'pop' });
+  sparks(at, accent ? (crit ? 19 : 10) : 2, col, { speed: crit ? 260 : 170, size: crit ? 9 : 7, gravity: 40 });
+  ring(at, c.w * (crit ? 1.9 : 1.3), col[1], crit ? 520 : 380);
+  if (crit) {
+    zoomPunch();
+    if (accent) fxSprite('crit', at, big * 1.36, { dur: 580, cls: 'boom' });
+    shake(8.8);
+  } else shake(event.amount > 5000 ? 4.8 : 2.4);
+}
+function castFx(element) {
+  const c = FXP.hitBox(heroArt, combatActors()), col = ELEM_COLOR[element] || ELEM_COLOR.phys;
+  if (!FXP.detail('cast', c)) return;
+  const mc = document.createElement('i'); mc.className = 'circle';
+  mc.style.cssText = `left:${c.x}px;top:${c.y + c.h * .38}px;width:${c.w * 1.8}px;height:${c.w * .7}px;--c:${col[1]}`;
+  fxLayer.append(mc); setTimeout(() => mc.remove(), 900);
+  sparks({ x: c.x, y: c.y + c.h * .3 }, 12, col, { speed: 90, size: 5, life: 800, gravity: -160 });
+}
+function healFx() {
+  const c = FXP.hitBox(heroArt, combatActors());
+  fxSprite('heal', c, c.w * 1.8, { dur: 900, cls: 'rise' });
+  sparks(c, 14, ELEM_COLOR.heal, { speed: 70, size: 6, life: 1000, gravity: -140 });
 }
 let combo = 0, comboTimer, comboFrame = 0;
 // 0.16.42: 콤보 글자가 몬스터 카드·'N차 공격' 띠·맵 창과 겹치면 그 아래로 내린다(글자가 커져도, 카드 줄이 늘어도)
@@ -514,7 +658,6 @@ function bumpCombo() {
     clearOfBoxes(el);
   });
 }
-let previousAction = -Infinity;
 
 // ── 캐릭터 프레임: 1·2 대기, 3 스킬, 4 피격, 5·6 패배 직전(체력 30% 이하) ──
 let heroKeys = [], heroWounded = false, heroMode = 'idle', heroTick = 0, heroModeUntil = 0, heroKeySig = '';
@@ -626,8 +769,13 @@ setInterval(() => { heroTick++; drawHero(); }, 480);
 
 // ── 역동적인 몬스터: 가끔 점프하고, 불법사에게 돌진해 부딪히면 튕겨 나간다 ──
 const busy = new WeakSet();
-function heroHurt() {
+function heroHurt(crit = false, damage = false) {
+  restart(hero, 'hurt', 420);
   heroPose('hit', 380);
+  const c = FXP.hitBox(heroArt, combatActors());
+  fxSprite('slash', c, c.w * 1.7, { rot: 150, dur: 380, cls: 'cut', hue: 330 });
+  sparks(c, crit ? 22 : 12, ELEM_COLOR.blood, { speed: 190, size: 7, gravity: 60 });
+  if (damage) shake(crit ? 8 : 4);
 }
 function hop(el, height = 34) {
   if (busy.has(el)) return;
@@ -652,8 +800,8 @@ function charge(el, onContact) {
     const elapsed = Math.max(0, now - start);
     if (!landed && elapsed >= 560) {
       landed = true;
-      heroHurt();
-      onContact?.();
+      if (onContact) onContact();
+      else heroHurt();
     }
     if (elapsed >= 1180) {
       el.style.removeProperty('translate');
@@ -1160,14 +1308,14 @@ function onEvent(event) {
   if (event.kind === 'player-action') {
     if (saintMode) saintSkill03();
     const now = performance.now();
-    if (now - previousAction >= 300 && event.action === 'skill' && (!event.element || event.element === 'phys')) lunge();
-    previousAction = now;
+    fxFast = now - fxLastAction < 300;
+    fxLastAction = now;
+    if (event.action === 'skill' && (!event.element || event.element === 'phys')) lunge();
     heroPose('skill', event.action === 'skill' ? (saintMode ? 200 : 300) : 170);  // 짧게 치고 바로 대기 자세로(타격감)
+    if (event.action === 'skill') castSound(event.element);
     if (event.action === 'skill') {
-      castSound(event.element);
       restart(hero, 'casting', saintMode ? 340 : 560);
-      const p = centerOf(heroArt, .5, .95);
-      FXP.cast({ ...p, w:heroArt.offsetWidth }, event.element);
+      castFx(event.element);
     }
     else restart(hero, 'attacking', 360);
     attackCount += 1;
@@ -1176,7 +1324,7 @@ function onEvent(event) {
   }
   if (event.kind === 'item') {
     if (event.item === 'potion' && voiceRaw.potion.length) playVoice('potion', true); else playBuf(event.item === 'scroll' ? 'scroll' : 'potion', .7);
-    FXP.cast({ ...centerOf(heroArt,.5,.84), w:heroArt.offsetWidth }, event.item === 'scroll' ? 'holy' : 'heal');
+    healFx();
     setText(logLine, `${event.item === 'scroll' ? '스크롤' : '포션'} 사용 · ${event.name || ''}`);
     return;
   }
@@ -1186,16 +1334,15 @@ function onEvent(event) {
     const roundQueue = dmgQueue;
     const land = () => {
       if (roundQueue !== dmgQueue) return;
-      const pos = FXP.hitBox(heroArt, combatActors());
-      FXP.hit({el:heroArt, at:{ ...pos, floor:pos.y+pos.h*.45 }, elem:'blood', crit:event.critical, amount:event.amount});
-      damageAt(heroArt, event.amount, event.critical, 'taken'); if (event.critical) shake(8);
+      heroHurt(event.critical, true);
+      damageAt(heroArt, event.amount, event.critical, 'taken');
       playBuf('monsterHit', .7);
       // 피격 목소리: 세게 맞거나 체력이 적으면 '꺄앗', 아니면 '앗'/'읏'
       const low = heroWounded;
       // 내 목소리 파일이 있으면 재생(합성 목소리는 사람 소리처럼 안 나서 쓰지 않음)
       playVoice(event.critical || low ? 'heavy' : 'light').then(played => { if (!played) hitVoice03(); });
     };
-    if (attacker) charge(attacker, land); else { heroHurt(); land(); }
+    if (attacker) charge(attacker, land); else land();
     setText(logLine, `피격 · ${fmt(event.amount)} 피해`);
     return;
   }
@@ -1203,22 +1350,11 @@ function onEvent(event) {
     const el = enemies.get(event.id);
     if (!el) return;
     const sprite = el.querySelector('.enemy-sprite');
-    windUp(event.action, event.element, () => {
-      if (!sprite.isConnected || enemies.get(event.id) !== el) return;
-      const pos = targetBox(sprite), now = performance.now();
-      const key = event.element || 'phys';
-      const duplicate = el._paintKey === key && now - el._paintAt < 65 && (!event.critical || el._paintCrit);
-      if (!duplicate) {
-        el._paintKey = key; el._paintAt = now; el._paintCrit = event.critical;
-        el._elem = key;
-        FXP.hit({ el:sprite.querySelector('.enemy-art'), at:{ ...pos, y:pos.y+pos.h*.05, floor:pos.feet },
-          elem:key, crit:event.critical, amount:event.amount });
-        if (event.critical) shake(5);
-      }
-      hitSound(event.element, event.critical, event.action === 'normal');
-      damageAt(sprite, event.amount, event.critical, event.action, pos);
-      bumpCombo();
-    });
+    const pos = FXP.hitBox(sprite, combatActors());
+    hitFx(el, event, pos);
+    hitSound(event.element, event.critical, event.action === 'normal');
+    damageAt(sprite, event.amount, event.critical, event.action, pos);
+    bumpCombo();
     setText(logLine, `${el.querySelector('.nameplate').textContent}에게 ${fmt(event.amount)} 피해${event.critical ? ' (치명타)' : ''}`);
   }
 }
@@ -1363,8 +1499,9 @@ setInterval(updateMinimap, 200);
 })();
 
 // ── 그래픽 성능/품질: 기본은 품질, 성능은 가벼움 ──
-FXP.init({ textures:__HVS_IMPACT_ART__,  root: stage, local: el => { const b = el.getBoundingClientRect(), h = stage.getBoundingClientRect(); return { x: b.left - h.left + b.width / 2, y: b.top - h.top + b.height / 2, w: b.width, h: b.height }; },
-  ambientHost: stage.querySelector('.backdrop') || stage, zoomEls: () => [enemiesEl, hero] });
+// 연출 강화 모듈(fxplus.js, 카드배틀과 같은 파일). 무대(stage) 좌표로 그린다. 배경 굴절·패닝은 HUD까지 흔들려서 횡스크롤에서는 끈다
+FXP.init({ root: stage, local: el => { const b = el.getBoundingClientRect(), h = stage.getBoundingClientRect(); return { x: b.left - h.left + b.width / 2, y: b.top - h.top + b.height / 2, w: b.width, h: b.height }; },
+  ambientHost: stage.querySelector('.backdrop') || stage, decalAfter: stage.querySelector('.floor'), zoomEls: () => [enemiesEl, hero] });
 let qualityMode = '';
 function applyQuality(q) {
   const mode = q === 'performance' ? 'performance' : 'quality';
@@ -1381,24 +1518,40 @@ document.querySelectorAll('#quality-seg button').forEach(b => b.addEventListener
   parent.postMessage({ type:'hv-side-scroll:setting', key:'quality', value:b.dataset.q }, '*');
 }));
 
+let fxLastAction = -Infinity, fxFast = false;
 function* combatActors() {
   yield heroArt;
   for (const el of enemies.values()) yield el.querySelector('.enemy-sprite');
 }
-function targetBox(sprite) {
-  const box = FXP.hitBox(sprite, combatActors());
-  return { ...box, feet: box.y + box.h * .47 };
+function zoomPunch() {
+  if (fxFast || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const now = performance.now(); if (now - (zoomPunch.last ?? -Infinity) < 280) return; zoomPunch.last = now;
+  stage.animate([{ scale: '1' }, { scale: '1.012', offset: .35 }, { scale: '1' }], { duration: 160, easing: 'ease-out' });
+}
+
+function takenFx() {
+  if (!fxFast) hero.animate([{ translate: '0 0' }, { translate: '-10px 0', offset: .3 }, { translate: '0 0' }], { duration: 260, easing: 'ease-out', composite: 'add' });
 }
 function lunge() {
-  if (!FXP.level) return;
-  heroArt.animate([{translate:'0 0'},{translate:'22px -3px',offset:.36},{translate:'0 0'}],
-    {duration:240,easing:'cubic-bezier(.2,.8,.3,1)'});
+  if (fxFast) return;
+  hero.animate([{ translate: '0 0' }, { translate: '40px 0', offset: .35 }, { translate: '0 0' }], { duration: 250, easing: 'cubic-bezier(.2,.8,.3,1)', composite: 'add' });
+  if (app.classList.contains('perf')) return;
+  const src = heroArt.currentSrc || heroArt.src;
+  if (!src) return;
+  const r = heroArt.getBoundingClientRect(), h = stage.getBoundingClientRect();
+  [0, 1].forEach(k => setTimeout(() => {
+    const g = document.createElement('img');
+    g.className = 'fx-ghost'; g.src = src; g.alt = '';
+    Object.assign(g.style, { left: `${r.left - h.left + 14 + k * 14}px`, top: `${r.top - h.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    stage.append(g); setTimeout(() => g.remove(), 260);
+  }, 30 + k * 40));
 }
-for (const cmd of ['defend','focus','spirit']) {
-  document.querySelector('[data-cmd="'+cmd+'"]').addEventListener('click', () => {
-    FXP.cast({ ...centerOf(heroArt,.5,.82), w:heroArt.offsetWidth }, {defend:'cold',focus:'elec',spirit:'holy'}[cmd]);
-  });
-}
+
+// 방어·집중·스피릿: 몸 주위로 짧게 고리 한 번
+document.querySelectorAll('.act[data-cmd="defend"],.act[data-cmd="focus"],.act[data-cmd="spirit"]').forEach(b => b.addEventListener('click', () => {
+  const p = centerOf(heroArt, .5, .6);
+  spawn(`fx-self-ring fx-self-ring--${b.dataset.cmd}`, '', p.x, p.y, 420).style.setProperty('--s', `${Math.max(120, heroArt.getBoundingClientRect().width * .7)}px`);
+}));
 
 // 설정: 효과음 묶음 고르기(v1 기본 합성 / v2 Gemini …)
 (function soundPackSelect() {
@@ -1625,6 +1778,7 @@ function pumpDrops() {
 function scheduleDrops() {
   if (!dropPump && dropQueue.length && dropShown < 5) dropPump = setTimeout(pumpDrops, 140);
 }
+
 // ── 네임드 등장(0.16.3): 초상화를 크게 보여 준 뒤 위쪽 썸네일 칸으로 날아가 들어간다 + 부드러운 경고음 ──
 const namedSeen = new Set();
 const namedTimers = new Set();
@@ -1709,6 +1863,7 @@ function coinShower(amount) {
     if (i % 3 === 0) setTimeout(() => playSfx('gem', { heavy: false }), 520 + i * 45);
   }
 }
+
 // 결과창은 캐릭터 왼쪽에(0.16.4): 캐릭터와 몬스터를 가리지 않게 좁은 카드로 붙인다
 function placeResult() {
   const card = result.querySelector('.result-card');
@@ -1721,6 +1876,7 @@ function placeResult() {
 }
 
 var saintMode = false;
+
 // ── 0.16.20: 합성 피격 음성 · 성녀 스킬음(코드로 만들어 가볍다) ──
 var hitVoiceOn = true, heroStyleNow = '';
 let lastHitVoice = 0;

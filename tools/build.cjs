@@ -52,6 +52,9 @@ for (const key of Object.keys(ordinary)) {
 packMeta.monsters = { cat: 'core', label: '몬스터 그림' };
 let html = readSrc('src/ui/index.html');
 const css = (read('src/ui/style.css') + '\n' + read('src/ui/fxplus.css')).replaceAll('__HVS_STAGE_BG__', data('assets/generated/stage-cave.webp'));
+// Bundle impact art from this project, independently of downloaded hero and monster packs.
+const fx = Object.fromEntries(['slash','cross','fire','cold','elec','wind','holy','dark','spark','crit','shatter','heal']
+  .map(name => [name, data('assets/impact/' + name + '.webp')]));
 // 효과음 묶음: assets/sounds/<묶음>/<소리이름>.wav|mp3|ogg|m4a + pack.json(이름·음량). 파일만 바꿔 넣고 빌드하면 교체된다.
 const audioMime = p => p.endsWith('.mp3') ? 'audio/mpeg' : p.endsWith('.ogg') ? 'audio/ogg' : p.endsWith('.m4a') ? 'audio/mp4' : 'audio/wav';
 const sounds = {};
@@ -82,8 +85,7 @@ for (const m of mapIds) {
   if (fs.existsSync(path.join(root, mus))) body.bgm = `data:audio/ogg;base64,${fs.readFileSync(path.join(root, mus)).toString('base64')}`;
   packs[`map-${m}`] = body; packMeta[`map-${m}`] = { cat: 'map', label: mapLabels[m]?.label || m };
 }
-const brushes = Object.fromEntries(['dust','magiccircle','hitspark','explosion'].map(name=>[name,data('assets/generated/fx-'+name+'.webp')]));
-const js = readSrc('src/ui/app.js').replace('/*@FXPLUS@*/', () => read('src/ui/fxplus.js')).replace('__HVS_STAGES__', JSON.stringify(stages)).replace('__HVS_IMPACT_ART__', JSON.stringify(brushes)).replace('__HVS_BGM__', JSON.stringify(bgm)).replace('__HVS_SOUNDS__', JSON.stringify(sounds));
+const js = readSrc('src/ui/app.js').replace('/*@FXPLUS@*/', () => read('src/ui/fxplus.js')).replace('__HVS_STAGES__', JSON.stringify(stages)).replace('__HVS_BGM__', JSON.stringify(bgm)).replace('__HVS_FX__', JSON.stringify(fx)).replace('__HVS_SOUNDS__', JSON.stringify(sounds));
 const portrait = data('assets/placeholders/monster-portrait-pixel-tall.svg');
 const silhouette = data('assets/placeholders/monster-shadow-walk-2f.svg');
 html = html.replace('<link rel="stylesheet" href="style.css">', `<style>\n${css}\n</style>`)

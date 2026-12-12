@@ -15,7 +15,7 @@ function element(tag = 'div') {
     append(...nodes) { this.children.push(...nodes); }, prepend(...nodes) { this.children.unshift(...nodes); },
     setAttribute() {}, getContext() { return context2d; }, querySelector() { return null; },
     getBoundingClientRect() { return { left:0, top:0, width:1600, height:900 }; },
-    animate(frames) { animations.push({ el:this, frames }); return {cancel(){}}; }, remove() {} };
+    animate(frames) { animations.push({ el:this, frames }); return {}; }, remove() {} };
   return el;
 }
 const body = element('body'), battle = element('main'), stage = element('stage'), actor = element('actor');
@@ -35,7 +35,7 @@ for (const level of [0,1,2]) {
     const at={x:600,y:400,w:90,h:120,floor:600};
     fx.hit({el:actor,at,elem,crit:true,amount:20000});
     fx.kill({el:actor,at,elem,last:true});
-    fx.cast(at,elem);fx.crisis(true);fx.crisis(false);
+    fx.finisher(at);fx.crisis(true);fx.crisis(false);
   }
 }
 assert.equal(created.filter(el=>/fxp-(impact|light|pillar|crisis)/.test(el.className||'')).length,0);
@@ -75,9 +75,15 @@ for(const name of fs.readdirSync(path.join(root,'dist')).filter(n=>n.endsWith('.
   for(const [,js] of scripts) new vm.Script(js,{filename:name+':iframe'});
   assert(!/backdrop-filter:grayscale\(1\) invert\(1\)|mix-blend-mode:difference/.test(html));
   assert(!/flashEl|spawn\('(?:death-flash|fx-vignette)/.test(html));
-  assert(!/\.fxp-(?:impact|light|pillar|crisis|ov)\s*[{,]/.test(html),'No legacy fullscreen overlays');
-  assert(html.includes('fxp-local-light'));
-  assert(/\.fxp-cv\{[^}]*pointer-events:none/.test(html));
+  assert(html.includes('Combat feedback stays local'));
+  assert(html.includes('Brief light at the target only'));
+  assert(html.includes('.fxp-impact,.fxp-light,.fxp-pillar,.fxp-crisis{display:none!important}'));
+  const art = entry.includes('Card-Battle') ? 'cardfx' : 'impact';
+  for (const name of ['slash','cross','fire','cold','elec','wind','holy','dark','spark','crit','shatter','heal']) {
+    const bytes = fs.readFileSync(path.join(root,'assets',art,name+'.webp'));
+    assert(html.includes(bytes.toString('base64')), 'Missing local impact art: '+name);
+  }
+  assert(!html.includes(entry.includes('Card-Battle')?'Veylithra/hentaiverse-side-scroll/':'Veylithra/hentaiverse-card-battle/'));
   const expectedLang=name.includes('.zh-CN.')?'zh-CN':name.includes('.zh-TW.')?'zh-TW':name.includes('.ja.')?'ja':name.includes('.en.')?'en':'ko';
   assert(html.includes('lang="'+expectedLang+'"'),expectedLang);
   const header=built.slice(0,built.indexOf('// ==/UserScript=='));
