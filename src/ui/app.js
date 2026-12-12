@@ -25,6 +25,7 @@ let attackCount = 0;
 
 const setText = (el, value) => { const text = String(value); if (el && el.textContent !== text) el.textContent = text; };
 const restart = (el, className, ms) => { el.classList.remove(className); void el.offsetWidth; el.classList.add(className); setTimeout(() => el.classList.remove(className), ms); };
+/*@FXPLUS@*/
 const fmt = value => Number(String(value || 0).replace(/,/g, '')).toLocaleString('ko-KR');
 
 function setVital(id, vital) {
@@ -138,6 +139,7 @@ function updateEnemy(el, monster, size, rank, total) {
   el._name = monster.name;
   const lock = el._lock || monster;
   el.classList.toggle('enemy--named', isNamed(lock));
+  FXP.aura(el, isNamed(lock) && !isDead(monster), true);
   const cls = lock.sizeClass;
   const zoneH = enemiesEl.clientHeight || stage.clientHeight * .7;
   let h = size.h, w = size.w;
@@ -235,6 +237,8 @@ function deathSequence(el, named) {
     disintegrate(el, named);
     el.classList.add('dead');
     el._dying = false;
+    FXP.aura(el, false);
+    FXP.kill({ el: null, at: { x: cx, y: cy, w: box.width, h: box.height, floor: box.bottom - host.top }, elem: el._elem || 'phys', last: ![...enemies.values()].some(o => o !== el && !o.classList.contains('dead') && !o._dying && !o._deadNow) });
     shake(named ? 7 : 6);
     playSfx('kill');
     const flash = spawn('death-flash' + (named ? ' death-flash--named' : ''), '', 0, 0, 700);
@@ -451,6 +455,8 @@ function applyState(state) {
   setVital('#vital-mp', state.player?.mp);
   setVital('#vital-sp', state.player?.sp);
   const hpRatio = state.player?.hp?.ratio;
+  if (Number.isFinite(hpRatio)) { FXP.ghost($('#vital-hp .vital-bar'), hpRatio); FXP.ghost($('#hero-hp-fill').parentElement, hpRatio); }
+  FXP.crisis(Number.isFinite(hpRatio) && hpRatio > 0 && hpRatio <= .3);
   $('#hero-hp-fill').parentElement.style.setProperty('--r', Number.isFinite(hpRatio) ? hpRatio : 1);
   $('#hero-hp-fill').parentElement.classList.toggle('hp-high', !Number.isFinite(hpRatio) || hpRatio >= .5);
   $('#hero-hp-fill').parentElement.classList.toggle('hp-mid', Number.isFinite(hpRatio) && hpRatio >= .11 && hpRatio < .5);
@@ -461,7 +467,7 @@ function applyState(state) {
 
   if (state.round && state.round !== lastRound) {
     if (lastRound) showBanner(`라운드 ${state.round}`);
-    lastRound = state.round;
+    lastRound = state.round; FXP.clearDecals();
     // 라운드가 바뀌면 화면의 몬스터·이펙트를 싹 비우고 새로 소환한다
     for (const el of enemies.values()) el.remove();
     enemies.clear(); lastMonsters = [];
@@ -1152,7 +1158,7 @@ function renderBuffs(list) {
   buffSignature = sig;
   $('#buffs').replaceChildren(...list.map(b => {
     const el = document.createElement('div');
-    el.className = 'buff'; el.title = b.name || '';
+    el.className = `buff${String(b.turns).trim() === '1' ? ' fxp-exp' : ''}`; el.title = b.name || '';
     const img = document.createElement('img'); img.src = b.src; img.alt = ''; img.referrerPolicy = 'no-referrer';
     const t = document.createElement('span'); t.textContent = b.turns || '';
     el.append(img, t);
@@ -1418,12 +1424,17 @@ setInterval(updateMinimap, 200);
 })();
 
 // ── 그래픽 성능/품질: 기본은 품질, 성능은 가벼움 ──
+// 연출 강화 모듈(fxplus.js, 카드배틀과 같은 파일). 무대(stage) 좌표로 그린다. 배경 굴절·패닝은 HUD까지 흔들려서 횡스크롤에서는 끈다
+FXP.init({ root: stage, local: el => { const b = el.getBoundingClientRect(), h = stage.getBoundingClientRect(); return { x: b.left - h.left + b.width / 2, y: b.top - h.top + b.height / 2, w: b.width, h: b.height }; },
+  stage: null, ambientHost: stage.querySelector('.backdrop') || stage, decalAfter: stage.querySelector('.floor'), zoomEls: () => [enemiesEl, hero] });
 let qualityMode = '';
 function applyQuality(q) {
   const mode = q === 'performance' ? 'performance' : 'quality';
   if (mode === qualityMode) return;
   qualityMode = mode;
   app.classList.toggle('perf', mode === 'performance');
+  // 연출 강화(fxplus) 강도: 성능 모드 = 낮음, 품질 모드 = 휴대폰 보통 · PC 높음
+  FXP.setLevel(mode === 'performance' ? 0 : matchMedia('(pointer: coarse)').matches ? 1 : 2);
   document.querySelectorAll('#quality-seg button').forEach(b => b.classList.toggle('on', b.dataset.q === mode));
 }
 applyQuality('quality');
@@ -1477,6 +1488,8 @@ function hitFx(ev, sprite) {
   const b = sprite.getBoundingClientRect(), h = stage.getBoundingClientRect();
   const cx = b.left - h.left + b.width / 2, cy = b.top - h.top + b.height * .55, feet = b.top - h.top + b.height * .97;
   const elem = ev.element && ev.element !== 'phys' ? ev.element : '';
+  el._elem = elem || 'phys';
+  FXP.hit({ el: sprite.querySelector('.enemy-art') || sprite, at: { x: cx, y: cy, w: b.width, h: b.height, floor: feet }, elem: elem || 'phys', crit: ev.critical, amount: ev.amount });
   if (!elem) {
     // 물리: 멈칫 + 뒤로 밀림. 치명타는 더 길게 멈추고 화면이 살짝 확대, 금색 한 줄
     hitStop(el, ev.critical ? 80 : ev.action === 'skill' ? 60 : 50);
@@ -1942,7 +1955,7 @@ function applyMap(id, setting) {
   mapId = id;
   const st = $('#stage');
   if (STAGES[id]) st.style.setProperty('--stage-bg', `url("${STAGES[id]}")`); else st.style.removeProperty('--stage-bg');
-  app.dataset.map = id;
+  app.dataset.map = id; FXP.setEnv(id);
   fitMapFloor(); setTimeout(fitMapFloor, 60);
   if (typeof relayoutMonsters === 'function') relayoutMonsters();
   playBgm();

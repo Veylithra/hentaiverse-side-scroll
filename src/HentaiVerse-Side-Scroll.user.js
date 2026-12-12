@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.16.48
+// @version      0.16.49
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -534,7 +534,10 @@
     return Object.fromEntries(out);
   }
   function readLogRows() {
-    return [...(document.querySelector('#textlog')?.querySelectorAll('tr') || [])].slice(0,100).map(row=>({row,line:row.textContent.trim().replace(/\s+/g,' ')}));
+    // 로그가 길어져도(라운드 누적) 최근 100줄만 읽는다: 전체 목록을 만들지 않는다
+    const rows=document.querySelector('#textlog')?.rows || document.querySelector('#textlog')?.getElementsByTagName('tr') || [], out=[];
+    for(let i=0;i<rows.length&&out.length<100;i++){ const row=rows[i]; out.push({row,line:row.textContent.trim().replace(/\s+/g,' ')}); }
+    return out;
   }
   // MID 기억: 전투 로그의 "Spawned Monster" 줄은 싸우는 동안 밀려 사라지므로, 칸(A~)별 MID를 그 라운드 동안 기억한다.
   // 같은 칸에 다른 이름의 몬스터가 나오면(새 라운드) 기억을 버린다. 그래서 네임드가 도중에 일반으로 바뀌지 않는다.

@@ -1,0 +1,308 @@
+// ══════════ 연출 강화 모듈 FXP (카드배틀·횡스크롤 공용, 같은 파일) ══════════
+// 원본 그림은 건드리지 않고 위에 겹치는 방식. 이미지 파일 없이 캔버스·CSS로 그려 추가 다운로드가 없다.
+// 강도 level: 0 낮음(가독성 연출만) · 1 보통 · 2 높음(굴절·배경 깊이·환경 입자 많이)
+// 쓰는 쪽(host)이 init({root, local, stage, ambientHost, zoomEls}) 후 hit/kill/... 를 부른다.
+const FXP = (() => {
+  let level = 2, root = null, local = null, stage = null, ambientHost = null, zoomEls = () => [];
+  const reduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+  const COL = { phys:['#fff3d0','#ffc861'], fire:['#ffe08a','#ff5a1f'], cold:['#e8fbff','#62cfff'], elec:['#f3e6ff','#a77bff'], wind:['#e6fff0','#44e08a'], holy:['#fffbe0','#ffd04a'], dark:['#ead2ff','#7b2cff'], blood:['#ffd6d6','#ff3048'] };
+  const ENV = {
+    forest:{ kind:'leaf', cols:['#8fd65a','#c9e46a','#5fb84a','#e8d26a'], n:[0,9,18] },
+    cave:{ kind:'mote', cols:['#b98cff','#7fd8ff','#e0c8ff'], n:[0,12,24] },
+    ruins:{ kind:'dust', cols:['#ffe6a8','#fff4d6','#ffd27a'], n:[0,12,24] },
+    _:{ kind:'mote', cols:['#ffe6a8','#d8c8ff'], n:[0,10,20] },
+  };
+  let env = ENV._, envId = '';
+  // ── 캔버스 ──
+  let burst, bctx, decal, dctx, amb, actx, bk = 1, ak = 1;
+  const parts = [], ambs = [];
+  let raf = 0, last = 0, slowUntil = 0, frame = 0, burstDirty = false, ambAcc = 0;
+  const glowCache = new Map();
+  function glow(c) {
+    let g = glowCache.get(c); if (g) return g;
+    g = document.createElement('canvas'); g.width = g.height = 32; const x = g.getContext('2d');
+    const r = x.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, c); r.addColorStop(.35, c); r.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = r; x.fillRect(0, 0, 32, 32); glowCache.set(c, g); return g;
+  }
+  function mkCanvas(cls) { const c = document.createElement('canvas'); c.className = `fxp-cv ${cls}`; c.setAttribute('aria-hidden', 'true'); return c; }
+  function rootScale() { const r = root.getBoundingClientRect(); return r.width / (root.offsetWidth || 1) || 1; }
+  function sizeCanvases() {
+    if (!root) return;
+    const w = root.offsetWidth, h = root.offsetHeight, s = rootScale();
+    bk = Math.min(1.5, (devicePixelRatio || 1) * s) * (level < 2 ? .75 : 1);
+    for (const c of [burst, decal]) { const nw = Math.max(1, Math.round(w * bk)), nh = Math.max(1, Math.round(h * bk)); if (c.width !== nw || c.height !== nh) { c.width = nw; c.height = nh; } c.style.width = `${w}px`; c.style.height = `${h}px`; }
+    ak = Math.min(1, devicePixelRatio || 1) * .5;   // 배경 입자는 흐릿한 빛이라 절반 해상도로 충분
+    const aw = Math.round(innerWidth * ak), ah = Math.round(innerHeight * ak);
+    if (amb.width !== aw || amb.height !== ah) { amb.width = aw; amb.height = ah; }
+  }
+  const toVp = p => { const r = root.getBoundingClientRect(), s = r.width / (root.offsetWidth || 1); return { x: r.left + p.x * s, y: r.top + p.y * s }; };
+  // ── 화면 덮개(임팩트 프레임·속성 조명·위기) ──
+  let impactEl, lightEl, crisisEl, svgWarp, warpMap;
+  function overlay(cls) { const d = document.createElement('div'); d.className = `fxp-ov ${cls}`; d.setAttribute('aria-hidden', 'true'); document.body.append(d); return d; }
+  function init(o) {
+    root = o.root; local = o.local; stage = o.stage || null; ambientHost = o.ambientHost || document.body; zoomEls = o.zoomEls || (() => []);
+    burst = mkCanvas('fxp-burst'); decal = mkCanvas('fxp-decal'); amb = mkCanvas('fxp-amb');
+    bctx = burst.getContext('2d'); dctx = decal.getContext('2d'); actx = amb.getContext('2d');
+    root.append(burst);
+    if (o.decalAfter && o.decalAfter.parentNode === root) o.decalAfter.after(decal); else root.prepend(decal);
+    ambientHost.append(amb);
+    impactEl = overlay('fxp-impact'); lightEl = overlay('fxp-light'); crisisEl = overlay('fxp-crisis');
+    const ns = 'http://www.w3.org/2000/svg';
+    svgWarp = document.createElementNS(ns, 'svg'); svgWarp.setAttribute('width', '0'); svgWarp.setAttribute('height', '0'); svgWarp.style.position = 'absolute';
+    svgWarp.innerHTML = '<filter id="fxp-warp" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.02" numOctaves="1" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter>';
+    document.body.append(svgWarp); warpMap = svgWarp.querySelector('feDisplacementMap');
+    addEventListener('resize', () => { sizeCanvases(); seedAmbient(true); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
+    sizeCanvases(); setLevel(level);
+  }
+  function setLevel(n) {
+    level = reduced() ? 0 : Math.max(0, Math.min(2, Number(n) || 0));
+    if (!root) return;
+    document.documentElement.dataset.fxp = String(level);
+    sizeCanvases(); seedAmbient(true); kick();
+  }
+  const cap = () => [50, 140, 260][level];
+  // ── 입자 ──
+  function add(p) { if (parts.length >= cap()) parts.shift(); p.age = 0; parts.push(p); kick(); return p; }
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  function spray(at, n, o) {
+    n = Math.round(n * [.35, .7, 1][level]);
+    for (let i = 0; i < n; i++) {
+      const a = o.dir != null ? o.dir + rnd(-o.spread, o.spread) : rnd(0, Math.PI * 2), v = rnd(o.v[0], o.v[1]);
+      add({ x: at.x + rnd(-o.r || 0, o.r || 0), y: at.y + rnd(-(o.ry ?? o.r ?? 0), o.ry ?? o.r ?? 0), vx: Math.cos(a) * v, vy: Math.sin(a) * v, ax: 0, ay: o.g || 0, drag: o.drag ?? 1.6,
+        life: rnd(o.life[0], o.life[1]), size: rnd(o.size[0], o.size[1]), col: o.cols[(Math.random() * o.cols.length) | 0], type: o.type, rot: rnd(0, 6.3), vr: rnd(-8, 8), add: o.add !== false, grow: o.grow || 0 });
+    }
+  }
+  function ringFx(at, r0, r1, col, life, width = 6) { add({ x: at.x, y: at.y, vx: 0, vy: 0, ax: 0, ay: 0, drag: 0, life, size: r0, r1, col, type: 'ring', width, add: true }); }
+  function kick() { if (!raf && root && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(tick); } }
+  function tick(now) {
+    raf = 0; if (document.hidden) return;
+    let dt = Math.min(.05, (now - last) / 1000); last = now; frame++;
+    if (now < slowUntil) dt *= .3;
+    // 터지는 입자(매 프레임)
+    if (parts.length || burstDirty) { bctx.setTransform(bk, 0, 0, bk, 0, 0); bctx.clearRect(0, 0, burst.width / bk, burst.height / bk); }
+    burstDirty = parts.length > 0;
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i]; p.age += dt; if (p.age >= p.life) { parts.splice(i, 1); continue; }
+      const t = p.age / p.life, d = Math.exp(-p.drag * dt);
+      p.vx = p.vx * d + p.ax * dt; p.vy = p.vy * d + p.ay * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+      const a = p.type === 'ring' ? 1 - t : t < .15 ? t / .15 : 1 - (t - .15) / .85;
+      bctx.globalAlpha = Math.max(0, a); bctx.globalCompositeOperation = p.add ? 'lighter' : 'source-over';
+      const s = p.size * (1 + p.grow * t);
+      if (p.type === 'glow') bctx.drawImage(glow(p.col), p.x - s, p.y - s, s * 2, s * 2);
+      else if (p.type === 'ring') { bctx.strokeStyle = p.col; bctx.lineWidth = p.width * (1 - t) + .5; bctx.beginPath(); bctx.arc(p.x, p.y, p.size + (p.r1 - p.size) * (1 - (1 - t) ** 3), 0, 6.283); bctx.stroke(); }
+      else if (p.type === 'smoke') { bctx.globalAlpha = a * .5; bctx.drawImage(glow(p.col), p.x - s, p.y - s, s * 2, s * 2); }
+      else {
+        bctx.save(); bctx.translate(p.x, p.y); bctx.rotate(p.type === 'streak' ? Math.atan2(p.vy, p.vx) : p.rot); bctx.fillStyle = p.col; bctx.beginPath();
+        if (p.type === 'shard') { bctx.moveTo(0, -s); bctx.lineTo(s * .55, s * .7); bctx.lineTo(-s * .55, s * .5); }
+        else if (p.type === 'leaf') bctx.ellipse(0, 0, s, s * .45, 0, 0, 6.283);
+        else if (p.type === 'streak') bctx.rect(-s * 2.2, -s * .18, s * 4.4, s * .36);
+        else bctx.rect(-s / 2, -s / 2, s, s * .7);
+        bctx.fill(); bctx.restore();
+      }
+    }
+    bctx.globalAlpha = 1; bctx.globalCompositeOperation = 'source-over';
+    // 배경 환경 입자(초당 20번이면 충분)
+    ambAcc += dt; if (ambs.length && ambAcc >= .05) { drawAmbient(ambAcc, now); ambAcc = 0; }
+    if (parts.length || ambs.length) raf = requestAnimationFrame(tick);
+  }
+  // ── 환경(맵별로 살아 있는 배경) ──
+  function seedAmbient(reset) {
+    if (!amb) return;
+    if (reset) ambs.length = 0;
+    const n = env.n[level] || 0;
+    while (ambs.length < n) ambs.push(newAmb(true));
+    ambs.length = Math.min(ambs.length, n);
+    if (!n) actx.clearRect(0, 0, amb.width, amb.height);
+  }
+  function newAmb(anywhere) {
+    const W = innerWidth, H = innerHeight, k = env.kind;
+    return { x: rnd(0, W), y: anywhere ? rnd(0, H) : k === 'leaf' ? -20 : H + 20, vx: k === 'leaf' ? rnd(10, 35) : rnd(-6, 6), vy: k === 'leaf' ? rnd(18, 40) : rnd(-18, -6),
+      s: k === 'leaf' ? rnd(4, 8) : rnd(1.5, 3.5), col: env.cols[(Math.random() * env.cols.length) | 0], ph: rnd(0, 6.3), rot: rnd(0, 6.3), kx: 0, ky: 0 };
+  }
+  function drawAmbient(dt, now) {
+    const W = innerWidth, H = innerHeight, k = env.kind;
+    actx.setTransform(ak, 0, 0, ak, 0, 0); actx.clearRect(0, 0, W, H);
+    for (let i = 0; i < ambs.length; i++) {
+      const p = ambs[i]; p.ph += dt * 1.3;
+      p.x += (p.vx + Math.sin(p.ph) * (k === 'leaf' ? 22 : 6) + p.kx) * dt; p.y += (p.vy + p.ky) * dt; p.kx *= .92; p.ky *= .92; p.rot += dt * 1.6;
+      if (p.y > H + 30 || p.y < -30 || p.x > W + 30 || p.x < -30) { ambs[i] = newAmb(false); continue; }
+      if (k === 'leaf') { actx.save(); actx.globalAlpha = .75; actx.translate(p.x, p.y); actx.rotate(p.rot); actx.scale(1, Math.abs(Math.cos(p.ph))); actx.fillStyle = p.col; actx.beginPath(); actx.ellipse(0, 0, p.s, p.s * .45, 0, 0, 6.283); actx.fill(); actx.restore(); }
+      else { const tw = .45 + .55 * Math.abs(Math.sin(p.ph * (k === 'mote' ? 2.2 : 1))); actx.globalAlpha = tw * .8; actx.globalCompositeOperation = 'lighter'; const s = p.s * 3; actx.drawImage(glow(p.col), p.x - s, p.y - s, s * 2, s * 2); actx.globalCompositeOperation = 'source-over'; }
+    }
+    actx.globalAlpha = 1;
+  }
+  function setEnv(id) {
+    const e = ENV[id] || ENV._; if (envId === id && env === e) return;
+    envId = id; env = e; seedAmbient(true); kick();
+  }
+  // 큰 타격이면 근처 환경 입자가 밀려나고, 바닥에서 잎·먼지가 튄다
+  function envKick(at, power) {
+    if (level < 1) return;
+    const v = toVp(at);
+    for (const p of ambs) { const dx = p.x - v.x, dy = p.y - v.y, d = Math.hypot(dx, dy) || 1; if (d < 360) { const f = (360 - d) / 360 * 260 * power; p.kx += dx / d * f; p.ky += dy / d * f - 40 * power; } }
+    const k = env.kind, floor = at.floor ?? at.y;
+    spray({ x: at.x, y: floor }, k === 'leaf' ? 8 : 10, { dir: -Math.PI / 2, spread: 1.1, v: [90, 260], g: 420, drag: 1.2, life: [.6, 1.1], size: k === 'leaf' ? [4, 7] : [2, 4], cols: env.cols, type: k === 'leaf' ? 'leaf' : 'glow', add: k !== 'leaf', r: (at.w || 60) * .3, ry: 4 });
+  }
+  // ── 공개 연출 ──
+  let avg = 0, lastImpact = 0;
+  function isBig(amount, crit) { const a = Number(amount) || 0; const big = crit || (avg > 0 && a > avg * 1.9); avg = avg ? avg * .9 + a * .1 : a; return big; }
+  function hit(o) {
+    // o: { el, at:{x,y,w,h,floor}, elem, crit, amount }
+    if (!root) return;
+    const col = COL[o.elem] || COL.phys, big = isBig(o.amount, o.crit), at = o.at;
+    squash(o.el, o.crit ? 1.25 : 1);
+    if (level >= 1) { light(at, col[1], o.crit ? .55 : .32); rim(o.el, col[1]); }
+    if (o.crit && level >= 1) impact(at);
+    if (big) {
+      const rw = Math.min(at.w || 80, 170);
+      ringFx(at, rw * .2, rw * (o.crit ? 1.6 : 1.15), col[0], .42, o.crit ? 9 : 6);
+      if (level >= 1) ringFx(at, rw * .1, rw * .9, col[1], .3, 4);
+      if (level >= 2) warp(o.crit ? 26 : 16);
+      if (level >= 1) crack({ x: at.x + rnd(-10, 10), y: at.floor ?? (at.y + (at.h || 0) * .45) }, (at.w || 80) * (o.crit ? .9 : .65));
+      envKick(at, o.crit ? 1.2 : .8);
+    }
+  }
+  function squash(el, k = 1) {
+    if (!el || level < 1 || !el.animate) return;
+    el.animate([{ scale: '1 1' }, { scale: `${1 + .09 * k} ${1 - .11 * k}`, offset: .22 }, { scale: `${1 - .04 * k} ${1 + .06 * k}`, offset: .55 }, { scale: `${1 + .015 * k} ${1 - .015 * k}`, offset: .8 }, { scale: '1 1' }], { duration: 300, easing: 'ease-out' });
+  }
+  function bounce(el) {
+    if (!el || level < 1 || !el.animate) return;
+    el.animate([{ scale: '1 1' }, { scale: '1.06 .92', offset: .3 }, { scale: '.98 1.04', offset: .65 }, { scale: '1 1' }], { duration: 340, easing: 'ease-out' });
+  }
+  function rim(el, c) {
+    if (!el || !el.animate) return;
+    el.animate([{ filter: `drop-shadow(0 0 0 ${c})` }, { filter: `drop-shadow(0 0 9px ${c}) brightness(1.25)`, offset: .25 }, { filter: `drop-shadow(0 0 0 ${c})` }], { duration: 320, easing: 'ease-out' });
+  }
+  function light(at, c, power) {
+    const v = toVp(at);
+    lightEl.style.setProperty('--x', `${v.x}px`); lightEl.style.setProperty('--y', `${v.y}px`); lightEl.style.setProperty('--c', c); lightEl.style.setProperty('--p', power);
+    lightEl.classList.remove('on'); void lightEl.offsetWidth; lightEl.classList.add('on');
+    clearTimeout(light.t); light.t = setTimeout(() => lightEl.classList.remove('on'), 280);
+  }
+  // 임팩트 프레임: 흑백 반전 1컷 → 집중선·망점 1컷 → 원래대로
+  function impact(at) {
+    const now = performance.now(); if (now - lastImpact < 650) return; lastImpact = now;
+    const v = toVp(at);
+    impactEl.style.setProperty('--x', `${(v.x / innerWidth * 100).toFixed(1)}%`); impactEl.style.setProperty('--y', `${(v.y / innerHeight * 100).toFixed(1)}%`);
+    impactEl.className = 'fxp-ov fxp-impact f1';
+    setTimeout(() => { impactEl.className = 'fxp-ov fxp-impact f2'; }, 60);
+    setTimeout(() => { impactEl.className = 'fxp-ov fxp-impact'; }, 150);
+  }
+  // 공간 굴절(높음만): 무대 배경이 잠깐 일렁인다
+  let warpT = 0;
+  function warp(power) {
+    if (!stage || !warpMap) return;
+    const t0 = performance.now(); warpT = t0;
+    if (stage.style.filter.indexOf('fxp-warp') < 0) { const base = getComputedStyle(stage).filter; stage.style.filter = `${base && base !== 'none' ? base + ' ' : ''}url(#fxp-warp)`; }
+    const step = now => { if (warpT !== t0) return; const t = (now - t0) / 280; if (t >= 1) { warpMap.setAttribute('scale', '0'); stage.style.filter = ''; return; } warpMap.setAttribute('scale', String(power * Math.sin(t * Math.PI))); requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  }
+  // 바닥 균열: 절차적으로 그린 금. 라운드가 바뀌면 서서히 사라진다
+  let crackN = 0;
+  function crack(at, size) {
+    if (crackN > 14) return; crackN++;
+    decal.classList.remove('fade');
+    const c = dctx; c.setTransform(bk, 0, 0, bk, 0, 0); c.lineCap = 'round'; c.lineJoin = 'round';
+    const branches = 5 + ((Math.random() * 3) | 0), paths = [];
+    for (let b = 0; b < branches; b++) {
+      let a = b / branches * 6.283 + rnd(-.3, .3), x = at.x, y = at.y; const pts = [[x, y]], len = size * rnd(.45, 1);
+      for (let s = 0; s < 5; s++) { a += rnd(-.5, .5); x += Math.cos(a) * len / 5; y += Math.sin(a) * len / 5 * .45; pts.push([x, y]); }
+      paths.push(pts);
+    }
+    for (const [w, col, dy] of [[3.2, 'rgba(255,230,190,.18)', 1.2], [2.2, 'rgba(8,4,14,.62)', 0]]) {
+      c.strokeStyle = col; c.lineWidth = w;
+      for (const pts of paths) { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y + dy) : c.moveTo(x, y + dy)); c.stroke(); }
+    }
+    c.fillStyle = 'rgba(8,4,14,.35)'; c.beginPath(); c.ellipse(at.x, at.y, size * .16, size * .07, 0, 0, 6.283); c.fill();
+    clearTimeout(crack.t); crack.t = setTimeout(clearDecals, 14000);
+  }
+  function clearDecals() {
+    if (!crackN) return; decal.classList.add('fade');
+    setTimeout(() => { if (decal.classList.contains('fade')) { dctx.setTransform(1, 0, 0, 1, 0, 0); dctx.clearRect(0, 0, decal.width, decal.height); crackN = 0; decal.classList.remove('fade'); } }, 900);
+  }
+  // 속성별 처치: 화염은 재로, 얼음은 조각으로, 번개는 그을림, 암흑은 빨려 들어감 …
+  function kill(o) {
+    if (!root) return;
+    const at = o.at, w = at.w || 80, h = at.h || 100, e = COL[o.elem] ? o.elem : 'phys', col = COL[e];
+    const el = o.el, A = (kf, ms) => el && el.animate && el.animate(kf, { duration: ms, easing: 'ease-out' });
+    if (e === 'fire') {
+      spray(at, 26, { dir: -Math.PI / 2, spread: .9, v: [60, 220], g: -120, drag: 1.4, life: [.6, 1.3], size: [3, 6], cols: ['#ffd36a', '#ff7a2a', '#ff4a1a'], type: 'glow', r: w * .4, ry: h * .35 });
+      spray(at, 14, { dir: Math.PI / 2, spread: 1.4, v: [10, 60], g: 60, drag: 1, life: [1, 1.8], size: [2, 4], cols: ['#5a5560', '#8a8490', '#3a3540'], type: 'shard', add: false, r: w * .4, ry: h * .3 });
+      A([{ filter: 'none' }, { filter: 'sepia(1) saturate(5) hue-rotate(-20deg) brightness(1.6)', offset: .3 }, { filter: 'brightness(.25) saturate(0)' }], 520);
+    } else if (e === 'cold') {
+      spray(at, 22, { v: [140, 340], g: 520, drag: 1, life: [.6, 1], size: [5, 10], cols: ['#e8fbff', '#9ee3ff', '#62cfff'], type: 'shard', r: w * .25, ry: h * .25 });
+      spray(at, 8, { v: [10, 40], g: -20, drag: 1, life: [.8, 1.2], size: [18, 30], cols: ['#bfeaff'], type: 'smoke', r: w * .3 });
+      A([{ filter: 'none' }, { filter: 'saturate(.2) hue-rotate(170deg) brightness(1.8)', offset: .35 }, { filter: 'brightness(2.4) saturate(0)' }], 420);
+    } else if (e === 'elec') {
+      spray(at, 20, { v: [220, 480], drag: 3, life: [.18, .4], size: [3, 5], cols: ['#ffffff', '#cdb4ff', '#a77bff'], type: 'streak', r: w * .2 });
+      spray(at, 10, { v: [20, 70], g: -60, drag: 1, life: [.6, 1], size: [10, 18], cols: ['#3a2e48'], type: 'smoke', add: false, r: w * .3 });
+      A([{ opacity: 1 }, { opacity: .3, offset: .15 }, { opacity: 1, offset: .3 }, { opacity: .2, offset: .45 }, { opacity: 1, offset: .6 }, { filter: 'brightness(.4)' }], 420);
+    } else if (e === 'dark') {
+      for (let i = 0; i < Math.round(16 * [.35, .7, 1][level]); i++) { const a = rnd(0, 6.283), r = rnd(w * .6, w * 1.1); add({ x: at.x + Math.cos(a) * r, y: at.y + Math.sin(a) * r * .8, vx: -Math.cos(a) * r * 2.2, vy: -Math.sin(a) * r * 1.8, ax: 0, ay: 0, drag: 2.5, life: .5, size: rnd(12, 22), col: '#7b2cff', type: 'smoke', add: true, grow: -.6 }); }
+      setTimeout(() => spray(at, 12, { v: [80, 200], drag: 2, life: [.4, .7], size: [14, 26], cols: ['#3b1066', '#7b2cff'], type: 'smoke', grow: .8 }), 380);
+      A([{ scale: '1', filter: 'none' }, { scale: '.86', filter: 'brightness(.5) saturate(1.6) hue-rotate(40deg)', offset: .6 }, { scale: '.8', filter: 'brightness(.2)' }], 520);
+    } else if (e === 'wind') {
+      for (let i = 0; i < Math.round(18 * [.35, .7, 1][level]); i++) { const a = rnd(0, 6.283); add({ x: at.x, y: at.y, vx: Math.cos(a) * 160 - Math.sin(a) * 140, vy: Math.sin(a) * 120 + Math.cos(a) * 140, ax: 0, ay: -40, drag: 1.5, life: rnd(.7, 1.1), size: rnd(4, 7), col: ['#e6fff0', '#8ff0b8', '#44e08a'][i % 3], type: 'leaf', add: false, rot: a, vr: 10 }); }
+      A([{ translate: '0 0', rotate: '0deg' }, { translate: '0 -14px', rotate: '8deg', offset: .5 }, { translate: '0 0', rotate: '0deg' }], 420);
+    } else if (e === 'holy') {
+      pillar(at, col[1]);
+      spray(at, 22, { dir: -Math.PI / 2, spread: .35, v: [60, 200], g: -60, drag: 1, life: [.8, 1.4], size: [2, 4], cols: ['#fffbe0', '#ffe08a', '#ffd04a'], type: 'glow', r: w * .4, ry: h * .3 });
+      A([{ filter: 'none' }, { filter: 'brightness(3) saturate(.4)', offset: .4 }, { filter: 'brightness(2)' }], 480);
+    } else {
+      spray({ x: at.x, y: at.floor ?? at.y }, 18, { dir: -Math.PI / 2, spread: 1.3, v: [80, 240], g: 520, drag: .8, life: [.6, 1], size: [3, 7], cols: ['#b8a888', '#8a7c66', '#d8c8a8'], type: 'shard', add: false, r: w * .3, ry: 4 });
+      spray({ x: at.x, y: at.floor ?? at.y }, 6, { v: [20, 60], g: -10, drag: 1, life: [.8, 1.2], size: [20, 34], cols: ['#a89880'], type: 'smoke', add: false, r: w * .35, ry: 6 });
+    }
+    ringFx(at, Math.min(w * .2, 40), Math.min(w * 1.3, 230), col[1], .5, 7);
+    if (level >= 1) light(at, col[1], .45);
+    if (o.last) finisher(at);
+  }
+  function pillar(at, c) {
+    const v = toVp(at), p = document.createElement('i'); p.className = 'fxp-ov fxp-pillar';
+    p.style.cssText = `left:${v.x}px;--c:${c};--w:${Math.max(60, (at.w || 80) * rootScale() * .8)}px`;
+    document.body.append(p); setTimeout(() => p.remove(), 800);
+  }
+  // 마지막 한 방: 0.5초 느려지고(입자·CSS 애니메이션 모두) 살짝 확대
+  function finisher(at) {
+    if (level < 1) return;
+    const until = performance.now() + 520; slowUntil = until;
+    const anims = (document.getAnimations ? document.getAnimations() : []).filter(a => a.playState === 'running');
+    anims.forEach(a => { try { a.playbackRate = .3; } catch {} });
+    setTimeout(() => anims.forEach(a => { try { a.playbackRate = 1; } catch {} }), 520);
+    if (level >= 2) for (const z of zoomEls()) {
+      if (!z || !z.animate) continue;
+      const r = z.getBoundingClientRect(), v = toVp(at), ox = ((v.x - r.left) / (r.width || 1) * 100).toFixed(1), oy = ((v.y - r.top) / (r.height || 1) * 100).toFixed(1);
+      const prev = z.style.transformOrigin; z.style.transformOrigin = `${ox}% ${oy}%`;
+      const an = z.animate([{ scale: '1' }, { scale: '1.06', offset: .35 }, { scale: '1.06', offset: .7 }, { scale: '1' }], { duration: 760, easing: 'cubic-bezier(.2,.8,.3,1)' });
+      an.onfinish = () => { z.style.transformOrigin = prev; };
+    }
+  }
+  // 컷인·스킬 때 배경이 살짝 패닝(높음만): 배경과 앞쪽이 다르게 움직여 깊이감
+  function pan(dir = 1) {
+    if (level < 2 || !stage || !stage.animate) return;
+    stage.animate([{ translate: '0 0', scale: '1' }, { translate: `${-1.6 * dir}% -.6%`, scale: '1.035', offset: .45 }, { translate: '0 0', scale: '1' }], { duration: 760, easing: 'cubic-bezier(.3,.7,.3,1)' });
+  }
+  // 위기(HP 30% 이하): 화면 가장자리가 붉게 맥박
+  function crisis(on) { crisisEl.classList.toggle('on', Boolean(on)); }
+  // HP 잔상 바: 줄어들면 흰 잔상이 늦게 따라온다
+  function ghost(track, ratio) {
+    if (!track) return; let g = track.querySelector(':scope > .fxp-ghost');
+    if (!g) { g = document.createElement('i'); g.className = 'fxp-ghost'; track.prepend(g); }
+    const r = Math.max(0, Math.min(1, Number(ratio))); if (!Number.isFinite(r)) return;
+    const prev = Number(g.dataset.r);
+    if (!Number.isFinite(prev) || r >= prev) { g.style.transition = 'none'; g.style.width = `${r * 100}%`; void g.offsetWidth; g.style.transition = ''; }
+    else g.style.width = `${r * 100}%`;
+    g.dataset.r = String(r);
+  }
+  // 네임드 오라: 카드·몬스터 뒤에 도는 마법진과 공전하는 룬 조각
+  function aura(el, on = true, floor = false) {
+    if (!el) return; let a = el.querySelector(':scope > .fxp-aura');
+    if (!on || level < 1) { a?.remove(); return; }
+    if (a) return;
+    a = document.createElement('i'); a.className = `fxp-aura${floor ? ' floor' : ''}`; a.setAttribute('aria-hidden', 'true');
+    a.innerHTML = '<svg viewBox="-50 -50 100 100"><circle r="46" class="o"/><circle r="38" class="i"/><path class="s" d="M0-38L33 19H-33Z M0 38L-33-19H33Z"/></svg>' + '<b></b>'.repeat(level >= 2 ? 6 : 3);
+    el.prepend(a);
+  }
+  return { init, setLevel, get level() { return level; }, hit, kill, bounce, squash, crisis, ghost, aura, pan, setEnv, clearDecals, finisher, impact };
+})();

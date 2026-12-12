@@ -1217,3 +1217,6 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 #settings-refresh{display:none}
 .app.pv #refresh-button{display:none!important}
 .app.pv #settings-refresh{display:block;justify-self:start;padding:6px 12px;border-radius:8px;border:1px solid #ffffff2e;background:#ffffff0f;color:inherit;font:inherit}
+
+/* 0.16.49 연출 강화: HP 잔상 바 자리 */
+.vital-bar{position:relative}.vital-fill{position:relative}

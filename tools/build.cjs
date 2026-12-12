@@ -47,7 +47,7 @@ for (const key of Object.keys(ordinary)) {
 }
 packMeta.monsters = { cat: 'core', label: '몬스터 그림' };
 let html = readSrc('src/ui/index.html');
-const css = read('src/ui/style.css').replaceAll('__HVS_STAGE_BG__', data('assets/generated/stage-cave.webp'));
+const css = (read('src/ui/style.css') + '\n' + read('src/ui/fxplus.css')).replaceAll('__HVS_STAGE_BG__', data('assets/generated/stage-cave.webp'));
 // ComfyUI로 만든 이펙트 이미지(검은 배경 → 화면에서 screen 합성)를 UI 스크립트에 넣는다
 const fx = {};
 for (const name of ['explosion','hitspark','slash','fireball','magiccircle','dust']) {
@@ -84,7 +84,7 @@ for (const m of mapIds) {
   if (fs.existsSync(path.join(root, mus))) body.bgm = `data:audio/ogg;base64,${fs.readFileSync(path.join(root, mus)).toString('base64')}`;
   packs[`map-${m}`] = body; packMeta[`map-${m}`] = { cat: 'map', label: mapLabels[m]?.label || m };
 }
-const js = readSrc('src/ui/app.js').replace('__HVS_STAGES__', JSON.stringify(stages)).replace('__HVS_BGM__', JSON.stringify(bgm)).replace('__HVS_FX__', JSON.stringify(fx)).replace('__HVS_SOUNDS__', JSON.stringify(sounds));
+const js = readSrc('src/ui/app.js').replace('/*@FXPLUS@*/', () => read('src/ui/fxplus.js')).replace('__HVS_STAGES__', JSON.stringify(stages)).replace('__HVS_BGM__', JSON.stringify(bgm)).replace('__HVS_FX__', JSON.stringify(fx)).replace('__HVS_SOUNDS__', JSON.stringify(sounds));
 const portrait = data('assets/placeholders/monster-portrait-pixel-tall.svg');
 const silhouette = data('assets/placeholders/monster-shadow-walk-2f.svg');
 html = html.replace('<link rel="stylesheet" href="style.css">', `<style>\n${css}\n</style>`)
