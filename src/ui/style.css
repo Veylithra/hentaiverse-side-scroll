@@ -996,9 +996,9 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 }
 #actions #jpx-main.mode-auto { --signal: #75ebbf; --tint: #13765770 }
 #actions #jpx-main.jpx-stop { --signal: #ff9187; --tint: #b031335e }
-#actions #jpx-main.pressed {
-  box-shadow: inset 0 0 24px var(--tint), 0 0 14px var(--tint);
-  filter: brightness(1.24);
+#actions #jpx-main.pressed::before {
+  background: #ffffff21;
+  border-color: var(--signal);
 }
 #actions .mode-mark {
   display: flex;

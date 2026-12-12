@@ -425,31 +425,7 @@ function applyState(state) {
     $('#hero-scale').value = Math.round(hs * 100); setText($('#hero-scale-text'), `${Math.round(hs * 100)}%`);
     setText($('#monster-scale-mini'), `${Math.round(ms * 100)}%`); setText($('#hero-scale-mini'), `${Math.round(hs * 100)}%`);
   }
-  // 큰 JPX 버튼: 수동/자동과 네트워크 지연(ms)
-  const jpx = state.jpx;
-  const jb = $('#jpx-main');
-  // 진짜 JPX 글자가 이 버튼 위에 투명하게 겹쳐 있어서, 이 버튼을 누르면 실제로 JPX가 눌린다
-  const panelOpen = state.jpxPanel?.view === 'full';
-  updateActions(jpx, state.jpxPanel);
-  jb.hidden = !jpx; $('#jpx-panel').hidden = !state.jpxPanel;
-  setText($('#jpx-panel span'), panelOpen ? 'JPX 창 닫기' : 'JPX 창');
-  reportJpxRect();
-  if (jpx) {
-    const mode = /AUTO/.test(jpx.mode) ? 'AUTO' : /MANUAL/.test(jpx.mode) ? 'MANUAL' : 'JPX';
-    setText($('#jpx-mode'), mode);
-    setText($('#jpx-delay'), jpx.delay ? `${jpx.delay}ms` : '—');
-    jb.classList.toggle('mode-auto', mode === 'AUTO');
-    jb.classList.toggle('mode-manual', mode === 'MANUAL');
-    // 0.16.16: JPX가 멈춰 있으면(예: 스피릿 엘릭서를 못 써서) 버튼을 빨갛게 하고 이유를 띄운다
-    const stop = String(jpx.stop || '').trim();
-    jb.classList.toggle('jpx-stop', !!stop);
-    if (stop) {
-      const why = stop.replace(/^Can'?t use\s+(.+)$/i, '$1 사용 불가').replace(/^Can'?t\s+(.+)$/i, '$1 불가').replace(/^Out of\s+(.+)$/i, '$1 부족')
-        .replace(/^No\s+(.+)$/i, '$1 없음').replace(/^Waiting(?: for)?\s*(.*)$/i, (m, x) => x ? `${x} 기다리는 중` : '기다리는 중').replace(/^Paused$/i, '일시정지');
-      setText($('#jpx-delay'), `멈춤 · ${why}`);
-      jb.title = `JPX 멈춤: ${stop}`;
-    } else jb.title = 'JPX 수동/자동 전환';
-  }
+  renderJpx(state);
   soundEnabled = state.soundEnabled !== false;
   hitVoiceOn = state.hitVoice !== false; heroStyleNow = state.player?.style || heroStyleNow;
   { const hv = $('#hit-voice'); if (hv && hv.checked !== hitVoiceOn) hv.checked = hitVoiceOn; }
@@ -817,6 +793,7 @@ setInterval(() => {
 // ── 효과음 (전투 화면에서 직접 재생). 브라우저는 사용자가 화면을 한 번 눌러야 소리를 허용한다. ──
 let audio, noiseBuf, soundEnabled = true;
 const lastSfx = new Map();
+let audioWarmQueued = false;
 function unlockAudio(event) {
   // Keep the hint under the finger until click so a slot below cannot receive the tap.
   if (event?.target?.id === 'sound-hint' && event.type !== 'click') return;
@@ -825,8 +802,14 @@ function unlockAudio(event) {
   if (!audio || audio.state === 'closed') audio = new Ctx();
   if (audio.state === 'suspended') audio.resume().then(updateSoundHint).catch(() => {});
   updateSoundHint();
-  warmPack();
-  prepareReverb();
+  if (event === 'relay') {
+    // Keep browser audio activation on the gesture. Decode after button feedback.
+    if (!audioWarmQueued) {
+      audioWarmQueued = true;
+      const idle = window.requestIdleCallback || (fn => setTimeout(fn, 32));
+      idle(() => { audioWarmQueued = false; warmPack(); prepareReverb(); }, {timeout:150});
+    }
+  } else { warmPack(); prepareReverb(); }
 }
 setTimeout(warmSounds, 400); // 화면이 열리면 쉬는 시간에 효과음 데이터를 하나씩 만든다
 function updateSoundHint() {
@@ -1075,7 +1058,7 @@ function sound(name) {
 function warmSounds() {
   if (!recipes) buildBank();
   if (!bank) bank = {};
-  const left = Object.keys(recipes).filter(k => !pcm[k]);
+  const left = Object.keys(recipes).filter(k => !pcm[k] && !packFile(k));
   if (!left.length) return;
   const idle = window.requestIdleCallback || (fn => setTimeout(fn, 120));
   idle(() => { pcm[left[0]] = recipes[left[0]](); warmSounds(); }, { timeout: 3000 });
@@ -1345,6 +1328,34 @@ document.querySelectorAll('.act[data-cmd]').forEach(button => button.addEventLis
 // JPX가 없을 때만 우리 버튼 클릭을 쓴다(있으면 진짜 JPX 글자가 위에 겹쳐 직접 눌린다)
 $('#jpx-main').addEventListener('click', () => parent.postMessage({ type:'hv-side-scroll:jpx-toggle' }, '*'));
 let lastJpxRect = '';
+function renderJpx(state) {
+  // 큰 JPX 버튼: 수동/자동과 네트워크 지연(ms)
+  const jpx = state.jpx;
+  const jb = $('#jpx-main');
+  // 진짜 JPX 글자가 이 버튼 위에 투명하게 겹쳐 있어서, 이 버튼을 누르면 실제로 JPX가 눌린다
+  const panelOpen = state.jpxPanel?.view === 'full';
+  updateActions(jpx, state.jpxPanel);
+  jb.hidden = !jpx; $('#jpx-panel').hidden = !state.jpxPanel;
+  setText($('#jpx-panel span'), panelOpen ? 'JPX 창 닫기' : 'JPX 창');
+  reportJpxRect();
+  if (jpx) {
+    const mode = /AUTO/.test(jpx.mode) ? 'AUTO' : /MANUAL/.test(jpx.mode) ? 'MANUAL' : 'JPX';
+    setText($('#jpx-mode'), mode);
+    setText($('#jpx-delay'), jpx.delay ? `${jpx.delay}ms` : '—');
+    jb.classList.toggle('mode-auto', mode === 'AUTO');
+    jb.classList.toggle('mode-manual', mode === 'MANUAL');
+    // 0.16.16: JPX가 멈춰 있으면(예: 스피릿 엘릭서를 못 써서) 버튼을 빨갛게 하고 이유를 띄운다
+    const stop = String(jpx.stop || '').trim();
+    jb.classList.toggle('jpx-stop', !!stop);
+    if (stop) {
+      const why = stop.replace(/^Can'?t use\s+(.+)$/i, '$1 사용 불가').replace(/^Can'?t\s+(.+)$/i, '$1 불가').replace(/^Out of\s+(.+)$/i, '$1 부족')
+        .replace(/^No\s+(.+)$/i, '$1 없음').replace(/^Waiting(?: for)?\s*(.*)$/i, (m, x) => x ? `${x} 기다리는 중` : '기다리는 중').replace(/^Paused$/i, '일시정지');
+      setText($('#jpx-delay'), `멈춤 · ${why}`);
+      jb.title = `JPX 멈춤: ${stop}`;
+    } else jb.title = 'JPX 수동/자동 전환';
+  }
+}
+let pressTimer;
 function reportJpxRect() {
   const jb = $('#jpx-main');
   if (jb.hidden || actionDock.hidden) return;
@@ -1436,8 +1447,15 @@ window.addEventListener('message', event => {
   if (type === 'hv-side-scroll:pack' && typeof event.data.name === 'string') onPack(event.data.name, event.data.data);
   if (type === 'hv-side-scroll:state') applyState(event.data);
   if (type === 'hv-side-scroll:sfx') playSfx(String(event.data.name), event.data);
-  if (type === 'hv-side-scroll:jpx-press') { restart($('#jpx-main'), 'pressed', 220); unlockAudio(); }
-  if (type === 'hv-side-scroll:gesture') unlockAudio();
+  if (type === 'hv-side-scroll:jpx-status') {
+    renderJpx(event.data);
+  }
+  if (type === 'hv-side-scroll:jpx-press') {
+    clearTimeout(pressTimer);
+    modeButton.classList.add('pressed');
+    pressTimer=setTimeout(()=>modeButton.classList.remove('pressed'),130);
+  }
+  if (type === 'hv-side-scroll:gesture' && audio?.state !== 'running') unlockAudio('relay');
   if (type === 'hv-side-scroll:events' && Array.isArray(event.data.events)) event.data.events.forEach(onEvent);
 });
 parent.postMessage({ type:'hv-side-scroll:ready' }, '*');
