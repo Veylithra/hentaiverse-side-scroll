@@ -1364,7 +1364,7 @@ enemiesEl.addEventListener('click', event => {
   if (id && !el.classList.contains('dead')) parent.postMessage({ type:'hv-side-scroll:target', id }, '*');
 });
 $('#sound-toggle').addEventListener('click', () => parent.postMessage({ type:'hv-side-scroll:sound-toggle' }, '*'));
-$('#close-button').addEventListener('click', () => parent.postMessage({ type:'hv-side-scroll-test:close' }, '*'));
+$('#close-button').addEventListener('click', () => { leaveMusic(); parent.postMessage({ type:'hv-side-scroll-test:close' }, '*'); });
 // 결과창 버튼은 핸버스의 원래 '계속' 버튼을 눌러 다음 라운드나 메인으로 넘어간다
 // ── 내 목소리 파일: 부모 페이지(핸버스 쪽 저장소)에 보관하고, 받아서 재생한다 ──
 const voiceRaw = { light: [], heavy: [], potion: [] }, voiceBuf = { light: [], heavy: [], potion: [] };
@@ -1397,13 +1397,13 @@ async function playVoice(group, force = false) {
 }
 
 // 원래 결과창: 횡스크롤을 잠시 닫고 핸버스 원래 화면(획득 아이템·경험치 등)을 보여 준다. 결과 문구를 눌러도 된다.
-const showNative = () => { result.hidden = true; resultDismissedFor = lastCompletion; parent.postMessage({ type:'hv-side-scroll:show-native' }, '*'); };
+const showNative = () => { leaveMusic(); result.hidden = true; resultDismissedFor = lastCompletion; parent.postMessage({ type:'hv-side-scroll:show-native' }, '*'); };
 $('#result-native').addEventListener('click', showNative);
 $('#result-text').addEventListener('click', showNative);
 $('#result-close').addEventListener('click', () => { result.hidden = true; resultDismissedFor = lastCompletion; parent.postMessage({ type:'hv-side-scroll:continue' }, '*'); });
 $('#result').addEventListener('click', e => { if (e.target === result) showNative(); });  // 결과창 바깥(어두운 부분)을 눌러도 원래 결과창
 document.addEventListener('keydown', event => { if (!result.hidden && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); $('#result-close').click(); } });
-document.addEventListener('keydown', event => { if (event.key === 'Escape') parent.postMessage({ type:'hv-side-scroll-test:close' }, '*'); });
+document.addEventListener('keydown', event => { if (event.key === 'Escape') { leaveMusic(); parent.postMessage({ type:'hv-side-scroll-test:close' }, '*'); } });
 // 0.16.42: 횡스크롤 화면이 키보드를 가져가도 JPX·jpx-plus 같은 핸버스 쪽 단축키(m 등)가 먹도록 키 입력을 핸버스 페이지로 넘긴다
 for (const kind of ['keydown', 'keypress', 'keyup']) window.addEventListener(kind, event => {
   if (event.defaultPrevented || event.key === 'Escape' || event.isComposing) return;
@@ -2033,31 +2033,74 @@ async function bgmBuffer(id) {
   if (!bgmBufs.has(id)) bgmBufs.set(id, fetch(BGM[id]).then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b)).catch(() => null));
   return bgmBufs.get(id);
 }
+// Keep the active loop and any fading loop under the same lifecycle.
+const musicSources = new Set();
+let musicDeparted = false, musicRequest = 0, loadingMap = '', resumePoint = null;
+const canPlayMusic = () => !document.hidden && !musicDeparted && soundEnabled && bgmVol > 0 && audio?.state === 'running';
+function disconnectMusic(node) {
+  musicSources.delete(node);
+  node.src.disconnect();
+  node.g.disconnect();
+}
 function stopBgm(fade = .8) {
-  if (!bgmNode || !audio) { bgmNode = null; bgmMap = ''; return; }
-  const n = bgmNode, t = audio.currentTime; bgmNode = null; bgmMap = '';
-  try { n.g.gain.cancelScheduledValues(t); n.g.gain.setValueAtTime(n.g.gain.value, t); n.g.gain.linearRampToValueAtTime(0, t + fade); n.src.stop(t + fade + .05); } catch {}
+  musicRequest++; loadingMap = '';
+  const node = bgmNode;
+  bgmNode = null; bgmMap = '';
+  if (!node) return;
+  const t = audio.currentTime;
+  node.g.gain.cancelScheduledValues(t);
+  node.g.gain.setValueAtTime(node.g.gain.value, t);
+  node.g.gain.linearRampToValueAtTime(0, t + fade);
+  node.src.stop(t + fade + .05);
+}
+function pauseMusic() {
+  if (bgmNode && audio) {
+    resumePoint = { id:bgmMap, offset:(audio.currentTime - bgmNode.start) % bgmNode.src.buffer.duration };
+  }
+  musicRequest++; loadingMap = ''; bgmNode = null; bgmMap = '';
+  for (const node of musicSources) {
+    try { node.src.stop(); } catch {}
+    disconnectMusic(node);
+  }
 }
 async function playBgm() {
-  if (!audio || audio.state !== 'running') return;
   const want = mapId || 'cave';
-  if (!soundEnabled || bgmVol <= 0 || !BGM[want]) { stopBgm(); return; }
-  if (bgmNode && bgmMap === want) { bgmNode.g.gain.setTargetAtTime(bgmLevel(), audio.currentTime, .15); return; }
-  bgmMap = want;
+  if (!canPlayMusic() || !BGM[want]) {
+    if (bgmNode || loadingMap) stopBgm();
+    return;
+  }
+  if (bgmNode && bgmMap === want) {
+    if (loadingMap) { musicRequest++; loadingMap = ''; }
+    return;
+  }
+  if (loadingMap === want) return;
+  const request = ++musicRequest;
+  loadingMap = want;
   const buf = await bgmBuffer(want);
-  if (!buf || bgmMap !== want || mapId !== want) return;
-  stopBgm(1.2); bgmMap = want;
+  if (request !== musicRequest) return;
+  loadingMap = '';
+  if (!buf || !canPlayMusic() || mapId !== want) return;
+  stopBgm(1.2);
   const src = audio.createBufferSource(), g = audio.createGain(), t = audio.currentTime;
+  const offset = resumePoint?.id === want ? Math.max(0, resumePoint.offset) : 0;
+  resumePoint = null;
   src.buffer = buf; src.loop = true;
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(bgmLevel(), t + 1.5);
-  src.connect(g); g.connect(audio.destination); src.start(t);
-  bgmNode = { src, g };
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(bgmLevel(), t + (offset ? .12 : 1.5));
+  const node = {src,g,start:t-offset};
+  src.onended = () => disconnectMusic(node);
+  src.connect(g); g.connect(audio.destination); src.start(t,offset);
+  musicSources.add(node); bgmNode = node; bgmMap = want;
 }
-// 소리를 켜거나(화면 첫 터치) 소리 버튼을 누르면 배경음악도 따라간다
+document.addEventListener('visibilitychange', () => document.hidden ? pauseMusic() : playBgm());
+function leaveMusic() { musicDeparted = true; pauseMusic(); }
+addEventListener('pagehide', leaveMusic);
+addEventListener('pageshow', () => { musicDeparted = false; playBgm(); });
+document.addEventListener('freeze', pauseMusic);
+document.addEventListener('resume', playBgm);
 setInterval(() => {
-  if (!audio || audio.state !== 'running') return;
-  if (!soundEnabled || bgmVol <= 0) { if (bgmNode) stopBgm(); return; }
-  if (!bgmNode || bgmMap !== (mapId || 'cave')) playBgm();
+  if (!canPlayMusic()) {
+    if (bgmNode || loadingMap) stopBgm();
+  } else if (!bgmNode || bgmMap !== mapId) playBgm();
 }, 700);
 (function mapControls() {
   const r = $('#bgm-vol');
