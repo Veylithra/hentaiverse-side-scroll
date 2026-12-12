@@ -366,7 +366,7 @@ function damageAt(el, amount, critical, kind, pos) {
   const generation = dmgQueue;
   const show = () => {
     if (generation !== dmgQueue || !el.isConnected) return;
-    const box = pos || FXP.hitBox(el, [el]);
+    const box = pos || FXP.hitBox(el, combatActors());
     const x = box.x;
     const y = Math.max(18, box.y - (kind === 'taken' && app.classList.contains('pv') ? -.05 : .39) * box.h - (critical ? 22 : 10));
     const d = spawn(`dmg-float${critical ? ' is-crit' : ''}${kind === 'taken' ? ' is-taken' : ''}`, '', x, y, 1050);
@@ -542,25 +542,7 @@ const ELEM_COLOR = { phys:['#fff6d8','#ffd36a'], fire:['#fff1a8','#ff6a2a'], col
 const ELEM_FX = { phys:'slash', fire:'fire', cold:'cold', elec:'elec', wind:'wind', holy:'holy', dark:'dark' };
 const lowFx = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // app 좌표(디자인 px)로 요소의 가운데
-function fxSprite(name, at, size, { rot = 0, dur = 520, cls = '', hue = 0 } = {}) {
-  const src = FX[name]; if (!src) return null;
-  const im = document.createElement('img'); im.src = src; im.alt = ''; im.className = `fxs ${cls}`;
-  im.style.cssText = `left:${at.x}px;top:${at.y}px;width:${size}px;height:${size}px;--r:${rot}deg;animation-duration:${dur}ms;${hue ? `filter:hue-rotate(${hue}deg)` : ''}`;
-  fxLayer.append(im); setTimeout(() => im.remove(), dur + 40); return im;
-}
-function sparks(at, n, colors, { speed = 160, size = 7, life = 520, gravity = 0, shard = false } = {}) {
-  if (lowFx()) n = Math.ceil(n / 3);
-  // 한꺼번에 너무 많으면(광역·연타) 새 불꽃을 줄인다: 휴대폰에서 DOM 조각이 쌓여 느려지지 않게
-  const count = fxLayer.childElementCount; if (count > 160) return; if (count > 90) n = Math.ceil(n / 2);
-  for (let i = 0; i < n; i++) {
-    const p = document.createElement('i'); p.className = shard ? 'shard' : 'spark';
-    const a = Math.random() * Math.PI * 2, v = speed * (.45 + Math.random() * .75);
-    const dx = Math.cos(a) * v, dy = Math.sin(a) * v + gravity;
-    const sz = size * (.5 + Math.random());
-    p.style.cssText = `left:${at.x}px;top:${at.y}px;width:${shard ? sz * 1.6 : sz}px;height:${shard ? sz * 2.2 : sz}px;--dx:${dx}px;--dy:${dy}px;--rot:${(Math.random() * 720 - 360) | 0}deg;--c1:${colors[0]};--c2:${colors[1]};animation-duration:${life * (.7 + Math.random() * .5)}ms`;
-    fxLayer.append(p); setTimeout(() => p.remove(), life * 1.25);
-  }
-}
+const { sparks, sprite: fxSprite } = FXP;
 function ring(at, size, color, dur = 420) {
   return FXP.ring(at, size * .1, size * .5, color, dur / 1000, 3);
 }
@@ -611,9 +593,7 @@ function hitFx(el, event, c) {
 function castFx(element) {
   const c = FXP.hitBox(heroArt, combatActors()), col = ELEM_COLOR[element] || ELEM_COLOR.phys;
   if (!FXP.detail('cast', c)) return;
-  const mc = document.createElement('i'); mc.className = 'circle';
-  mc.style.cssText = `left:${c.x}px;top:${c.y + c.h * .38}px;width:${c.w * 1.8}px;height:${c.w * .7}px;--c:${col[1]}`;
-  fxLayer.append(mc); setTimeout(() => mc.remove(), 900);
+  FXP.castRing(c,col[1]);
   sparks({ x: c.x, y: c.y + c.h * .3 }, 12, col, { speed: 90, size: 5, life: 800, gravity: -160 });
 }
 function healFx() {
@@ -1260,6 +1240,7 @@ document.querySelectorAll('.opt-step').forEach(box => box.addEventListener('clic
 }));
 $('#settings-button').addEventListener('click', () => {
   const panel = $('#settings-panel'); panel.hidden = !panel.hidden;
+  if (!panel.hidden) setDeco(false);
   $('#settings-button').setAttribute('aria-expanded', String(!panel.hidden));
 });
 for (const [id, key] of [['monster-scale', 'monsterScale'], ['hero-scale', 'heroScale']]) {
@@ -1500,7 +1481,7 @@ setInterval(updateMinimap, 200);
 
 // ── 그래픽 성능/품질: 기본은 품질, 성능은 가벼움 ──
 // 연출 강화 모듈(fxplus.js, 카드배틀과 같은 파일). 무대(stage) 좌표로 그린다. 배경 굴절·패닝은 HUD까지 흔들려서 횡스크롤에서는 끈다
-FXP.init({ root: stage, local: el => { const b = el.getBoundingClientRect(), h = stage.getBoundingClientRect(); return { x: b.left - h.left + b.width / 2, y: b.top - h.top + b.height / 2, w: b.width, h: b.height }; },
+FXP.init({ root: stage, host: fxLayer, art: FX,
   ambientHost: stage.querySelector('.backdrop') || stage, decalAfter: stage.querySelector('.floor'), zoomEls: () => [enemiesEl, hero] });
 let qualityMode = '';
 function applyQuality(q) {
@@ -1645,10 +1626,10 @@ actionDock.addEventListener('keydown', e => {
   }
 });
 // An invisible native click target must not cover the settings or result dialog.
-const covers = [$('#settings-panel'), $('#result'), $('#deco')].filter(Boolean);
+const covers = [$('#settings-panel'), $('#result')].filter(Boolean);
 let dockCovered;
 function updateDockCover() {
-  const covered = covers.some(p => !p.hidden);
+  const covered = app.classList.contains('deco-open') || covers.some(p => !p.hidden);
   if (covered === dockCovered) return;
   dockCovered = covered;
   actionDock.hidden = covered;
@@ -2194,20 +2175,29 @@ function applyPortrait() {
     app.classList.toggle('ml', ml); fitUi();
     const mapBox = $('#map-opts'), pvMap = $('#pv-map'), opts = document.querySelector('.hero-opts');
     if (mapBox && pvMap && opts) { if (ml) pvMap.append(mapBox); else if (!matchMedia('(max-aspect-ratio:1/1)').matches) opts.append(mapBox); }
-    if (!ml) app.classList.remove('deco-open');
+    if (!ml) setDeco(false);
     sizeCache = null; if (typeof relayoutMonsters === 'function') relayoutMonsters();
     lastJpxRect = ''; requestAnimationFrame(reportJpxRect);
   }
   const on = matchMedia('(max-aspect-ratio:1/1)').matches;
   if (on !== pvOn) {
     pvOn = on; app.classList.toggle('pv', on); pvMove(on);
-    if (!on) { app.classList.remove('deco-open'); for (const k of ['--pv-mid','--pvz','--pv-top','--pv-top-d','--pv-h','--pv-rh','--pv-auto','--pv-btn','--pv-ctl']) app.style.removeProperty(k); $('#stage')?.style.removeProperty('--floor'); fitMapFloor(); }
+    if (!on) { setDeco(false); for (const k of ['--pv-mid','--pvz','--pv-top','--pv-top-d','--pv-h','--pv-rh','--pv-auto','--pv-btn','--pv-ctl']) app.style.removeProperty(k); $('#stage')?.style.removeProperty('--floor'); fitMapFloor(); }
     if (typeof relayoutMonsters === 'function') { sizeCache = null; relayoutMonsters(); }
   }
   if (on) layoutPortrait(); else fitRoster();
 }
 addEventListener('resize', applyPortrait); applyPortrait(); setTimeout(applyPortrait, 300);
-$('#deco-button')?.addEventListener('click', () => { const open = !app.classList.contains('deco-open'); app.classList.toggle('deco-open', open); $('#deco-button').setAttribute('aria-expanded', String(open)); });
+function setDeco(open) {
+  if (open && !$('#settings-panel').hidden) {
+    $('#settings-panel').hidden = true;
+    $('#settings-button').setAttribute('aria-expanded', 'false');
+  }
+  app.classList.toggle('deco-open', open);
+  $('#deco-button').setAttribute('aria-expanded', String(open));
+  updateDockCover();
+}
+$('#deco-button').addEventListener('click', () => setDeco(!app.classList.contains('deco-open')));
 // 몬스터 수가 바뀌면(라운드마다) 세로 배치를 다시 계산
 new MutationObserver(() => { if (pvOn) layoutPortrait(); else fitRoster(); }).observe($('#roster'), { childList: true });
 // 0.16.35: 콤보 글자는 몬스터 카드 줄 아래(세로 화면은 전투 칸 위쪽)에 — 카드와 겹치지 않게

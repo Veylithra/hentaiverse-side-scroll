@@ -1,9 +1,9 @@
 // ══════════ 연출 강화 모듈 FXP (카드배틀·횡스크롤 공용, 같은 파일) ══════════
 // 원본 그림은 건드리지 않고 위에 겹치는 방식. 이미지 파일 없이 캔버스·CSS로 그려 추가 다운로드가 없다.
 // 강도 level: 0 낮음(가독성 연출만) · 1 보통 · 2 높음(굴절·배경 깊이·환경 입자 많이)
-// 쓰는 쪽(host)이 init({root, local, ambientHost, zoomEls}) 후 hit/kill/... 를 부른다.
+// 쓰는 쪽(host)이 init({root, ambientHost, zoomEls}) 후 hit/kill/... 를 부른다.
 const FXP = (() => {
-  let level = 2, root = null, local = null, ambientHost = null, zoomEls = () => [];
+  let level = 2, root = null, ambientHost = null, zoomEls = () => [];
   const reduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
   const COL = { phys:['#fff3d0','#ffc861'], fire:['#ffe08a','#ff5a1f'], cold:['#e8fbff','#62cfff'], elec:['#f3e6ff','#a77bff'], wind:['#e6fff0','#44e08a'], holy:['#fffbe0','#ffd04a'], dark:['#ead2ff','#7b2cff'], blood:['#ffd6d6','#ff3048'] };
   const ENV = {
@@ -21,10 +21,146 @@ const FXP = (() => {
   const glowCache = new Map();
   function glow(c) {
     let g = glowCache.get(c); if (g) return g;
-    g = document.createElement('canvas'); g.width = g.height = 32; const x = g.getContext('2d');
+    g = document.createElement('canvas'); g.width = g.height = 32; const x = g.getContext('2d', {willReadFrequently:true});
     const r = x.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, c); r.addColorStop(.35, c); r.addColorStop(1, 'rgba(0,0,0,0)');
     x.fillStyle = r; x.fillRect(0, 0, 32, 32); glowCache.set(c, g); return g;
   }
+  // Pool decoded sprites per artwork. No timer or per-frame style writes for each spark.
+  const spriteBins = new Map(), activeSprites = new Set();
+  let host, art;
+  function acquire(name) {
+    const bin = spriteBins.get(name);
+    if (bin?.length) return bin.pop();
+    const src = art?.[name];
+    if (!src) return null;
+    const img = document.createElement('img');
+    img.alt = ''; img.src = src; img.fxKey = name;
+    return img;
+  }
+  function recycle(img) {
+    img.remove();
+    activeSprites.delete(img);
+    const bin = spriteBins.get(img.fxKey);
+    if (bin && bin.length < 8) bin.push(img);
+  }
+  function initArt(o) {
+    host = o.host; art = o.art;
+    if (!art) return;
+    const queue = ['slash','cross','spark','crit','fire','cold','elec','wind','holy','dark','heal','shatter'];
+    for (const key of queue) spriteBins.set(key, []);
+    const idle = fn => window.requestIdleCallback ? window.requestIdleCallback(fn) : setTimeout(fn, 60);
+    function prepare() {
+      const key = queue.shift(), bin = spriteBins.get(key);
+      if (!bin.length) {
+        const img = acquire(key);
+        if (img) {
+          bin.push(img);
+          if (img.decode) img.decode().catch(() => {});
+        }
+      }
+      if (queue.length) idle(prepare);
+    }
+    idle(prepare);
+  }
+  function sprite(name, at, size, { rot = 0, dur = 520, cls = '', hue = 0 } = {}) {
+    const img = acquire(name);
+    if (!img) return null;
+    img.className = 'fxs ' + cls;
+    img.style.cssText = `left:${at.x}px;top:${at.y}px;width:${size}px;height:${size}px;--r:${rot}deg;animation-duration:${dur}ms;${hue ? 'filter:hue-rotate('+hue+'deg)' : ''}`;
+    img.fxUntil = performance.now() + dur + 40;
+    activeSprites.add(img);
+    host.append(img);
+    kick();
+    return img;
+  }
+  // A small cached texture replaces each gradient, shadow and compositing layer.
+  const textures = new Map(), sparksLive = [], spares = [];
+  // Keep the same 4-degree rays and glow. Rasterize each colour once at a
+  // fixed size so animated scaling does not repaint a conic gradient.
+  function castRing(at, color) {
+    const key = 'circle' + color;
+    if (!spriteBins.has(key)) spriteBins.set(key, []);
+    let circle = spriteBins.get(key).pop();
+    if (!circle) {
+      circle = document.createElement('canvas');
+      circle.className = 'circle'; circle.fxKey = key;
+      circle.width = 448; circle.height = 228;
+      const c = circle.getContext('2d', {willReadFrequently:true});
+      c.translate(224,114);
+      c.beginPath(); c.ellipse(0,0,180,70,0,0,Math.PI*2);
+      c.strokeStyle = color; c.lineWidth = 2;
+      c.shadowColor = color; c.shadowBlur = 22;
+      c.stroke(); c.stroke(); c.stroke();
+      c.shadowBlur = 0; c.clip();
+      c.fillStyle = color; c.globalAlpha = .45;
+      for (let degree=-90;degree<270;degree+=22) {
+        c.beginPath(); c.moveTo(0,0);
+        c.arc(0,0,182,degree*Math.PI/180,(degree+4)*Math.PI/180);
+        c.fill();
+      }
+    }
+    circle.style.cssText = `left:${at.x}px;top:${at.y+at.h*.38}px;width:${at.w*2.24}px;height:${at.w*1.14}px`;
+    circle.fxUntil = performance.now()+920;
+    activeSprites.add(circle);
+    host.append(circle);
+    kick();
+  }
+
+  function texture(colors, shard) {
+    const key = colors[0] + colors[1] + shard;
+    if (textures.has(key)) return textures.get(key);
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 64;
+    const c = cv.getContext('2d', {willReadFrequently:true});
+    if (shard) {
+      const grad = c.createLinearGradient(16,10,48,54);
+      grad.addColorStop(0,colors[0]); grad.addColorStop(1,colors[1]);
+      c.fillStyle = grad; c.beginPath(); c.moveTo(32,10); c.lineTo(48,28);
+      c.lineTo(38,54); c.lineTo(16,41); c.closePath(); c.fill();
+    } else {
+      const grad = c.createRadialGradient(32,32,0,32,32,32);
+      grad.addColorStop(0,colors[0]); grad.addColorStop(.15,colors[0]);
+      grad.addColorStop(.26,colors[1]); grad.addColorStop(.34,colors[1]+'70');
+      grad.addColorStop(1,colors[1]+'00');
+      c.fillStyle = grad; c.fillRect(0,0,64,64);
+    }
+    textures.set(key,cv); return cv;
+  }
+  function sparks(at,n,colors,{speed=160,size=7,life=520,gravity=0,shard=false}={}) {
+    if (reduced()) n = Math.ceil(n/3);
+    const busy = sparksLive.length + host.childElementCount;
+    if (busy > 160) return;
+    if (busy > 90) n = Math.ceil(n/2);
+    const image = texture(colors,shard), start = performance.now();
+    for (let i=0;i<n;i++) {
+      const p = spares.pop() || {}, angle = rnd(0,Math.PI*2), v = speed*rnd(.45,1.2);
+      p.x = at.x; p.y = at.y; p.dx = Math.cos(angle)*v; p.dy = Math.sin(angle)*v + gravity;
+      p.start = start; p.life = life*rnd(.7,1.2); p.image = image;
+      p.size = size*rnd(.5,1.5)*(shard ? 3.2 : 4);
+      p.turn = shard ? rnd(-6.28,6.28) : 0;
+      sparksLive.push(p);
+    }
+    kick();
+  }
+  function drawSparks(now) {
+    for (let i=sparksLive.length-1;i>=0;i--) {
+      const p=sparksLive[i], t=Math.max(0,(now-p.start)/p.life);
+      if (t>=1) {
+        const tail=sparksLive.pop();
+        if (i<sparksLive.length) sparksLive[i]=tail;
+        spares.push(p); continue;
+      }
+      const alpha=(1-t)**4, f=1-alpha, w=p.size*(1-.7*f);
+      const x=p.x+p.dx*f, y=p.y+p.dy*f;
+      bctx.globalAlpha=alpha;
+      if (p.turn) {
+        bctx.save(); bctx.translate(x,y); bctx.rotate(f*p.turn);
+        bctx.drawImage(p.image,-w/2,-w/2,w,w); bctx.restore();
+      } else bctx.drawImage(p.image,x-w/2,y-w/2,w,w);
+    }
+    bctx.globalAlpha=1;
+  }
+
   function mkCanvas(cls) { const c = document.createElement('canvas'); c.className = `fxp-cv ${cls}`; c.setAttribute('aria-hidden', 'true'); return c; }
   function rootScale() { const r = root.getBoundingClientRect(); return r.width / (root.offsetWidth || 1) || 1; }
   function sizeCanvases() {
@@ -36,10 +172,17 @@ const FXP = (() => {
     const aw = Math.round(innerWidth * ak), ah = Math.round(innerHeight * ak);
     if (amb.width !== aw || amb.height !== ah) { amb.width = aw; amb.height = ah; }
   }
-  const toVp = p => { const r = root.getBoundingClientRect(), s = r.width / (root.offsetWidth || 1); return { x: r.left + p.x * s, y: r.top + p.y * s }; };
+  function viewport() {
+    const r = root.getBoundingClientRect();
+    return { left:r.left, top:r.top, scale:r.width / (root.offsetWidth || 1) || 1 };
+  }
+  function toVp(p) {
+    const v = hitView || viewport();
+    return { x:v.left+p.x*v.scale, y:v.top+p.y*v.scale };
+  }
   // Full-screen white flashes and inversion remain disabled; light is bounded to a target.
   function init(o) {
-    root = o.root; local = o.local; ambientHost = o.ambientHost || document.body; zoomEls = o.zoomEls || (() => []);
+    root = o.root; initArt(o); ambientHost = o.ambientHost || document.body; zoomEls = o.zoomEls || (() => []);
     burst = mkCanvas('fxp-burst'); decal = mkCanvas('fxp-decal'); amb = mkCanvas('fxp-amb');
     bctx = burst.getContext('2d'); dctx = decal.getContext('2d'); actx = amb.getContext('2d');
     root.append(burst);
@@ -47,7 +190,7 @@ const FXP = (() => {
     ambientHost.append(amb);
     addEventListener('resize', () => { sizeCanvases(); seedAmbient(true); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
-    sizeCanvases(); setLevel(level);
+    setLevel(level);
   }
   function setLevel(n) {
     level = reduced() ? 0 : Math.max(0, Math.min(2, Number(n) || 0));
@@ -92,17 +235,32 @@ const FXP = (() => {
     return true;
   }
   // Read the visible actors together before the first hit mutates layout.
-  let hitBoxes = null;
+  let hitBoxes, hitView, expireBoxes;
+  function forgetActors() {
+    hitBoxes = hitView = null;
+    expireBoxes = 0;
+  }
   function hitBox(el, actors) {
     if (!hitBoxes) {
+      hitView = viewport();
       hitBoxes = new WeakMap();
-      for (const actor of actors) if (actor) hitBoxes.set(actor, local(actor));
-      requestAnimationFrame(() => { hitBoxes = null; });
+      for (const actor of actors) if (actor) measure(actor);
+      expireBoxes = requestAnimationFrame(forgetActors);
     }
-    return hitBoxes.get(el) || local(el);
+    return hitBoxes.get(el) || measure(el);
+  }
+  function measure(el) {
+    const {left,top,scale} = hitView, r = el.getBoundingClientRect();
+    const b = { x:(r.left+r.width/2-left)/scale, y:(r.top+r.height/2-top)/scale,
+      w:r.width/scale, h:r.height/scale };
+    hitBoxes.set(el,b);
+    return b;
   }
   function clearTransient() {
-    hitBoxes = null;
+    if (expireBoxes) cancelAnimationFrame(expireBoxes);
+    forgetActors();
+    for (const img of activeSprites) recycle(img);
+    while (sparksLive.length) spares.push(sparksLive.pop());
     parts.length = 0; burstDirty = true;
     root?.querySelectorAll?.('.fxp-local-light,.fxp-local-pillar').forEach(el => el.remove());
     for (const slots of Object.values(detailBatches)) slots.length = 0;
@@ -114,8 +272,10 @@ const FXP = (() => {
     let dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now; frame++;
     if (now < slowUntil) dt *= .6;
     // 터지는 입자(매 프레임)
-    if (parts.length || burstDirty) { bctx.setTransform(bk, 0, 0, bk, 0, 0); bctx.clearRect(0, 0, burst.width / bk, burst.height / bk); }
-    burstDirty = parts.length > 0;
+    for (const img of activeSprites) if (now >= img.fxUntil) recycle(img);
+    if (parts.length || sparksLive.length || burstDirty) { bctx.setTransform(bk, 0, 0, bk, 0, 0); bctx.clearRect(0, 0, burst.width / bk, burst.height / bk); }
+    burstDirty = parts.length > 0 || sparksLive.length > 0;
+    if (sparksLive.length) drawSparks(now);
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i]; p.age += dt; if (p.age >= p.life) { parts.splice(i, 1); continue; }
       const t = p.age / p.life, d = Math.exp(-p.drag * dt);
@@ -150,7 +310,7 @@ const FXP = (() => {
     bctx.globalAlpha = 1; bctx.globalCompositeOperation = 'source-over';
     // 배경 환경 입자(초당 20번이면 충분)
     ambAcc += dt; if (ambs.length && ambAcc >= .05) { drawAmbient(ambAcc, now); ambAcc = 0; }
-    if (parts.length || ambs.length) raf = requestAnimationFrame(tick);
+    if (parts.length || ambs.length || burstDirty || activeSprites.size) raf = requestAnimationFrame(tick);
   }
   // ── 환경(맵별로 살아 있는 배경) ──
   function seedAmbient(reset) {
@@ -264,8 +424,10 @@ const FXP = (() => {
     clearTimeout(crack.t); crack.t = setTimeout(clearDecals, 14000);
   }
   function clearDecals() {
+    clearTimeout(crack.t);
+    clearTimeout(clearDecals.timer);
     if (!crackN) return; decal.classList.add('fade');
-    setTimeout(() => { if (decal.classList.contains('fade')) { dctx.setTransform(1, 0, 0, 1, 0, 0); dctx.clearRect(0, 0, decal.width, decal.height); crackN = 0; decal.classList.remove('fade'); } }, 900);
+    clearDecals.timer = setTimeout(() => { if (decal.classList.contains('fade')) { dctx.setTransform(1, 0, 0, 1, 0, 0); dctx.clearRect(0, 0, decal.width, decal.height); crackN = 0; decal.classList.remove('fade'); } }, 900);
   }
   // 속성별 처치: 화염은 재로, 얼음은 조각으로, 번개는 그을림, 암흑은 빨려 들어감 …
   function kill(o) {
@@ -348,5 +510,5 @@ const FXP = (() => {
     a.innerHTML = '<svg viewBox="-50 -50 100 100"><circle r="46" class="o"/><circle r="38" class="i"/><path class="s" d="M0-38L33 19H-33Z M0 38L-33-19H33Z"/></svg>' + '<b></b>'.repeat(level >= 2 ? 6 : 3);
     el.prepend(a);
   }
-  return { stackDamage, ring: ringFx, hitBox, detail, clearTransient, init, setLevel, get level() { return level; }, hit, kill, squash, crisis, ghost, aura, setEnv, clearDecals, finisher };
+  return { castRing, sprite, sparks, stackDamage, ring: ringFx, hitBox, detail, clearTransient, init, setLevel, get level() { return level; }, hit, kill, squash, crisis, ghost, aura, setEnv, clearDecals, finisher };
 })();

@@ -13,7 +13,7 @@ const json=p=>JSON.parse(fs.readFileSync(p,'utf8'));
    const page=await browser.newPage({viewport}),errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.route('**/*',r=>r.abort());
    let html=JSON.parse(bundle.match(/const UI_DOCUMENT = (".*");/)[1]);
-   html=html.replace('init, setLevel, get level()',"probe:()=>({rings:parts.filter(p=>p.type==='ring').length,particles:parts.length}), init, setLevel, get level()");
+   html=html.replace('init, setLevel, get level()',"probe:()=>({rings:parts.filter(p=>p.type==='ring').length,particles:parts.length,...(typeof sparksLive==='undefined'?{}:{sparks:sparksLive.length,active:activeSprites.size,pool:spares.length,largestBin:Math.max(0,...Array.from(spriteBins.values(),bin=>bin.length))})}), init, setLevel, get level()");
    assert(html.includes('probe:()=>'),'Expected shared FX module');
    await page.setContent(html);
    const frames=json(path.join(root,'dist/packs/hero/mob/fire-mage.json'));
@@ -34,9 +34,9 @@ const json=p=>JSON.parse(fs.readFileSync(p,'utf8'));
      FXP.setLevel(level);let damages=0;
      const original=damageAt;
      damageAt=function(...args){damages++;return original(...args);};
-     const start=performance.now(),times=[];let last=start,peakRings=0,peakDomRings=0,peakCasts=0,peakNodes=0,peakParticles=0;
+     const start=performance.now(),times=[];let last=start,peakRings=0,peakDomRings=0,peakCasts=0,peakNodes=0,peakParticles=0,peakSparks=0;
      const host=fxLayer;
-     function sample(){const p=FXP.probe();peakRings=Math.max(peakRings,p.rings);peakParticles=Math.max(peakParticles,p.particles);peakDomRings=Math.max(peakDomRings,host.querySelectorAll('.ring').length);peakCasts=Math.max(peakCasts,host.querySelectorAll('.circle').length);peakNodes=Math.max(peakNodes,host.querySelectorAll('*').length);}
+     function sample(){const p=FXP.probe();peakSparks=Math.max(peakSparks,p.sparks||0);peakRings=Math.max(peakRings,p.rings);peakParticles=Math.max(peakParticles,p.particles);peakDomRings=Math.max(peakDomRings,host.querySelectorAll('.ring').length);peakCasts=Math.max(peakCasts,host.querySelectorAll('.circle').length);peakNodes=Math.max(peakNodes,host.querySelectorAll('*').length);}
      for(let wave=0;wave<4;wave++)setTimeout(()=>{
       onEvent({kind:'player-action',action:'skill',element});
       for(let i=1;i<=8;i++)onEvent({kind:'monster-hit',id:'mkey_'+i,amount:10000,critical:true,action:'skill',element});
@@ -45,12 +45,12 @@ const json=p=>JSON.parse(fs.readFileSync(p,'utf8'));
      await new Promise(resolve=>{function tick(now){times.push(now-last);last=now;sample();if(now-start<1600)requestAnimationFrame(tick);else resolve();}requestAnimationFrame(tick);});
      damageAt=original;
      const sorted=[...times].sort((a,b)=>a-b);
-     return {damages,peakRings,peakDomRings,peakCasts,peakNodes,peakParticles,frames:times.length,p95Ms:+sorted[Math.floor(sorted.length*.95)].toFixed(1),maxMs:+Math.max(...times).toFixed(1)};
+     return {damages,peakRings,peakDomRings,peakCasts,peakNodes,peakParticles,peakSparks,frames:times.length,p95Ms:+sorted[Math.floor(sorted.length*.95)].toFixed(1),maxMs:+Math.max(...times).toFixed(1)};
     },{element,level});
     const after=Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(x=>[x.name,x.value]));
     sample.taskMs=+((after.TaskDuration-before.TaskDuration)*1000).toFixed(1);
     assert.equal(sample.damages,32,'Every hit must still produce damage feedback');
-    if(!baseline){assert(sample.peakRings<=[1,2,3][level],JSON.stringify(sample));assert.equal(sample.peakDomRings,0);assert(sample.peakCasts>0 && sample.peakCasts<=2);assert(sample.peakParticles<=[50,140,260][level]);}
+    if(!baseline){assert(sample.peakSparks>0 && sample.peakSparks<=182);assert(sample.peakRings<=[1,2,3][level],JSON.stringify(sample));assert.equal(sample.peakDomRings,0);assert(sample.peakCasts>0 && sample.peakCasts<=2);assert(sample.peakParticles<=[50,140,260][level]);}
     report.cases.push({width:viewport.width,level,element,...sample});
     fs.writeFileSync(process.argv[2],JSON.stringify(report,null,2)+'\n');
    }
@@ -61,6 +61,9 @@ const json=p=>JSON.parse(fs.readFileSync(p,'utf8'));
    const remaining=await page.evaluate(()=>[...fxLayer.querySelectorAll('.circle,.fxs,.spark,.shard')].map(el=>el.outerHTML.slice(0,240)));
    assert.equal(remaining.length,0,JSON.stringify({remaining,errors}));
    if(!baseline){
+    const retired=await page.evaluate(()=>FXP.probe());
+    assert.equal(retired.sparks,0);assert.equal(retired.active,0);
+    assert(retired.pool>0 && retired.pool<=182 && retired.largestBin<=8);
     const contact=await page.evaluate(async()=>{
      FXP.setLevel(2);
      const target=enemies.get('mkey_1');
@@ -80,9 +83,20 @@ const json=p=>JSON.parse(fs.readFileSync(p,'utf8'));
      onEvent({kind:'monster-hit',id:'mkey_1',amount:10000,critical:true,action:'skill',element:'fire'});
      applyState({...state,round:2});
      await new Promise(r=>setTimeout(r,250));
-     return {rings:FXP.probe().rings,casts:fxLayer.querySelectorAll('.circle').length};
+     return {...FXP.probe(),casts:fxLayer.querySelectorAll('.circle').length};
     },{state});
     assert.equal(reset.rings,0);assert.equal(reset.casts,0);
+    assert.equal(reset.active,0);assert.equal(reset.sparks,0);
+    const reused=await page.evaluate(()=>{
+     const pos={x:30,y:30};
+     const first=FXP.sprite('fire',pos,80,{hue:90});
+     FXP.clearTransient();
+     const next=FXP.sprite('fire',pos,80);
+     const ok=first===next && next.isConnected && !next.style.filter;
+     FXP.clearTransient();
+     return ok && !next.isConnected;
+    });
+    assert(reused,'Expected a clean, recycled sprite after a reset');
    }
    assert.deepEqual(errors,[]);await page.close();
   }

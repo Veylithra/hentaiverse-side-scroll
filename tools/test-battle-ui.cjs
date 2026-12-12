@@ -140,12 +140,16 @@ async function check(browser,width,height){
   await run('deco',async()=>{
    const deco=await L('#deco-button').isVisible();
    if(deco)await press('#deco-button');
+   if(deco&&!cb)assert(await L('#actions').isHidden(),'Dock overlaps portrait size controls');
    if(!cb)await choose('#hero-style','heroStyle');
    await choose('#hero-char','heroChar');
    if(!cb)for(const key of ['heroScale','monsterScale'])for(const n of [10,-10]){
     await press('[data-key="'+key+'"] [data-d="'+n+'"]');await verify(key,n>0?1.1:1);
    }
-   if(deco&&!cb)await press('#deco-button');
+   if(deco&&!cb){
+    await press('#deco-button');
+    assert(await L('#actions').isVisible(),'Dock did not return after closing appearance');
+   }
    for(const m of ['cave','ruins','forest','auto']){
     await press('[data-map="'+m+'"]');await verify('map',m);
     assert.equal(await page.evaluate(m=>calls.filter(c=>c[1]==='map'&&c[2]===m).length,m),1);
