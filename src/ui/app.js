@@ -24,7 +24,17 @@ let lastCompletion = '';
 let attackCount = 0;
 
 const setText = (el, value) => { const text = String(value); if (el && el.textContent !== text) el.textContent = text; };
-const restart = (el, className, ms) => { el.classList.remove(className); void el.offsetWidth; el.classList.add(className); setTimeout(() => el.classList.remove(className), ms); };
+const restart = (el, className, ms) => {
+  const timers = el._fxTimers ||= new Map();
+  clearTimeout(timers.get(className));
+  // Alternate the hit keyframe name without forcing a layout for every monster.
+  if (className === 'hit') el.classList.toggle('rehit');
+  else if (className !== 'fx-burn' && className !== 'fx-frozen' && el.classList.contains(className)) {
+    el.classList.remove(className); void el.offsetWidth;
+  }
+  el.classList.add(className);
+  timers.set(className, setTimeout(() => { el.classList.remove(className); timers.delete(className); }, ms));
+};
 /*@FXPLUS@*/
 const fmt = value => Number(String(value || 0).replace(/,/g, '')).toLocaleString('ko-KR');
 
@@ -353,17 +363,19 @@ function dropGems(x, y, named = false) {
 }
 
 // 피해 숫자는 짧게만 간격을 두고 겹침을 줄이며, 타격 지점에서 위로 떠오른다.
-const dmgQueue = new WeakMap();  // 사라진 몬스터 요소를 붙잡아 두지 않게(라운드마다 쌓이던 누수)
-function damageAt(el, amount, critical, kind) {
-  const now = performance.now();
-  const at = Math.max(now, (dmgQueue.get(el) || 0));
-  dmgQueue.set(el, at + 55);
-  const side = (el._dmgSide = -(el._dmgSide || 1));
-  setTimeout(() => {
-    const box = el.getBoundingClientRect(), host = stage.getBoundingClientRect();
-    const x = box.left - host.left + box.width / 2 + side * Math.min(15, box.width * .045);
-    // 0.16.36: 세로 화면에서 캐릭터 칸은 그림보다 위로 길어서, 맞은 피해 숫자는 그림 가운데쯤에서 뜨게
-    const y = box.top - host.top + box.height * (kind === 'taken' && app.classList.contains('pv') ? .55 : .12);
+let dmgQueue = new WeakMap();
+function damageAt(el, amount, critical, kind, pos) {
+  const now = performance.now(), prev = dmgQueue.get(el);
+  // Stagger simultaneous hits, but never accumulate 55 ms per hit.
+  const at = Math.min(now + 84, Math.max(now, (prev?.at ?? -Infinity) + 12));
+  const lane = prev && now - prev.time < 240 ? (prev.lane + 1) % 6 : 0;
+  dmgQueue.set(el, { at, lane, time: now });
+  const generation = dmgQueue;
+  const show = () => {
+    if (generation !== dmgQueue || !el.isConnected) return;
+    const box = pos || FXP.hitBox(el, [el]);
+    const x = box.x + (lane % 2 ? 1 : -1) * Math.min(22, box.w * (lane < 2 ? .045 : .16));
+    const y = box.y - (kind === 'taken' && app.classList.contains('pv') ? -.05 : .38) * box.h - Math.floor(lane / 2) * 17;
     const d = spawn(`dmg-float${critical ? ' is-crit' : ''}${kind === 'taken' ? ' is-taken' : ''}`, '', x, y, 1050);
     if (critical) {
       const label = document.createElement('span');
@@ -375,8 +387,10 @@ function damageAt(el, amount, critical, kind) {
     value.className = 'dmg-value';
     value.textContent = fmt(amount);
     d.append(value);
-    d.style.setProperty('--rise', `${Math.min(58, Math.max(34, box.height * .14))}px`);
-  }, at - now);
+    d.style.setProperty('--rise', `${Math.min(58, Math.max(34, box.h * .14))}px`);
+  };
+  if (at === now) show(); else setTimeout(show, at - now);
+  if (kind === 'taken') takenFx();
 }
 
 function resolveAssets(state) {
@@ -476,11 +490,14 @@ function applyState(state) {
   if (state.round && state.round !== lastRound) {
     if (lastRound) showBanner(`라운드 ${state.round}`);
     lastRound = state.round; FXP.clearTransient(); FXP.clearDecals();
+    dmgQueue = new WeakMap();
+    cancelAnimationFrame(comboFrame); comboFrame = 0; combo = 0; clearTimeout(comboTimer);
+    fxLastElec = null;
     clearNamedIntros();
     // 라운드가 바뀌면 화면의 몬스터·이펙트를 싹 비우고 새로 소환한다
     for (const el of enemies.values()) removeEnemy(el);
     enemies.clear(); lastMonsters = [];
-    fx.querySelectorAll('.bolt,.shot-ice,.shot-bolt,.shot-wind,.shot-dark,.shot-pillar,.cc,.elfx,.impact,.dmg,.fxb,.fx-dark-ring').forEach(n => n.remove());
+    fx.querySelectorAll('.bolt,.shot-ice,.shot-bolt,.shot-wind,.shot-dark,.shot-pillar,.cc,.elfx,.impact,.dmg,.dmg-float,.combo,.fx-sky-bolt,.crit-line,.fxb,.fx-dark-ring').forEach(n => n.remove());
     entryClock = 0;
     attackCount = 0;
   }
@@ -620,7 +637,7 @@ function elementShot(from, to, element, onHit) {
   } else return false;
   return true;
 }
-function projectile(from, to, kind, onHit, element = 'phys') {
+function projectile(to, kind, onHit, element = 'phys') {
   // 0.15.14: 날아가는 구슬(빙글빙글 불덩이 등) 없이, 몬스터 발밑에서 이펙트가 터진다
   const elem = element && element !== 'phys' ? element : '';
   const magic = kind === 'magic' || kind === 'skill' || kind === 'physicalSkill';
@@ -628,7 +645,7 @@ function projectile(from, to, kind, onHit, element = 'phys') {
   if (elem === 'holy') { const pil = spawn('shot-pillar', '', to.x, to.feet ?? to.y, 700); pil.style.width = `${Math.max(70, to.w * 1.5)}px`; }
   setTimeout(onHit, elem === 'holy' ? 70 : magic || elem ? 160 : 60);
 }
-let combo = 0, comboTimer;
+let combo = 0, comboTimer, comboFrame = 0;
 // 0.16.42: 콤보 글자가 몬스터 카드·'N차 공격' 띠·맵 창과 겹치면 그 아래로 내린다(글자가 커져도, 카드 줄이 늘어도)
 function clearOfBoxes(el) {
   const st = stage.getBoundingClientRect(), h = el.offsetHeight || 40, w = el.offsetWidth || 200;
@@ -650,11 +667,20 @@ function bumpCombo() {
   combo += 1;
   clearTimeout(comboTimer);
   comboTimer = setTimeout(() => { combo = 0; }, 2200);
-  if (combo >= 3) {
+  if (combo >= 3 && !comboFrame) comboFrame = requestAnimationFrame(() => {
+    comboFrame = 0;
+    if (combo < 3) return;
+    const current = fx.querySelector('.combo');
+    if (current && performance.now() - current._shownAt < 450) {
+      setText(current, `${combo} COMBO`);
+      return;
+    }
+    current?.remove();
     const el = spawn('combo', `${combo} COMBO`, stage.clientWidth * .5, comboY(), 900);
+    el._shownAt = performance.now();
     el.style.fontSize = `${Math.min(42, 22 + combo * 2) * (app.classList.contains('pv') ? (parseFloat(getComputedStyle(app).getPropertyValue('--pvz')) || 1) : 1)}px`;
     clearOfBoxes(el);
-  }
+  });
 }
 let lastAction = 'attack';
 
@@ -828,6 +854,7 @@ function unlockAudio() {
   if (audio.state === 'suspended') audio.resume().then(updateSoundHint).catch(() => {});
   updateSoundHint();
   warmPack();
+  prepareReverb();
 }
 setTimeout(warmSounds, 400); // 화면이 열리면 쉬는 시간에 효과음 데이터를 하나씩 만든다
 function updateSoundHint() {
@@ -1008,14 +1035,32 @@ function buildBank() {
   };
 }
 // 공간감: 짧은 잔향 하나를 모든 효과음이 함께 쓴다(노드 1개)
-let verb = null;
-function reverb() {
-  if (verb) return verb;
-  const len = Math.round(audio.sampleRate * .7), ir = audio.createBuffer(2, len, audio.sampleRate);
-  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let l = 0; for (let i = 0; i < len; i++) { l += .25 * ((Math.random() * 2 - 1) - l); d[i] = l * Math.pow(1 - i / len, 3); } }
-  const conv = audio.createConvolver(); conv.buffer = ir;
-  verb = audio.createGain(); verb.gain.value = .15; verb.connect(conv).connect(master());
-  return verb;
+// Build the stereo impulse in small idle slices. Never make the first hit wait.
+let verb = null, preparingVerb = null;
+function prepareReverb() {
+  const ctx = audio;
+  if (!ctx || !soundEnabled || verb?.context === ctx || preparingVerb === ctx) return;
+  preparingVerb = ctx;
+  const schedule = fn => window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 160 }) : setTimeout(fn, 12);
+  const len = Math.round(ctx.sampleRate * .7);
+  let ir, channel = 0, index = 0, low = 0;
+  function step() {
+    if (ctx !== audio || ctx.state === 'closed') return;
+    ir ||= ctx.createBuffer(2, len, ctx.sampleRate);
+    const data = ir.getChannelData(channel), end = Math.min(len, index + 3072);
+    for (; index < end; index++) {
+      low += .25 * (Math.random() * 2 - 1 - low);
+      const t = 1 - index / len;
+      data[index] = low * t * t * t;
+    }
+    if (index === len) { index = 0; low = 0; channel++; }
+    if (channel < 2) { schedule(step); return; }
+    const conv = ctx.createConvolver(); conv.buffer = ir;
+    const send = ctx.createGain(); send.gain.value = .15;
+    send.connect(conv).connect(master());
+    verb = send; preparingVerb = null;
+  }
+  schedule(step);
 }
 // 소리는 처음 쓸 때 하나씩 만들고, 남은 것은 쉬는 시간에 하나씩 미리 만든다(라운드 시작 순간 렉 방지)
 const pcm = {};
@@ -1071,16 +1116,19 @@ const TONAL = new Set(['potion', 'scroll', 'voiceAh', 'voiceUt', 'voiceIta', 'vo
 let castVoice = null;
 function playBuf(name, vol = .8, rate = 1) {
   if (!soundEnabled || !audio || audio.state !== 'running') return;
-  const buf = sound(name); if (!buf || voices >= 8) return;
+  if (voices >= 8) return;
   const now = audio.currentTime, isCast = name.startsWith('cast');
   const gap = isCast ? .25 : name.startsWith('voice') ? .5 : TONAL.has(name) ? .09 : .035;
   if (now - (lastSfx.get('buf:' + name) ?? -1) < gap) return;
+  const buf = sound(name); if (!buf) return;
   lastSfx.set('buf:' + name, now);
   if (isCast && castVoice) { try { castVoice.g.gain.cancelScheduledValues(now); castVoice.g.gain.setTargetAtTime(0, now, .04); castVoice.src.stop(now + .2); } catch (_) {} }
   const src = audio.createBufferSource(), g = audio.createGain();
   src.buffer = buf; src.playbackRate.value = name.startsWith('voice') ? rate * (.97 + Math.random() * .06) : TONAL.has(name) ? rate : rate * (.96 + Math.random() * .08);
   g.gain.value = vol * packVolume(name) / Math.sqrt(1 + voices * .35);
-  src.connect(g); g.connect(master()); g.connect(reverb()); voices++;
+  src.connect(g); g.connect(master());
+  if (verb) g.connect(verb); else prepareReverb();
+  voices++;
   src.onended = () => { voices--; g.disconnect(); if (castVoice?.src === src) castVoice = null; };
   if (isCast) castVoice = { src, g };
   src.start(now);
@@ -1282,7 +1330,9 @@ function onEvent(event) {
   if (event.kind === 'player-hit') {
     // 공격한 몬스터(모르면 맨 앞 몬스터)가 돌진해 부딪히는 순간 피해를 보여 준다
     const attacker = enemies.get(event.attackerId) || aliveEnemies()[0];
+    const roundQueue = dmgQueue;
     const land = () => {
+      if (roundQueue !== dmgQueue) return;
       damageAt(heroArt, event.amount, event.critical, 'taken'); if (event.critical) shake(8);
       playBuf('monsterHit', .7);
       // 피격 목소리: 세게 맞거나 체력이 적으면 '꺄앗', 아니면 '앗'/'읏'
@@ -1298,16 +1348,22 @@ function onEvent(event) {
     const el = enemies.get(event.id);
     if (!el) return;
     const sprite = el.querySelector('.enemy-sprite');
-    const from = centerOf(heroArt, .78, .38);
-    const to = centerOf(sprite, .5, .55); to.w = sprite.getBoundingClientRect().width; to.feet = centerOf(sprite, .5, .97).y;
-    projectile(from, to, event.action, () => {
-      if (!el.isConnected) return; // A retired round must not spawn delayed hit effects.
-      restart(el, 'hit', 400);
-      const sw = sprite.getBoundingClientRect().width;
-      if (event.element && event.element !== 'phys') elementFx(to.x, to.y, event.element, event.critical, sw);
-      else impact(to.x, to.y, event.action, event.critical, sw);
+    const to = targetBox(sprite);
+    projectile(to, event.action, () => {
+      if (!sprite.isConnected || enemies.get(event.id) !== el) return;
+      const pos = targetBox(sprite), now = performance.now();
+      const key = event.element || 'phys';
+      const duplicate = el._paintKey === key && now - el._paintAt < 65 && (!event.critical || el._paintCrit);
+      if (!duplicate) {
+        el._paintKey = key; el._paintAt = now; el._paintCrit = event.critical;
+        restart(el, 'hit', 400);
+        if (key !== 'phys') elementFx(pos.x, pos.y + pos.h * .05, key, event.critical, pos.w);
+        else impact(pos.x, pos.y + pos.h * .05, event.action, event.critical, pos.w);
+      }
       hitSound(event.element, event.critical, event.action === 'normal');
-      damageAt(sprite, event.amount, event.critical, event.action);
+      damageAt(sprite, event.amount, event.critical, event.action, pos);
+      // Keep the exact event in this callback. A target can have several projectiles in flight.
+      if (!duplicate) hitFx(event, sprite, pos);
       bumpCombo();
     }, event.element);
     setText(logLine, `${el.querySelector('.nameplate').textContent}에게 ${fmt(event.amount)} 피해${event.critical ? ' (치명타)' : ''}`);
@@ -1464,10 +1520,16 @@ document.querySelectorAll('#quality-seg button').forEach(b => b.addEventListener
 // 원칙: 효과마다 색은 한 가지. 행동 간격이 0.3초보다 짧으면(AUTO 연타) 멈칫·돌진·확대는 생략해 화면이 밀리지 않게 한다.
 // 성능 모드에서는 입자(불씨·얼음 조각·잔상·바람 줄)를 빼고 움직임만 남긴다.
 let fxLastAction = 0, fxFast = false, fxLastShake = 0, fxLastStop = 0, fxLastElec = null;
-const fxHit = new WeakMap();                     // 몬스터 그림 → 지금 처리 중인 타격 정보
+function* combatActors() {
+  yield heroArt;
+  for (const el of enemies.values()) yield el.querySelector('.enemy-sprite');
+}
+function targetBox(sprite) {
+  const box = FXP.hitBox(sprite, combatActors());
+  return { ...box, feet: box.y + box.h * .47 };
+}
 const fxPerf = () => app.classList.contains('perf');
-const fxSprite = el => el?.querySelector?.('.enemy-sprite');
-const fxRaw = { onEvent, damageAt, shake };
+const fxRaw = { onEvent, shake };
 
 // 화면 흔들림은 0.18초 안에 한 번만(광역 마법이 여러 번 흔들던 것 정리)
 shake = function (strength = 6) {
@@ -1501,10 +1563,10 @@ function zoomPunch() {
   stage.animate([{ scale: '1' }, { scale: '1.012', offset: .35 }, { scale: '1' }], { duration: 160, easing: 'ease-out' });
 }
 
-function hitFx(ev, sprite) {
+function hitFx(ev, sprite, pos) {
   const el = sprite.closest('.enemy');
-  const b = sprite.getBoundingClientRect(), h = stage.getBoundingClientRect();
-  const cx = b.left - h.left + b.width / 2, cy = b.top - h.top + b.height * .55, feet = b.top - h.top + b.height * .97;
+  const b = { width: pos.w, height: pos.h };
+  const cx = pos.x, cy = pos.y + pos.h * .05, feet = pos.feet;
   const elem = ev.element && ev.element !== 'phys' ? ev.element : '';
   el._elem = elem || 'phys';
   FXP.hit({ el: sprite.querySelector('.enemy-art') || sprite, at: { x: cx, y: cy, w: b.width, h: b.height, floor: feet }, elem: elem || 'phys', crit: ev.critical, amount: ev.amount });
@@ -1581,14 +1643,7 @@ onEvent = function (event) {
     fxLastAction = now;
     if (event.action === 'skill' && (!event.element || event.element === 'phys')) lunge();
   }
-  if (event.kind === 'monster-hit') { const sp = fxSprite(enemies.get(event.id)); if (sp) fxHit.set(sp, event); }
   fxRaw.onEvent(event);
-};
-damageAt = function (el, amount, critical, kind) {
-  fxRaw.damageAt(el, amount, critical, kind);
-  if (kind === 'taken') { takenFx(); return; }
-  const ev = fxHit.get(el);
-  if (ev) { fxHit.delete(el); try { hitFx(ev, el); } catch {} }
 };
 // 방어·집중·스피릿: 몸 주위로 짧게 고리 한 번
 document.querySelectorAll('.act[data-cmd="defend"],.act[data-cmd="focus"],.act[data-cmd="spirit"]').forEach(b => b.addEventListener('click', () => {

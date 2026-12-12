@@ -66,6 +66,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .enemy:not(:hover) .unit-hp b{text-shadow:0 1px 2px #000}
 @keyframes idle{0%,100%{transform:translateY(0) scaleY(1)}50%{transform:translateY(-3px) scaleY(1.015)}}
 @keyframes enemyHit{0%{transform:none}25%{transform:translateX(16px) rotate(3deg)}60%{transform:translateX(-4px)}100%{transform:none}}
+@keyframes enemyRehit{0%{transform:none}25%{transform:translateX(16px) rotate(3deg)}60%{transform:translateX(-4px)}100%{transform:none}}
 @keyframes enemyIn{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}
 
 /* 메이플식 피해 숫자 */
@@ -797,6 +798,7 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 .app.perf .enemy-sprite{animation:none}
 .app.perf .enemy.walking .enemy-sprite{animation:walk .32s ease-in-out infinite}
 .app.perf .enemy.hit .enemy-sprite{animation:enemyHit .38s ease-out}
+.enemy.hit.rehit .enemy-sprite,.app.perf .enemy.hit.rehit .enemy-sprite{animation-name:enemyRehit}
 .app.perf .hero-art,.app.perf .enemy-art{filter:none}
 .app.perf .enemy--named .enemy-art{filter:drop-shadow(0 0 4px #ffd36a)}
 .app.perf .enemy.hit .enemy-art{filter:saturate(.9)}

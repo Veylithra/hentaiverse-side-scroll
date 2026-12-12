@@ -91,7 +91,18 @@ const FXP = (() => {
     slots.push({ x: at.x, y: at.y, t: now });
     return true;
   }
+  // Read the visible actors together before the first hit mutates layout.
+  let hitBoxes = null;
+  function hitBox(el, actors) {
+    if (!hitBoxes) {
+      hitBoxes = new WeakMap();
+      for (const actor of actors) if (actor) hitBoxes.set(actor, local(actor));
+      requestAnimationFrame(() => { hitBoxes = null; });
+    }
+    return hitBoxes.get(el) || local(el);
+  }
   function clearTransient() {
+    hitBoxes = null;
     parts.length = 0; burstDirty = true;
     root?.querySelectorAll?.('.fxp-local-light,.fxp-local-pillar').forEach(el => el.remove());
     for (const slots of Object.values(detailBatches)) slots.length = 0;
@@ -185,9 +196,16 @@ const FXP = (() => {
       }
     }
   }
+  const squashes = new WeakMap();
   function squash(el, k = 1) {
     if (!el || level < 1 || !el.animate) return;
-    el.animate([{ scale: '1 1' }, { scale: `${1 + .09 * k} ${1 - .11 * k}`, offset: .22 }, { scale: `${1 - .04 * k} ${1 + .06 * k}`, offset: .55 }, { scale: `${1 + .015 * k} ${1 - .015 * k}`, offset: .8 }, { scale: '1 1' }], { duration: 300, easing: 'ease-out' });
+    const prev = squashes.get(el);
+    if (prev?.playState === 'running') {
+      if ((prev.currentTime || 0) < 95) return;
+      prev.cancel();
+    }
+    const anim = el.animate([{ scale: '1 1' }, { scale: `${1 + .09 * k} ${1 - .11 * k}`, offset: .22 }, { scale: `${1 - .04 * k} ${1 + .06 * k}`, offset: .55 }, { scale: `${1 + .015 * k} ${1 - .015 * k}`, offset: .8 }, { scale: '1 1' }], { duration: 300, easing: 'ease-out' });
+    squashes.set(el, anim);
   }
   function bounce(el) {
     if (!el || level < 1 || !el.animate) return;
@@ -317,5 +335,5 @@ const FXP = (() => {
     a.innerHTML = '<svg viewBox="-50 -50 100 100"><circle r="46" class="o"/><circle r="38" class="i"/><path class="s" d="M0-38L33 19H-33Z M0 38L-33-19H33Z"/></svg>' + '<b></b>'.repeat(level >= 2 ? 6 : 3);
     el.prepend(a);
   }
-  return { ring: ringFx, detail, clearTransient, init, setLevel, get level() { return level; }, hit, kill, bounce, squash, crisis, ghost, aura, pan, setEnv, clearDecals, finisher, impact };
+  return { ring: ringFx, hitBox, detail, clearTransient, init, setLevel, get level() { return level; }, hit, kill, bounce, squash, crisis, ghost, aura, pan, setEnv, clearDecals, finisher, impact };
 })();
