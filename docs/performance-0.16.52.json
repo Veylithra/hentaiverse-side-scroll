@@ -1,0 +1,83 @@
+{
+  "program": "HentaiVerse-Side-Scroll.user.js",
+  "version": "0.16.52",
+  "scenario": "100 rapid rounds; 8 foes; real cached artwork; 30000 native log rows",
+  "liveBattle": false,
+  "nativeLog": [
+    {
+      "rows": 100,
+      "timings": {
+        "readRound": 0.09,
+        "style": 0.085,
+        "scanJpxText": 0.065
+      },
+      "visits": 640,
+      "round": {
+        "round": 9,
+        "total": 999
+      },
+      "recent": 100
+    },
+    {
+      "rows": 30000,
+      "timings": {
+        "readRound": 0.07,
+        "style": 0.21,
+        "scanJpxText": 0.03
+      },
+      "visits": 640,
+      "round": {
+        "round": 9,
+        "total": 999
+      },
+      "recent": 100
+    }
+  ],
+  "rounds": {
+    "before": {
+      "nodes": 654,
+      "listeners": 83,
+      "heapMB": 1.77,
+      "dom": 316,
+      "animations": 15
+    },
+    "after": {
+      "nodes": 655,
+      "listeners": 84,
+      "heapMB": 2.06,
+      "dom": 316,
+      "animations": 16
+    }
+  },
+  "dropBurst": {
+    "events": 50,
+    "peakVisible": 5,
+    "maxPending": 40
+  },
+  "cutin": [
+    {
+      "mode": "named",
+      "attempt": 1,
+      "cpuThrottle": 4,
+      "frames": 106,
+      "maxMs": 66.7,
+      "p95Ms": 16.8
+    },
+    {
+      "mode": "named",
+      "attempt": 2,
+      "cpuThrottle": 4,
+      "frames": 109,
+      "maxMs": 17,
+      "p95Ms": 16.7
+    }
+  ],
+  "pageErrors": [],
+  "integration": {
+    "idleWindowMs": 2000,
+    "idleSyncCalls": 1,
+    "nativeModeChange": true,
+    "nativeStyleChange": true,
+    "pageErrors": []
+  }
+}

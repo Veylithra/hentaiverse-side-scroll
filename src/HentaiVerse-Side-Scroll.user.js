@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.16.51
+// @version      0.16.52
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -265,7 +265,8 @@
   }
   function readRound(rows) {
     const battle = document.querySelector('#battle_main') || document.querySelector('#battle_right');
-    const raw = roundPattern.exec(battle?.textContent || '') || rows.map(({line}) => roundPattern.exec(line)).find(Boolean);
+    const text = battle ? [...pageTextNodes(battle)].map(node => node.data).join(' ') : '';
+    const raw = roundPattern.exec(text) || rows.map(({line}) => roundPattern.exec(line)).find(Boolean);
     if (raw && Number(raw[1]) > 0 && Number(raw[1]) <= Number(raw[2])) { shownRound = Number(raw[1]); shownTotal = Number(raw[2]); }
     return { round:shownRound, total:shownTotal };
   }
@@ -283,10 +284,9 @@
     if (ctrl) { const v = visibleStyle.exec(ctrl.textContent || '')?.[1]?.trim(); if (v && v !== '-') return v; }
     if (!legacyStyleRow?.isConnected && performance.now() - lastStyleSearch >= 1000) {
       lastStyleSearch = performance.now();
-      const roots = [document.body, ...[...document.querySelectorAll('*')].map(e => e.shadowRoot).filter(Boolean)];
+      const roots = textRoots();
       outer: for (const root of roots) {
-        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        for (const node of pageTextNodes(root)) {
           if (!/(?:^|\n)\s*(?:(?:Battle|Fighting)\s*style|전투\s*(?:스타일|방식)|(?:战斗|戰鬥)\s*(?:风格|風格|方式|模式|样式|樣式)|戦闘\s*(?:スタイル|方式)|バトル\s*スタイル)\s*[:：]/i.test(node.data.trim())) continue;
           if (node.parentElement?.closest('#textlog, script, style')) continue;
           legacyStyleRow = [node.parentElement, node.parentElement?.parentElement].find(c => c?.textContent.length < 400 && visibleStyle.test(c.textContent));
@@ -946,9 +946,24 @@
   // JPX 상태: 'Active: Auto/Manual' 와 'Network delay: 498' 을 읽는다. Active 옆 글자를 누르면 수동↔자동이 바뀐다.
   let jpxModeEl=null;
   // JPX는 확장 프로그램이라 진짜 마우스 클릭만 받을 수 있다. 그래서 JPX 창 자체를 우리 화면 오른쪽 아래 맨 위로 올려 직접 누르게 한다.
+  // Reject entire log/overlay subtrees before visiting their descendants. Long battles
+  // must not make JPX discovery or round-header reading scan thousands of old rows.
+  const ignoredPageText = el => /^(?:textlog|hvcb-overlay|hvss-overlay)$/.test(el.id) || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|TEXTAREA)$/.test(el.tagName);
+  function pageWalker(root, show) {
+    return document.createTreeWalker(root, show, { acceptNode: node =>
+      node.nodeType === 1 && ignoredPageText(node) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  }
+  function* pageTextNodes(root) {
+    if (!root || (root.nodeType === 1 && ignoredPageText(root))) return;
+    const walker = pageWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) if (node.nodeType === 3) yield node;
+  }
   function textRoots(){
     const roots=[document.body];
-    for(const el of document.querySelectorAll('*')) if(el.shadowRoot) roots.push(el.shadowRoot);
+    for (let i=0;i<roots.length;i++) {
+      const walker=pageWalker(roots[i],NodeFilter.SHOW_ELEMENT);
+      for(let el=walker.nextNode();el;el=walker.nextNode()) if(el.shadowRoot) roots.push(el.shadowRoot);
+    }
     return roots;
   }
   // JPX와 그 변형(jpx-plus·jpx-extended 등)의 모드 줄: 'Active: Auto' 외에 'Mode:'/'Status:' 표기도 인정
@@ -966,9 +981,7 @@
   }
   function scanJpxText(){
     for(const root of textRoots()){
-      const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
-      let node;
-      while((node=walker.nextNode())){
+      for(const node of pageTextNodes(root)){
         const pe=node.parentElement;
         if(!pe||/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|TEXTAREA)$/.test(pe.tagName)) continue;
         if(JPX_LABEL.test(node.nodeValue||'') && !pe.closest('#hvss-overlay')) return node;
@@ -991,6 +1004,7 @@
     }
   }
   let jpxHost=null, jpxHostStyle=null;
+  let jpxWrittenStyle=null;
   // 'embed': JPX의 Manual/Auto 글자만 잘라 투명하게 우리 큰 버튼 위에 겹친다(보이는 건 우리 버튼, 클릭은 진짜 JPX)
   // 'full' : 원래 JPX 창 전체를 행동 버튼 위쪽에 보여 준다(Open stats/settings 용)
   let jpxView='embed', jpxRect=null;
@@ -1019,7 +1033,7 @@
       setImp(host,'left','0px'); setImp(host,'top','0px'); setImp(host,'right','auto'); setImp(host,'bottom','auto');
       setImp(host,'box-shadow','none'); setImp(host,'border-radius','0');
       const hr=host.getBoundingClientRect(), tr=target.getBoundingClientRect();
-      if(tr.width<2||tr.height<2) return host;
+      if(tr.width<2||tr.height<2) { jpxWrittenStyle=host.getAttribute('style'); return host; }
       const lx=tr.left-hr.left, ly=tr.top-hr.top;
       const sx=jpxRect.w/tr.width, sy=jpxRect.h/tr.height;
       const ob=overlay?.getBoundingClientRect(); const ox=ob?ob.left:0, oy=ob?ob.top:0;
@@ -1034,13 +1048,14 @@
       setImp(host,'left','auto'); setImp(host,'top','auto');
       setImp(host,'border-radius','14px'); setImp(host,'overflow','hidden'); setImp(host,'box-shadow','0 0 0 3px #ffd36a, 0 12px 30px #000c');
     }
+    jpxWrittenStyle=host.getAttribute('style');
     return host;
   }
   function dropJpx(){
     if(!jpxHost) return;
     jpxView='embed';
     if(jpxHostStyle===null) jpxHost.removeAttribute('style'); else jpxHost.setAttribute('style',jpxHostStyle);
-    jpxHost=null; jpxHostStyle=null;
+    jpxHost=null; jpxHostStyle=null; jpxWrittenStyle=null;
   }
   // JPX 상자를 'Active:' 글자로 찾는다 (선택자가 달라도 동작하도록). 우리 화면 안은 제외.
   function findJpxBlock(){
@@ -1271,7 +1286,12 @@
     previousLogRows=readLogRows();
     dockJpx(); sync();
     // 0.5초 폴링 대신 전투 화면이 실제로 바뀔 때만 갱신한다. 횡스크롤 화면은 body 밖에 있어 자기 변경에는 반응하지 않는다.
-    pageObserver=new MutationObserver(scheduleSync);
+    pageObserver=new MutationObserver(records => {
+      // Repositioning the real JPX click target is our own UI work. Do not let
+      // those style writes schedule the next frame forever (60 syncs/second).
+      if (records.some(record => !(record.type === 'attributes' && record.attributeName === 'style' &&
+        record.target === jpxHost && record.target.getAttribute('style') === jpxWrittenStyle))) scheduleSync();
+    });
     pageObserver.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['style','width','src','class']});
     window.addEventListener('jpx_ctrlWidget_update',scheduleSync);
     // 놓친 변경을 대비한 느린 안전 갱신(변화가 없으면 메시지를 보내지 않음)

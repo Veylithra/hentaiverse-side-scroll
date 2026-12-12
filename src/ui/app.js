@@ -111,7 +111,8 @@ function createEnemy(monster) {
   entryClock += ENTRY_GAP;
   entryQueue += 1;
   el._entered = false;
-  setTimeout(() => {
+  el._entryTimer = setTimeout(() => {
+    el._entryTimer = 0;
     el._entered = true;
     el.classList.remove('entering');
     moveEnemy(el);
@@ -120,6 +121,13 @@ function createEnemy(monster) {
   enemies.set(monster.id, el);
   enemiesEl.append(el);
   return el;
+}
+
+function removeEnemy(el) {
+  if (el._entryTimer) { clearTimeout(el._entryTimer); el._entryTimer = 0; entryQueue = Math.max(0, entryQueue - 1); }
+  clearTimeout(el._walkTimer); clearTimeout(el._deathTimer);
+  for (const a of el.getAnimations({ subtree: true })) { a.onfinish = null; a.oncancel = null; a.cancel(); }
+  el.remove();
 }
 
 function moveEnemy(el) {
@@ -186,9 +194,9 @@ for (const t of [300, 1000, 2500]) setTimeout(relayoutMonsters, t);
 function renderMonsters(monsters) {
   lastMonsters = monsters;
   const incoming = new Set(monsters.map(m => m.id));
-  for (const [id, el] of enemies) if (!incoming.has(id)) { el.remove(); enemies.delete(id); }
+  for (const [id, el] of enemies) if (!incoming.has(id)) { removeEnemy(el); enemies.delete(id); }
   // 같은 칸에 다른 이름이 나오면 새 몬스터로 보고 새로 소환한다
-  for (const m of monsters) { const el = enemies.get(m.id); if (el && el._name && el._name !== m.name) { el.remove(); enemies.delete(m.id); } }
+  for (const m of monsters) { const el = enemies.get(m.id); if (el && el._name && el._name !== m.name) { removeEnemy(el); enemies.delete(m.id); } }
   if (!monsters.length) { entryClock = 0; return; }
   const ordered = [...monsters].sort(priority);
   const alive = ordered.filter(m => !isDead(m)).length || 1;
@@ -399,7 +407,6 @@ function applyState(state) {
   }
   renderQuickbar(state.quick || []);
   renderBuffs(state.buffs || []);
-  renderRoster(state.monsters || []);
   // 설정: 몬스터·캐릭터 크기
   const sc = state.scale || {};
   const ms = Number(sc.monster) || 1, hs = Number(sc.hero) || 1;
@@ -469,13 +476,15 @@ function applyState(state) {
   if (state.round && state.round !== lastRound) {
     if (lastRound) showBanner(`라운드 ${state.round}`);
     lastRound = state.round; FXP.clearDecals();
+    clearNamedIntros();
     // 라운드가 바뀌면 화면의 몬스터·이펙트를 싹 비우고 새로 소환한다
-    for (const el of enemies.values()) el.remove();
+    for (const el of enemies.values()) removeEnemy(el);
     enemies.clear(); lastMonsters = [];
     fx.querySelectorAll('.bolt,.shot-ice,.shot-bolt,.shot-wind,.shot-dark,.shot-pillar,.elfx,.impact,.dmg').forEach(n => n.remove());
     entryClock = 0;
     attackCount = 0;
   }
+  renderRoster(state.monsters || []);
   renderMonsters(Array.isArray(state.monsters) ? state.monsters : []);
 
   // 결과창: 같은 문구라도 라운드가 다르면 새 결과로 본다(예전엔 매 라운드 'You are Victorious'가 같아서 두 번째부터 안 뜨던 문제)
@@ -1469,7 +1478,7 @@ function hitStop(el, ms) {
   fxLastStop = now;
   const list = el.getAnimations({ subtree: true }).filter(a => a.playState === 'running');
   list.forEach(a => a.pause());
-  setTimeout(() => list.forEach(a => { try { a.play(); } catch {} }), ms);
+  setTimeout(() => { if (el.isConnected) list.forEach(a => { if (a.playState === 'paused') { try { a.play(); } catch {} } }); }, ms);
 }
 function knock(sprite, x, y = 0, ms = 180) {
   sprite.animate([{ translate: '0 0' }, { translate: `${x}px ${y}px`, offset: .35 }, { translate: '0 0' }], { duration: ms, easing: 'cubic-bezier(.2,.8,.3,1)', composite: 'add' });
@@ -1512,7 +1521,8 @@ function hitFx(ev, sprite) {
     list.forEach(a => a.pause());
     restart(el, 'fx-frozen', 320);
     setTimeout(() => {
-      list.forEach(a => { try { a.play(); } catch {} });
+      if (!el.isConnected) return;
+      list.forEach(a => { if (a.playState === 'paused') { try { a.play(); } catch {} } });
       fxBits('fxb--shard', cx, cy, 7, 520, i => `--a:${Math.round(i / 7 * 360 + Math.random() * 30)}deg;--d:${Math.round(30 + Math.random() * 40)}px`);
     }, 300);
   } else if (elem === 'elec') {
@@ -1651,7 +1661,8 @@ $('#res-reset')?.addEventListener('click', e => resArm(e.currentTarget, '초기�
   parent.postMessage({ type:'hv-side-scroll:res-reset' }, '*')));
 
 // ── 드랍 카드(0.16.2): 아이템·경험치·크레딧을 얻으면 카드가 빙글 돌며 나타나 잠시 머물다 사라진다 ──
-const dropQueue = []; let dropShown = 0;
+const dropQueue = []; let dropShown = 0, dropPump = 0;
+const dropSlots = new Set();
 function dropIcon(d) {
   if (d.gain === 'credit' || /credit/i.test(d.item)) return '💰';
   if (d.gain === 'exp' || /\bexp\b/i.test(d.item)) return '✦';
@@ -1662,7 +1673,8 @@ function dropIcon(d) {
   return '⚔';
 }
 function showDrop(d) {
-  const slot = dropShown++;
+  let slot = 0; while (dropSlots.has(slot)) slot++;
+  dropSlots.add(slot); dropShown++;
   // 0.16.10: 버프창 바로 아래에 왼쪽 정렬로 쌓인다(버프가 없으면 왼쪽 위 HUD 아래).
   const h = stage.getBoundingClientRect();
   // 버프창(+그 밑 퀵바)까지 포함한 왼쪽 위 덩어리의 맨 아래를 기준으로 삼는다.
@@ -1679,17 +1691,41 @@ function showDrop(d) {
   card.querySelector('span').textContent = d.item;
   if (d.color) card.style.setProperty('--rc', d.color);
   playSfx('gem', { heavy: d.gain !== 'exp' && d.gain !== 'credit' });
-  setTimeout(() => { dropShown--; pumpDrops(); }, 2000);
+  setTimeout(() => { dropSlots.delete(slot); dropShown--; scheduleDrops(); }, 2000);
 }
-function pumpDrops() { while (dropQueue.length && dropShown < 5) { const d = dropQueue.shift(); setTimeout(() => showDrop(d), 0); } }
+function pumpDrops() {
+  dropPump = 0;
+  if (dropQueue.length && dropShown < 5) showDrop(dropQueue.shift());
+  scheduleDrops();
+}
+function scheduleDrops() {
+  if (!dropPump && dropQueue.length && dropShown < 5) dropPump = setTimeout(pumpDrops, 140);
+}
 const fxOnEvent2 = onEvent;
 onEvent = function (event) {
-  if (event.kind === 'drop') { dropQueue.push(event); setTimeout(pumpDrops, dropQueue.length * 140); return; }
+  if (event.kind === 'drop') {
+    // Visual notifications are bounded; the original battle log retains every reward.
+    if (dropQueue.length >= 40) dropQueue.shift();
+    dropQueue.push(event); scheduleDrops(); return;
+  }
   fxOnEvent2(event);
 };
 
 // ── 네임드 등장(0.16.3): 초상화를 크게 보여 준 뒤 위쪽 썸네일 칸으로 날아가 들어간다 + 부드러운 경고음 ──
 const namedSeen = new Set();
+const namedTimers = new Set();
+function namedLater(fn, ms) {
+  const timer = setTimeout(() => { namedTimers.delete(timer); fn(); }, ms);
+  namedTimers.add(timer); return timer;
+}
+function clearNamedIntros() {
+  for (const timer of namedTimers) clearTimeout(timer);
+  namedTimers.clear();
+  for (const el of stage.querySelectorAll('.named-intro')) {
+    for (const a of el.getAnimations({ subtree: true })) { a.onfinish = null; a.cancel(); }
+    el.remove();
+  }
+}
 let namedRound = -1;
 // 네임드 강함 순위(높을수록 강함). 핸버스 네임드 등급을 기준으로 잡은 추정치이며, 모르는 이름은 등급(엘리트>레어)으로만 판단한다.
 const NAMED_POWER = [
@@ -1719,7 +1755,7 @@ function namedIntro(m) {
   stage.append(box);
   playSfx('named');
   const pic = box.querySelector('.ni-portrait');
-  setTimeout(() => {
+  namedLater(() => {
     const target = (card || document.querySelector('#roster'))?.getBoundingClientRect();
     const from = pic.getBoundingClientRect();
     box.classList.add('ni-leave');
@@ -1728,7 +1764,7 @@ function namedIntro(m) {
       const sc = Math.max(.15, Math.min(target.width / from.width, target.height / from.height));
       pic.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${dx}px,${dy}px) scale(${sc})`, opacity: .9 }], { duration: 480, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' })
         .onfinish = () => { box.remove(); if (card) restart(card, 'ni-arrive', 600); };
-    } else setTimeout(() => box.remove(), 400);
+    } else namedLater(() => box.remove(), 400);
   }, 1100);
 }
 const rosterRender0 = renderRoster;
@@ -1738,7 +1774,7 @@ renderRoster = function (list) {
   // 0.16.18: 여러 네임드가 한꺼번에 나오면 강한 순서로 컷인을 보여 준다
   const fresh = list.filter(m => isNamed(m) && !isDead(m) && !namedSeen.has(m.id + '|' + m.name)).sort((x, y) => namedPower(y) - namedPower(x));
   fresh.forEach(m => namedSeen.add(m.id + '|' + m.name));
-  fresh.slice(0, 2).forEach((m, i) => setTimeout(() => namedIntro(m), 250 + i * 1500));
+  fresh.slice(0, 2).forEach((m, i) => namedLater(() => namedIntro(m), 250 + i * 1500));
 };
 
 // ── 크레딧 금화: 크레딧을 얻으면 금화가 캐릭터 앞 땅바닥에 떨어져 튕긴다 ──
