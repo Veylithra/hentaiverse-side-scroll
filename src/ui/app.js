@@ -152,11 +152,13 @@ function moveEnemy(el) {
 function updateEnemy(el, monster, size, rank, total) {
   // 네임드 크기: S(소형) 0.62 · M(인간 기준) 1 · L(대형) 1.45, 가로 비율은 그림 그대로
   // 한 번 나온 그림·크기는 그 몬스터가 있는 동안 바꾸지 않는다(때리는 도중 바뀌는 문제 방지)
-  if (!el._lock && monster.portrait) el._lock = { portrait: monster.portrait, sizeClass: monster.sizeClass, aspect: monster.aspect, name: monster.name, rarity: monster.rarity };
+  if (!el._lock && monster.portrait) el._lock = { portrait: monster.portrait, sizeClass: monster.sizeClass, aspect: monster.aspect, name: monster.name };
   el._name = monster.name;
   const lock = el._lock || monster;
-  el.classList.toggle('enemy--named', isNamed(lock));
-  FXP.aura(el, isNamed(lock) && !isDead(monster), true);
+  // MID가 초상화보다 늦게 확인돼도 등급은 현재 전투 정보에 맞춘다.
+  const named = isNamed(monster);
+  el.classList.toggle('enemy--named', named);
+  FXP.aura(el, named && !isDead(monster), true);
   const cls = lock.sizeClass;
   const zoneH = enemiesEl.clientHeight || stage.clientHeight * .7;
   let h = size.h, w = size.w;
@@ -186,7 +188,7 @@ function updateEnemy(el, monster, size, rank, total) {
   el._deadNow = dead;
   // 쓰러짐은 0.35초 뒤에도 그대로일 때만 연출한다(순간적인 오판으로 몬스터가 사라졌다 돌아오는 것 방지)
   if (dead && !el.classList.contains('dead') && !el._dying && !el._deathTimer) {
-    el._deathTimer = setTimeout(() => { el._deathTimer = 0; if (el._deadNow && !el._dying && !el.classList.contains('dead')) deathSequence(el, isNamed(el._lock || monster)); }, 350);
+    el._deathTimer = setTimeout(() => { el._deathTimer = 0; if (el._deadNow && !el._dying && !el.classList.contains('dead')) deathSequence(el, el.classList.contains('enemy--named')); }, 350);
   } else if (!dead) {
     if (el._deathTimer) { clearTimeout(el._deathTimer); el._deathTimer = 0; }
     if (el.classList.contains('dead') || el._dying) reviveEnemy(el);
@@ -556,6 +558,11 @@ function hitFx(el, event, c) {
   FXP.hit({ el: el.querySelector('.enemy-art') || el, at: { ...c, floor: c.y + c.h * .52 }, elem, crit, amount: event.amount });
   const at = { x: c.x, y: c.y - c.h * .06 };
   if (elem === 'phys') fxSprite(Math.random() < .5 || !FX.cross ? 'slash' : 'cross', at, big, { rot: (Math.random() * 40 - 20) | 0, dur: 380, cls: 'cut' });
+  else if (elem === 'holy' && !lowFx()) {
+    // 원화의 십자 중심은 높이의 1/3 지점에 있다.
+    const size = big * (crit ? 1.35 : 1.19);
+    fxSprite('holy', { x: at.x, y: at.y + size / 6 }, size, { dur: crit ? 660 : 580 });
+  }
   else fxSprite(ELEM_FX[elem], at, big * 1.05, { rot: (Math.random() * 30 - 15) | 0, dur: 560 });
   if (accent) fxSprite('spark', at, big * .8, { rot: (Math.random() * 90) | 0, dur: 300, cls: 'pop' });
   sparks(at, accent ? (crit ? 19 : 10) : 2, col, { speed: crit ? 260 : 170, size: crit ? 9 : 7, gravity: 40 });
@@ -652,45 +659,42 @@ function setHeroPortrait(src) {
   image.src = src;
 }
 const heroFootCache = new Map();
-function opaqueBottom(src) {
-  if (heroFootCache.has(src)) return heroFootCache.get(src);
-  const measured = new Promise(resolve => {
-    const image = new Image();
-    image.onload = () => {
-      try {
-        const w = image.naturalWidth, h = image.naturalHeight;
-        if (!w || !h || w * h > 1800000) return resolve(null);
-        const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        ctx.drawImage(image, 0, 0);
-        const alpha = ctx.getImageData(0, 0, w, h).data;
-        let bottom = h - 1;
-        for (; bottom >= 0; bottom--) {
-          let visible = false;
-          for (let x = 0; x < w; x++) if (alpha[(bottom * w + x) * 4 + 3] > 12) { visible = true; break; }
-          if (visible) break;
-        }
-        resolve(bottom >= 0 ? { bottom, width: w, height: h } : null);
-      } catch { resolve(null); }
-    };
-    image.onerror = () => resolve(null);
-    image.src = src;
-  });
-  heroFootCache.set(src, measured);
-  return measured;
+// 이미 표시한 프레임의 아래쪽만 읽는다. 희미한 외곽선과 고립된 점은 발로 보지 않는다.
+function footPadding(image, w, h) {
+  if (!w || !h || w * h > 1800000) return 0;
+  const strip = document.createElement('canvas');
+  strip.width = w; strip.height = Math.min(48, h);
+  const ctx = strip.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return 0;
+  const minimum = Math.max(2, Math.round(w * .005));
+  for (let end = h; end > 0; end -= strip.height) {
+    const rows = Math.min(strip.height, end);
+    ctx.clearRect(0, 0, w, rows);
+    ctx.drawImage(image, 0, end - rows, w, rows, 0, 0, w, rows);
+    const alpha = ctx.getImageData(0, 0, w, rows).data;
+    for (let y = rows - 1; y >= 0; y--) {
+      let count = 0;
+      for (let x = 0; x < w; x++) {
+        if (alpha[(y * w + x) * 4 + 3] >= 192 && ++count >= minimum) return h - end + rows - y - 1;
+      }
+    }
+  }
+  return 0;
 }
-async function alignHeroFoot(src) {
-  if (!src) return;
-  const currentBox = await opaqueBottom(src);
-  if (heroArt.getAttribute('src') !== src || !currentBox) return;
-  const scale = Math.min(heroArt.clientWidth / currentBox.width, heroArt.clientHeight / currentBox.height);
+function alignHeroFoot() {
+  if (!heroArt.complete || !heroArt.naturalWidth) return;
+  const src = heroArt.currentSrc || heroArt.src, w = heroArt.naturalWidth, h = heroArt.naturalHeight;
+  if (!heroFootCache.has(src)) {
+    try { heroFootCache.set(src, footPadding(heroArt, w, h)); }
+    catch { heroFootCache.set(src, 0); }
+  }
+  const scale = Math.min(heroArt.clientWidth / w, heroArt.clientHeight / h);
   const frameScale = hero.classList.contains('hero--small-set') ? .54 : 1;
-  const shift = Math.max(0, (currentBox.height - 1 - currentBox.bottom) * scale * frameScale);
-  heroArt.style.setProperty('--hero-foot-shift', `${shift.toFixed(1)}px`);
+  heroArt.style.setProperty('--hero-foot-shift', (heroFootCache.get(src) * scale * frameScale).toFixed(2) + 'px');
 }
 function setHeroFrames(keys, hpRatio) {
   const sig = keys.join('|');
-  if (sig !== heroKeySig) { heroKeySig = sig; heroKeys = keys; heroTick = 0; heroArt.style.setProperty('--hero-foot-shift', '0px'); hero.classList.toggle('hero--small-set', keys.length < 6); }
+  if (sig !== heroKeySig) { heroKeySig = sig; heroKeys = keys; heroTick = 0; hero.classList.toggle('hero--small-set', keys.length < 6); }
   heroWounded = Number.isFinite(hpRatio) && hpRatio <= .3 && heroKeys.length >= 6;
   setHeroPortrait(heroSrc(0));
   drawHero();
@@ -704,8 +708,12 @@ function fitWideHero() {
   heroArt.style.setProperty('--wide-w', `${(boxH * w / h).toFixed(1)}px`);
   heroArt.style.setProperty('--wide-h', `${boxH.toFixed(1)}px`);
 }
-heroArt.addEventListener('load', fitWideHero);
-addEventListener('resize', fitWideHero);
+function fitHeroFrame() {
+  fitWideHero();
+  alignHeroFoot();
+}
+heroArt.addEventListener('load', fitHeroFrame);
+new ResizeObserver(fitHeroFrame).observe(hero);
 function drawHero() {
   if (!heroKeys.length) return;
   const six = heroKeys.length >= 6;
@@ -715,10 +723,7 @@ function drawHero() {
   else if (heroMode === 'hit') i = six ? 3 : 1;
   else i = heroWounded ? 4 + (heroTick % 2) : (heroTick % 2);
   const src = heroSrc(i);
-  if (src) {
-    if (heroArt.getAttribute('src') !== src) heroArt.src = src;
-    alignHeroFoot(src);
-  }
+  if (src && heroArt.getAttribute('src') !== src) heroArt.src = src;
 }
 function heroPose(mode, ms) { heroMode = mode; heroModeUntil = performance.now() + ms; drawHero(); setTimeout(drawHero, ms + 20); }
 setInterval(() => { heroTick++; drawHero(); }, 480);

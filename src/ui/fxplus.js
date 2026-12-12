@@ -61,6 +61,7 @@ const FXP = (() => {
       if (queue.length) idle(prepare);
     }
     idle(prepare);
+    idle(() => { if (level > 0 && !reduced()) holyTextures(); });
   }
   function sprite(name, at, size, { rot = 0, dur = 520, cls = '', hue = 0 } = {}) {
     const img = acquire(name);
@@ -142,6 +143,85 @@ const FXP = (() => {
     }
     kick();
   }
+  // 성속성 명중 전용. 한 번 그려 둔 빛기둥과 날개를 기존 전투 캔버스에서 합성한다.
+  let holyArt;
+  function holyTextures() {
+    if (holyArt) return holyArt;
+    const make = (w, h) => {
+      const cv = document.createElement('canvas');
+      cv.width = w; cv.height = h;
+      return cv.getContext('2d', { willReadFrequently: true });
+    };
+    const beam = make(96, 320), flare = make(384, 208);
+    const gold = beam.createLinearGradient(0, 0, 96, 0);
+    for (const [at, color] of [[0,'#ff920000'],[.32,'#ffad0070'],[.44,'#ffdb59ed'],[.5,'#ffffff']]) {
+      gold.addColorStop(at, color);
+      if (at !== .5) gold.addColorStop(1 - at, color);
+    }
+    beam.fillStyle = gold;
+    beam.fillRect(0, 0, 96, 320);
+    beam.fillStyle = '#fffbe1';
+    for (const x of [18, 30, 65, 77]) beam.fillRect(x, x % 5 * 23, 1.5, 205);
+    const fade = beam.createLinearGradient(0, 0, 0, 320);
+    fade.addColorStop(0, '#0000'); fade.addColorStop(.45, '#000');
+    fade.addColorStop(.83, '#000'); fade.addColorStop(1, '#0000');
+    beam.globalCompositeOperation = 'destination-in';
+    beam.fillStyle = fade; beam.fillRect(0, 0, 96, 320);
+
+    flare.translate(192, 109);
+    const rim = flare.createLinearGradient(0, 0, 155, -65);
+    rim.addColorStop(0, '#fff'); rim.addColorStop(.42, '#fff5bc');
+    rim.addColorStop(.82, '#ffcc49'); rim.addColorStop(1, '#ff8e12');
+    for (const sign of [1, -1]) {
+      flare.save(); flare.scale(sign, 1);
+      flare.lineWidth = 2; flare.strokeStyle = '#b74f09cc';
+      for (let j = 0; j < 5; j++) {
+        const x = 167 - j * 15, y = -99 + j * 28;
+        flare.fillStyle = rim;
+        flare.beginPath(); flare.moveTo(10, 7);
+        flare.quadraticCurveTo(60, y * .9 - 9, x, y);
+        flare.quadraticCurveTo(x - 30, y + 23, 10, 7);
+        flare.stroke(); flare.fill();
+      }
+      for (const [x, y, s] of [[62,-83,7],[121,-4,6],[82,54,9],[152,29,4],[48,77,4]]) {
+        flare.fillStyle = '#fff8c7';
+        flare.beginPath(); flare.moveTo(x, y - s * 2); flare.lineTo(x + s, y);
+        flare.lineTo(x, y + s * 2); flare.lineTo(x - s, y);
+        flare.closePath(); flare.stroke(); flare.fill();
+      }
+      flare.restore();
+    }
+    flare.fillStyle = '#fff'; flare.shadowColor = '#ffb000'; flare.shadowBlur = 10;
+    flare.beginPath();
+    for (const [x,y] of [[0,-106],[10,-9],[191,0],[10,9],[0,96],[-10,9],[-191,0],[-10,-9]]) flare.lineTo(x,y);
+    flare.closePath(); flare.fill();
+    holyArt = { beam: beam.canvas, flare: flare.canvas };
+    return holyArt;
+  }
+  function holyHit(el, at, crit) {
+    if (!level || reduced()) return;
+    // 다단 공격은 대상별로 다시 시작한다. 라운드 정리와 입자 상한은 기존 경로를 따른다.
+    let p = parts.find(v => v.type === 'holy' && v.owner === el);
+    if (!p) p = add({type:'holy', owner:el, vx:0, vy:0, ax:0, ay:0, drag:0, rot:0, vr:0, grow:0});
+    p.age = 0; p.life = crit ? .56 : .46;
+    p.x = at.x; p.y = at.y - (at.h || 0) * .06;
+    p.size = Math.min(156, Math.max(48, at.w || 80)) * (crit ? 1.16 : 1);
+  }
+  function drawHoly(p, t) {
+    const { beam, flare } = holyTextures();
+    const strike = Math.min(1, t * 7), tail = 1 - t;
+    const h = p.size * 1.62, w = p.size * (.12 + .47 * tail * tail);
+    bctx.globalAlpha = Math.min(1, t * 14, tail * 1.8);
+    bctx.drawImage(beam, p.x - w / 2, p.y - h * (1.12 - strike * .34), w, h);
+    if (t < .06) return;
+    const bloom = Math.min(1, (t - .06) * 5);
+    const span = p.size * (level === 1 ? .87 : 1) * (.54 + 1.55 * (1 - (1 - bloom) ** 3) + .45 * t);
+    bctx.globalAlpha = Math.min(1, bloom * 2) * tail ** 1.45;
+    bctx.drawImage(flare, p.x - span / 2, p.y - span * 109 / 384, span, span * 208 / 384);
+  }
+
+
+
   function drawSparks(now) {
     for (let i=sparksLive.length-1;i>=0;i--) {
       const p=sparksLive[i], t=Math.max(0,(now-p.start)/p.life);
@@ -283,7 +363,8 @@ const FXP = (() => {
       const a = p.type === 'ring' ? 1 - t : t < .15 ? t / .15 : 1 - (t - .15) / .85;
       bctx.globalAlpha = Math.max(0, a); bctx.globalCompositeOperation = p.add ? 'lighter' : 'source-over';
       const s = p.size * (1 + p.grow * t);
-      if (p.type === 'glow') bctx.drawImage(glow(p.col), p.x - s, p.y - s, s * 2, s * 2);
+      if (p.type === 'holy') drawHoly(p, t);
+      else if (p.type === 'glow') bctx.drawImage(glow(p.col), p.x - s, p.y - s, s * 2, s * 2);
       else if (p.type === 'ring') {
         // Two tapered arcs leave the centre and the damage label clear.
         const radius = p.size + (p.r1 - p.size) * (1 - (1 - t) ** 3);
@@ -357,6 +438,7 @@ const FXP = (() => {
     // o: { el, at:{x,y,w,h,floor}, elem, crit, amount }
     if (!root) return;
     const col = COL[o.elem] || COL.phys, big = isBig(o.amount, o.crit), at = o.at;
+    if (o.elem === 'holy') holyHit(o.el, at, o.crit);
     squash(o.el, o.crit ? 1.25 : 1);
     if (level >= 1) { if (detail('rim', at)) rim(o.el, col[1]); light(at, col[1], o.crit ? .13 : .085); }
     if (big) {
@@ -506,7 +588,7 @@ const FXP = (() => {
     if (!el) return; let a = el.querySelector(':scope > .fxp-aura');
     if (!on || level < 1) { a?.remove(); return; }
     if (a) return;
-    a = document.createElement('i'); a.className = `fxp-aura${floor ? ' floor' : ''}`; a.setAttribute('aria-hidden', 'true');
+    a = document.createElement('i'); a.className = `fxp-aura${floor ? ' fxp-ground' : ''}`; a.setAttribute('aria-hidden', 'true');
     a.innerHTML = '<svg viewBox="-50 -50 100 100"><circle r="46" class="o"/><circle r="38" class="i"/><path class="s" d="M0-38L33 19H-33Z M0 38L-33-19H33Z"/></svg>' + '<b></b>'.repeat(level >= 2 ? 6 : 3);
     el.prepend(a);
   }
