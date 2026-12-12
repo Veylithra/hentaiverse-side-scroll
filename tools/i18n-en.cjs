@@ -4,6 +4,12 @@
 module.exports = {
   // index.html: 화면 글자만 있어서 그대로 긴 것부터 바꾼다
   'src/ui/index.html': [
+    ["추가로 남길 항목", "More items to keep"],
+    ["<b>추가 직업</b>", "<b>Extra classes</b>"],
+    ["<b>맵 (배경·음악)</b>", "<b>Maps (background · music)</b>"],
+    ["<b>효과음</b><div class=\"res-checks\"", "<b>Sound effects</b><div class=\"res-checks\""],
+    ["체크를 뺀 맵·효과음은 지워지고 고르는 목록에서도 빠집니다. 새 맵·효과음 묶음이 추가되면 여기에 저절로 나타나요.", "Unchecked maps and sound packs are deleted and hidden from the lists. New map or sound packs appear here automatically when added."],
+    ["선택한 것만 남기기", "Keep selected only"],
     ['<html lang="ko">', '<html lang="en">'],
     ['메인·부클래스 그림만 남기고 나머지 직업 그림을 지워 가볍게 합니다. 지운 직업이 나와야 할 때는 메인 직업으로 보여요. 초기화하면 전부 다시 받아 원래대로 돌아갑니다.', 'Keep only your main / sub class art and delete the rest to save space. A deleted class is shown as your main class. Reset downloads everything again.'],
     ['품질(기본): 숨쉬기·대기 동작·발광까지 모두. 성능: 움직이는 장식 효과를 줄여 가볍게.', 'Quality (default): breathing, idle motion and glow. Performance: fewer moving effects, lighter.'],
@@ -20,7 +26,6 @@ module.exports = {
     ['원래 결과창 보기', 'Original result screen'],
     ['JPX 수동/자동 전환', 'JPX manual/auto toggle'],
     ['JPX 창 열기/닫기', 'Open/close JPX panel'],
-    ['2직업만 남기기', 'Keep 2 classes only'],
     ['캐릭터 스타일', 'Character style'],
     ['캐릭터 직업', 'Character class'],
     ['배경음악 켜기/끄기', 'BGM on/off'],
@@ -67,6 +72,8 @@ module.exports = {
     ['>맵<', '>Map<'],
   ],
   'src/ui/app.js': [
+    ["'선택한 것만 남기기'", "'Keep selected only'"],
+    ["` + 추가 ${extraN}`", "` + ${extraN} more`"],
     ["'레벨 정보를 찾을 수 없습니다'", "'Level not found'"],
     ['`레벨 ${value} · 만렙`', '`Lv ${value} · MAX`'],
     ['`레벨 ${value} · 경험치 ${Math.round(ratio * 100)}%`', '`Lv ${value} · EXP ${Math.round(ratio * 100)}%`'],
@@ -101,13 +108,13 @@ module.exports = {
     [": ''}만 남김` : '지금: 전체 직업 사용'", ": ''} only` : 'Now: all classes'"],
     ['저장된 그림 ${r.count}/${r.total}개 (${r.mb}MB)', 'stored art ${r.count}/${r.total} (${r.mb}MB)'],
     ["'한 번 더 누르면 실행'", "'Tap again to confirm'"],
-    ["'2직업만 남기기'", "'Keep 2 classes only'"],
     ["'초기화(전부 다시 받기)'", "'Reset (download all again)'"],
     ['<b class="ni-l">네임드</b><b class="ni-r">등장</b>', '<b class="ni-l">NAMED</b><b class="ni-r">APPEARS</b>'],
     ["`${Math.round(v * 100)}%` : '끔'", "`${Math.round(v * 100)}%` : 'Off'"],
     ["`${r.value}%` : '끔'", "`${r.value}%` : 'Off'"],
   ],
   'src/HentaiVerse-Side-Scroll.user.js': [
+    ["'[핸버스 횡스크롤] 묶음 받기 실패'", "'[HV Side Scroll] pack download failed'"],
     ['// @name         HentaiVerse Side Scroll\n// @name:ko      핸버스 횡스크롤\n// @namespace    local.hentaiverse.side-scroll\n', '// @name         HentaiVerse Side Scroll (English)\n// @namespace    local.hentaiverse.side-scroll.en\n'],
     ['// @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다', '// @description  Shows your HentaiVerse battles as a side-scrolling action view (English UI)'],
     ['/dist/HentaiVerse-Side-Scroll.user.js\n// @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js', '/dist/HentaiVerse-Side-Scroll.en.user.js\n// @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.en.user.js'],
@@ -117,7 +124,7 @@ module.exports = {
     ["'이세계 서버' : '일반 서버'", "'Isekai' : 'Persistent'"],
     ["resBusy='정리하는 중…'", "resBusy='Cleaning up…'"],
     ['resBusy=`받는 중 · ', 'resBusy=`Downloading · '],
-    ['resBusy=`다시 받는 중 ${n}/${all.length} · ', 'resBusy=`Downloading again ${n}/${all.length} · '],
+    ["resBusy=`다시 받는 중 ${n}/${total} · ", "resBusy=`Downloading again ${n}/${total} · "],
     ['`${fail}개를 받지 못했어요(인터넷·GitHub 연결 확인)`', '`${fail} failed to download (check your connection to GitHub)`'],
     ["toggle.title='JPX 창 열기/닫기'", "toggle.title='Open/close JPX panel'"],
     ["stop='리들마스터 퀴즈 대기'", "stop='Waiting for RiddleMaster'"],
@@ -129,6 +136,10 @@ module.exports = {
   ],
   // 빌드가 끝난 글에서 바꾸는 것(효과음 묶음 이름 등 데이터에서 오는 글자)
   final: [
+    ["\"label\":\"던전\"", "\"label\":\"Dungeon\""],
+    ["\"label\":\"숲길\"", "\"label\":\"Forest\""],
+    ["\"label\":\"신전\"", "\"label\":\"Sanctuary\""],
+    ["\"label\":\"몬스터 그림\"", "\"label\":\"Monster art\""],
     ['v1 기본 합성', 'v1 Classic synth'],
     ['v2 Gemini 설계', 'v2 Gemini design'],
   ],

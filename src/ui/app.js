@@ -435,6 +435,7 @@ function applyState(state) {
   applyQuality(state.quality);
   applyMap(state.map, state.mapSetting); if (performance.now() > bgmLocalUntil) setBgmVol(state.bgm);   // 0.16.42: 방금 직접 바꾼 음량을 이전 상태가 되돌리지 않게
   if (state.soundPack) setSoundPack(state.soundPack);
+  renderMapButtons(state.maps, state.mapSetting); renderSfxList(state.sfxPacks, state.soundPackNow);
   if (state.res) renderRes(state.res);
   updateSoundHint();
   updateHeroLevel(state.player?.level);
@@ -1370,6 +1371,7 @@ window.addEventListener('message', event => {
     // 그림을 받자마자 미리 풀어 둔다: 새 라운드에 몬스터가 나올 때 그림 푸는 렉이 없게
     if (src && !predecoded.has(event.data.key)) { const im = new Image(); im.src = src; im.decode?.().catch(() => {}); predecoded.set(event.data.key, im); }
   }
+  if (type === 'hv-side-scroll:pack' && typeof event.data.name === 'string') onPack(event.data.name, event.data.data);
   if (type === 'hv-side-scroll:state') applyState(event.data);
   if (type === 'hv-side-scroll:sfx') playSfx(String(event.data.name), event.data);
   if (type === 'hv-side-scroll:jpx-press') { restart($('#jpx-main'), 'pressed', 220); unlockAudio(); }
@@ -1591,17 +1593,44 @@ function renderRes(r) {
   }
   if (r.main && document.activeElement !== main) main.value = r.main;
   if (document.activeElement !== sub) sub.value = r.sub || (r.main ? '' : sub.value);
-  const kept = r.main ? `지금: ${r.jobs.find(j => j.id === r.main)?.label || r.main}${r.sub ? ' + ' + (r.jobs.find(j => j.id === r.sub)?.label || r.sub) : ''}만 남김` : '지금: 전체 직업 사용';
+  renderResChecks(r);
+  const extraN = (r.extra || []).length;
+  const kept = r.main ? `지금: ${r.jobs.find(j => j.id === r.main)?.label || r.main}${r.sub ? ' + ' + (r.jobs.find(j => j.id === r.sub)?.label || r.sub) : ''}${extraN ? ` + 추가 ${extraN}` : ''}만 남김` : '지금: 전체 직업 사용';
   setText($('#res-status'), r.busy || `${kept} · 저장된 그림 ${r.count}/${r.total}개 (${r.mb}MB)`);
   $('#res-box')?.classList.toggle('is-busy', !!r.busy);
 }
+
+// 추가 직업·맵·효과음 체크 목록: 묶음 목록(r.packs)이 늘면 항목도 저절로 늘어난다
+function checkRow(box, id, label, on, note = '') {
+  let l = box.querySelector(`label[data-id="${CSS.escape(id)}"]`);
+  if (!l) {
+    l = document.createElement('label'); l.dataset.id = id;
+    const c = document.createElement('input'); c.type = 'checkbox'; c.value = id;
+    c.addEventListener('change', () => l.classList.toggle('is-off', !c.checked));
+    l.append(c, document.createTextNode(' ' + label)); if (note) { const e = document.createElement('em'); e.textContent = note; l.append(e); }
+    box.append(l);
+    c.checked = on; l.classList.toggle('is-off', !on);
+  }
+  return l;
+}
+let resChecksSig = '';
+function renderResChecks(r) {
+  const sig = JSON.stringify([r.extra, (r.packs || []).map(p => [p.name, p.keep]), r.main, r.sub]);
+  if (sig === resChecksSig) return; resChecksSig = sig;
+  const ex = $('#res-extra'), mp = $('#res-maps'), sf = $('#res-sfx'); if (!ex) return;
+  ex.replaceChildren(); mp.replaceChildren(); sf.replaceChildren();
+  for (const j of r.jobs) checkRow(ex, j.id, j.label, (r.extra || []).includes(j.id));
+  for (const p of r.packs || []) checkRow(p.cat === 'map' ? mp : sf, p.name, p.label, p.keep, ` ${p.kb >= 1024 ? (p.kb / 1024).toFixed(1) + 'MB' : p.kb + 'KB'}`);
+}
+const checked = sel => [...document.querySelectorAll(`${sel} input:checked`)].map(c => c.value);
+const unchecked = sel => [...document.querySelectorAll(`${sel} input:not(:checked)`)].map(c => c.value);
 function resArm(btn, label, run) {
   if (resArmed === btn.id) { clearTimeout(resArmTimer); resArmed = ''; btn.textContent = label; run(); return; }
   resArmed = btn.id; btn.textContent = '한 번 더 누르면 실행';
   clearTimeout(resArmTimer); resArmTimer = setTimeout(() => { resArmed = ''; btn.textContent = label; }, 3000);
 }
-$('#res-keep')?.addEventListener('click', e => resArm(e.currentTarget, '2직업만 남기기', () =>
-  parent.postMessage({ type:'hv-side-scroll:res-keep', main:$('#res-main').value, sub:$('#res-sub').value }, '*')));
+$('#res-keep')?.addEventListener('click', e => resArm(e.currentTarget, '선택한 것만 남기기', () =>
+  parent.postMessage({ type:'hv-side-scroll:res-keep', main:$('#res-main').value, sub:$('#res-sub').value, extra:checked('#res-extra'), skip:[...unchecked('#res-maps'), ...unchecked('#res-sfx')] }, '*')));
 $('#res-reset')?.addEventListener('click', e => resArm(e.currentTarget, '초기화(전부 다시 받기)', () =>
   parent.postMessage({ type:'hv-side-scroll:res-reset' }, '*')));
 
@@ -1846,6 +1875,45 @@ function saintSkill03() {
   clearTimeout(saintReset); saintReset = setTimeout(() => { saintStep = 0; saintDir = 1; }, 2400);
 }
 
+
+// ── 에셋 묶음 도착(0.16.48): 맵(배경+음악)·효과음 묶음을 받으면 바로 끼운다 ──
+function onPack(name, data) {
+  if (!data || typeof data !== 'object') return;
+  if (name.startsWith('map-')) {
+    const id = name.slice(4);
+    if (data.stage) STAGES[id] = data.stage; if (data.bgm) BGM[id] = data.bgm;
+    bgmBufs.delete(id);
+    if (id === mapId) { mapId = ''; applyMap(id); }
+  } else if (name.startsWith('sfx-')) {
+    const id = name.slice(4);
+    SOUND_PACKS[id] = { ...(SOUND_PACKS[id] || { label: id, volume: {} }), files: data.files || {} };
+    for (const k of [...packBufs.keys()]) if (k.startsWith(id + ':')) packBufs.delete(k);
+    if (id === soundPack) warmPack();
+  }
+}
+// 맵 버튼·효과음 목록은 리소스 관리에서 남긴 것만(묶음이 늘면 버튼도 저절로 생김)
+let mapListSig = '', sfxListSig = '';
+function renderMapButtons(maps, setting) {
+  const sig = JSON.stringify(maps); if (!Array.isArray(maps) || sig === mapListSig) return;
+  mapListSig = sig;
+  const seg = document.querySelector('#map-opts .map-seg'); if (!seg) return;
+  const known = new Map([...seg.querySelectorAll('[data-map]')].map(b => [b.dataset.map, b]));
+  for (const [id, b] of known) if (id !== 'auto') b.hidden = !maps.some(m => m.id === id);
+  for (const m of maps) if (!known.has(m.id)) {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.map = m.id; b.textContent = m.label || m.id;
+    b.addEventListener('click', () => { seg.querySelectorAll('[data-map]').forEach(x => x.classList.toggle('on', x === b)); unlockAudio(); parent.postMessage({ type: 'hv-side-scroll:setting', key: 'map', value: m.id }, '*'); });
+    seg.append(b);
+  }
+  if (setting) seg.querySelectorAll('[data-map]').forEach(b => b.classList.toggle('on', b.dataset.map === setting));
+}
+function renderSfxList(ids, now) {
+  const sig = JSON.stringify([ids, now]); if (!Array.isArray(ids) || sig === sfxListSig) return;
+  sfxListSig = sig;
+  const sel = $('#sound-pack'); if (!sel) return;
+  for (const o of [...sel.options]) o.hidden = !ids.includes(o.value);
+  if (now && SOUND_PACKS[now]) { setSoundPack(now); sel.value = now; }
+}
+
 // ── 맵과 배경음악 (0.16.24) ──
 // 숲·유적 그림(1280×720)은 바닥 흙/돌판 윗선보다 조금 아래(아래에서 115px)에 발이 닿게 바닥선을 계산한다. 동굴은 기존 CSS 그대로.
 const MAP_GROUND = { forest: { w: 1280, h: 720, g: 115 }, ruins: { w: 1280, h: 720, g: 115 } };
@@ -1869,7 +1937,7 @@ function fitMapFloor() {
 addEventListener('resize', fitMapFloor);
 function applyMap(id, setting) {
   if (setting) document.querySelectorAll('#map-opts [data-map]').forEach(b => b.classList.toggle('on', b.dataset.map === setting));
-  id = ['cave', 'forest', 'ruins'].includes(id) ? id : 'cave';
+  id = typeof id === 'string' && /^[\w-]+$/.test(id) ? id : 'cave';
   if (id === mapId) return;
   mapId = id;
   const st = $('#stage');

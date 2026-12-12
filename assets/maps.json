@@ -1,0 +1,5 @@
+{
+  "cave": { "label": "던전" },
+  "forest": { "label": "숲길" },
+  "ruins": { "label": "신전" }
+}

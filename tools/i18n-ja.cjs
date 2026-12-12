@@ -1,6 +1,12 @@
 // HVS_LANG=ja node tools/build.cjs — English UI strings → Japanese.
 module.exports = {
   'src/ui/index.html': [
+    ["More items to keep", "追加で残す項目"],
+    ["<b>Extra classes</b>", "<b>追加の職業</b>"],
+    ["<b>Maps (background · music)</b>", "<b>マップ（背景・音楽）</b>"],
+    ["<b>Sound effects</b><div class=\"res-checks\"", "<b>効果音</b><div class=\"res-checks\""],
+    ["Unchecked maps and sound packs are deleted and hidden from the lists. New map or sound packs appear here automatically when added.", "チェックを外したマップ・効果音は削除され、選択リストからも消えます。新しいマップ・効果音パックが追加されると、ここに自動で表示されます。"],
+    ["Keep selected only", "選んだものだけ残す"],
     ['<html lang="en">', '<html lang="ja">'],
     ['Keep only your main / sub class art and delete the rest to save space. A deleted class is shown as your main class. Reset downloads everything again.', 'メイン／サブクラスの画像だけを残して、ほかの職業画像を削除し容量を節約します。削除した職業が必要な場合はメイン職業の画像を表示します。リセットするとすべて再ダウンロードします。'],
     ['Quality (default): breathing, idle motion and glow. Performance: fewer moving effects, lighter.', '画質（標準）：呼吸・待機モーション・発光をすべて表示。パフォーマンス：動く装飾を減らして軽量化します。'],
@@ -13,7 +19,7 @@ module.exports = {
     ['Close on this page (Esc)', 'このページで閉じる（Esc）'],
     ['Reload (full restart)', '再読み込み（全体を再起動）'],
     ['Waiting for battle', '戦闘待機中'], ['Sound on/off', '効果音オン／オフ'], ['Original result screen', '元のリザルト画面'],
-    ['JPX manual/auto toggle', 'JPX 手動／自動切替'], ['Open/close JPX panel', 'JPXパネルを開く／閉じる'], ['Keep 2 classes only', '職業を2つだけ残す'],
+    ['JPX manual/auto toggle', 'JPX 手動／自動切替'], ['Open/close JPX panel', 'JPXパネルを開く／閉じる'],
     ['Character style', 'キャラクタースタイル'], ['Character class', 'キャラクター職業'], ['BGM on/off', 'BGMオン/オフ'],
     ['Random encounter', 'ランダムエンカウント'], ['Random', 'ランダム'], ['Monster size', 'モンスターサイズ'], ['Character size', 'キャラクターサイズ'],
     ['Monster list', 'モンスター一覧'], ['⚡ Stamina', '⚡ スタミナ'], ['Level / EXP', 'レベル／経験値'], ['Defaults', '初期設定'], ['Waiting', '待機中'],
@@ -25,6 +31,8 @@ module.exports = {
     ['Skill', 'スキル'], ['Defend', '防御'], ['Focus', '集中'], ['OK', 'OK'], ['Map', 'マップ'],
   ],
   'src/ui/app.js': [
+    ["'Keep selected only'", "'選んだものだけ残す'"],
+    ["` + ${extraN} more`", "` + 追加 ${extraN}`"],
     ["'Level not found'", "'レベル情報が見つかりません'"], ['`Lv ${value} · MAX`', '`Lv ${value} · 最大`'],
     ['`Lv ${value} · EXP ${Math.round(ratio * 100)}%`', '`Lv ${value} · 経験値 ${Math.round(ratio * 100)}%`'],
     ['`Round ${state.round}${state.total', '`ラウンド ${state.round}${state.total'],
@@ -38,7 +46,7 @@ module.exports = {
     ["'Next round' : 'Finish battle'", "'次のラウンド' : '戦闘終了'"], ["m.name || 'Monster'", "m.name || 'モンスター'"],
     ["new Option('Auto (JPX class)', 'auto')", "new Option('自動（JPXの職業）', 'auto')"], ['`Quick ${index + 1}`', '`クイック ${index + 1}`'],
     ["'Skill' : `Attack ${attackCount}`", "'スキル' : `${attackCount}回目の攻撃`"], ["'None', ''", "'なし', ''"],
-    ["'Tap again to confirm'", "'もう一度タップして確定'"], ["'Keep 2 classes only'", "'職業を2つだけ残す'"],
+    ["'Tap again to confirm'", "'もう一度タップして確定'"], 
     ["'Reset (download all again)'", "'リセット（すべて再ダウンロード）'"], ["'Off'", "'オフ'"],
   ],
   'src/HentaiVerse-Side-Scroll.user.js': [
@@ -49,11 +57,11 @@ module.exports = {
     ["'fire-mage':'Fire Mage', 'lightning-mage':'Lightning Mage', 'wind-mage':'Wind Mage', 'dark-witch':'Dark Witch', 'ice-mage':'Ice Mage', 'saint':'Saint'", "'fire-mage':'火の魔法使い', 'lightning-mage':'雷の魔法使い', 'wind-mage':'風の魔法使い', 'dark-witch':'闇の魔女', 'ice-mage':'氷の魔法使い', 'saint':'聖女'"],
     ["'shield-knight':'Shield Knight', 'katana-warrior':'Katana Warrior', 'dagger-rogue':'Dual Dagger Rogue', 'mace-warrior':'Mace Warrior'", "'shield-knight':'盾騎士', 'katana-warrior':'刀戦士', 'dagger-rogue':'双短剣ローグ', 'mace-warrior':'メイス戦士'"],
     ["'Isekai' : 'Persistent'", "'異世界' : '通常サーバー'"], ["resBusy='Cleaning up…'", "resBusy='整理中…'"], ['resBusy=`Downloading · ', 'resBusy=`ダウンロード中 · '],
-    ['resBusy=`Downloading again ${n}/${all.length} · ', 'resBusy=`再ダウンロード中 ${n}/${all.length} · '],
+    ['resBusy=`Downloading again ${n}/${total} · ', 'resBusy=`再ダウンロード中 ${n}/${total} · '],
     ["toggle.title='Open/close JPX panel'", "toggle.title='JPXパネルを開く／閉じる'"], ["stop='Waiting for RiddleMaster'", "stop='リドルマスターの回答待ち'"],
     ["(auto?'Auto':'Manual'):(auto?'AUTO':'MANUAL')", "(auto?'自動':'手動'):(auto?'AUTO':'手動')"], ["close.setAttribute('aria-label','Close Side Scroll')", "close.setAttribute('aria-label','横スクロールを閉じる')"],
     ["child.title='HentaiVerse Side Scroll battle'", "child.title='HentaiVerse横スクロール戦闘'"], ["console.info('[HV Side Scroll]'", "console.info('[HV横スクロール]'"],
     ["launch.textContent='⚔ Side Scroll'; launch.title='Open HentaiVerse Side Scroll battle view'", "launch.textContent='⚔ 横スクロール'; launch.title='HentaiVerse横スクロール戦闘を開く'"],
   ],
-  final: [['v1 Classic synth', 'v1 クラシック合成音'], ['v2 Gemini design', 'v2 Geminiデザイン']],
+  final: [["\"label\":\"Dungeon\"", "\"label\":\"ダンジョン\""], ["\"label\":\"Forest\"", "\"label\":\"森道\""], ["\"label\":\"Sanctuary\"", "\"label\":\"聖堂\""], ["\"label\":\"Monster art\"", "\"label\":\"モンスター画像\""], ['v1 Classic synth', 'v1 クラシック合成音'], ['v2 Gemini design', 'v2 Geminiデザイン']],
 };

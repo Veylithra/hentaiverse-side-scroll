@@ -63,7 +63,13 @@
           <small>메인·부클래스 그림만 남기고 나머지 직업 그림을 지워 가볍게 합니다. 지운 직업이 나와야 할 때는 메인 직업으로 보여요. 초기화하면 전부 다시 받아 원래대로 돌아갑니다.</small>
           <label>메인 <select id="res-main"></select></label>
           <label>부클래스 <select id="res-sub"></select></label>
-          <div class="res-actions"><button type="button" id="res-keep">2직업만 남기기</button><button type="button" id="res-reset">초기화(전부 다시 받기)</button></div>
+          <details class="res-more"><summary>추가로 남길 항목</summary>
+            <div class="res-group"><b>추가 직업</b><div class="res-checks" id="res-extra"></div></div>
+            <div class="res-group"><b>맵 (배경·음악)</b><div class="res-checks" id="res-maps"></div></div>
+            <div class="res-group"><b>효과음</b><div class="res-checks" id="res-sfx"></div></div>
+            <small>체크를 뺀 맵·효과음은 지워지고 고르는 목록에서도 빠집니다. 새 맵·효과음 묶음이 추가되면 여기에 저절로 나타나요.</small>
+          </details>
+          <div class="res-actions"><button type="button" id="res-keep">선택한 것만 남기기</button><button type="button" id="res-reset">초기화(전부 다시 받기)</button></div>
           <div class="res-status" id="res-status"></div>
         </div>
         <label>배경음악 <b id="bgm-text">50%</b><input type="range" id="bgm-vol" min="0" max="100" step="5" value="50"></label>

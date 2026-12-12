@@ -1,6 +1,12 @@
 // HVS_LANG=zh-TW node tools/build.cjs — English UI strings → Traditional Chinese.
 module.exports = {
   'src/ui/index.html': [
+    ["More items to keep", "更多保留項目"],
+    ["<b>Extra classes</b>", "<b>額外職業</b>"],
+    ["<b>Maps (background · music)</b>", "<b>地圖（背景·音樂）</b>"],
+    ["<b>Sound effects</b><div class=\"res-checks\"", "<b>音效</b><div class=\"res-checks\""],
+    ["Unchecked maps and sound packs are deleted and hidden from the lists. New map or sound packs appear here automatically when added.", "取消勾選的地圖和音效會被刪除，並從選擇清單中移除。新增地圖或音效包時會自動出現在這裡。"],
+    ["Keep selected only", "只保留所選"],
     ['<html lang="en">', '<html lang="zh-TW">'],
     ['Keep only your main / sub class art and delete the rest to save space. A deleted class is shown as your main class. Reset downloads everything again.', '僅保留主職業／副職業圖片並刪除其他職業圖片，以節省空間。使用已刪除職業時會顯示主職業圖片。重設後將重新下載所有圖片。'],
     ['Quality (default): breathing, idle motion and glow. Performance: fewer moving effects, lighter.', '畫質（預設）：顯示呼吸、待機動作與發光效果。效能：減少動態裝飾效果，讓執行更流暢。'],
@@ -8,7 +14,7 @@ module.exports = {
     ['Short voice when a Mob / Subculture character is hit', 'Mob／Subculture角色受擊時播放短促語音'], ['⚠ Storage · keep classes', '⚠ 資源管理 · 保留職業'], ['Reset (download all again)', '重設（重新下載所有資源）'],
     ['Click to see the original HV result screen', '點擊查看HV原始結算畫面'], ['Close on this page (Esc)', '只在此頁面關閉（Esc）'], ['Reload (full restart)', '重新載入（完全重新啟動）'],
     ['Waiting for battle', '等待戰鬥'], ['Sound on/off', '音效開／關'], ['Original result screen', '原始結算畫面'], ['JPX manual/auto toggle', '切換JPX手動／自動'],
-    ['Open/close JPX panel', '開啟／關閉JPX面板'], ['Keep 2 classes only', '只保留2個職業'], ['Character style', '角色風格'], ['Character class', '角色職業'],
+    ['Open/close JPX panel', '開啟／關閉JPX面板'], ['Character style', '角色風格'], ['Character class', '角色職業'],
     ['BGM on/off', '背景音樂開/關'], ['Random encounter', '隨機遭遇'], ['Random', '隨機'], ['Monster size', '怪物大小'],
     ['Character size', '角色大小'], ['Monster list', '怪物列表'], ['⚡ Stamina', '⚡ 體力'], ['Level / EXP', '等級／經驗值'], ['Defaults', '預設設定'], ['Waiting', '等待中'],
     ['Battle result', '戰鬥結果'], ['Sub class', '副職業'], ['BGM', '背景音樂'], ['Reload', '重新載入'], ['JPX panel', 'JPX面板'], ['Style', '風格'], ['Hero', '角色'],
@@ -17,13 +23,15 @@ module.exports = {
     ['Close', '關閉'], ['Attack', '攻擊'], ['Skill', '技能'], ['Defend', '防禦'], ['Focus', '集中'], ['OK', '確定'], ['Map', '地圖'],
   ],
   'src/ui/app.js': [
+    ["'Keep selected only'", "'只保留所選'"],
+    ["` + ${extraN} more`", "` + 額外 ${extraN}`"],
     ["'Level not found'", "'找不到等級資訊'"], ['`Lv ${value} · MAX`', '`等級 ${value} · 滿等`'], ['`Lv ${value} · EXP ${Math.round(ratio * 100)}%`', '`等級 ${value} · 經驗值 ${Math.round(ratio * 100)}%`'],
     ['`Round ${state.round}${state.total', '`回合 ${state.round}${state.total'], ["(state.battleActive ? 'In battle' : 'Waiting')", "(state.battleActive ? '戰鬥中' : '等待中')"], ["'Ready'", "'準備完成'"],
     ["'Close JPX panel' : 'JPX panel'", "'關閉JPX面板' : 'JPX面板'"], ["'Can\\'t use $1'", "'$1無法使用'"], ["'Can\\'t $1'", "'無法$1'"], ["'Out of $1'", "'$1不足'"], ["'No $1'", "'沒有$1'"],
     ["'Paused'", "'已暫停'"], ['`Stopped · ${why}`', '`已停止 · ${why}`'], ['`JPX stopped: ${stop}`', '`JPX已停止：${stop}`'], ["jb.title = 'JPX manual/auto toggle'", "jb.title = '切換JPX手動／自動'"],
     ['showBanner(`Round ${state.round}`)', 'showBanner(`回合 ${state.round}`)'], ["'Battle over' : 'Victory!'", "'戰鬥結束' : '勝利！'"], ["'Next round' : 'Finish battle'", "'下一回合' : '結束戰鬥'"],
     ["m.name || 'Monster'", "m.name || '怪物'"], ["new Option('Auto (JPX class)', 'auto')", "new Option('自動（JPX職業）', 'auto')"], ['`Quick ${index + 1}`', '`快捷欄 ${index + 1}`'],
-    ["'Skill' : `Attack ${attackCount}`", "'技能' : `第${attackCount}次攻擊`"], ["'None', ''", "'無', ''"], ["'Tap again to confirm'", "'再點一次以確認'"], ["'Keep 2 classes only'", "'只保留2個職業'"], ["'Reset (download all again)'", "'重設（重新下載所有資源）'"], ["'Off'", "'關閉'"],
+    ["'Skill' : `Attack ${attackCount}`", "'技能' : `第${attackCount}次攻擊`"], ["'None', ''", "'無', ''"], ["'Tap again to confirm'", "'再點一次以確認'"], ["'Reset (download all again)'", "'重設（重新下載所有資源）'"], ["'Off'", "'關閉'"],
   ],
   'src/HentaiVerse-Side-Scroll.user.js': [
     ['// @name         HentaiVerse Side Scroll (English)\n// @namespace    local.hentaiverse.side-scroll.en\n', '// @name         HentaiVerse Side Scroll（繁體中文）\n// @namespace    local.hentaiverse.side-scroll.zh-tw\n'],
@@ -32,10 +40,10 @@ module.exports = {
     ["[['mob','Mob'],['hanrorong','Hanrorong'],['subculture','Subculture']]", "[['mob','Mob'],['hanrorong','Hanrorong'],['subculture','Subculture']]"],
     ["'fire-mage':'Fire Mage', 'lightning-mage':'Lightning Mage', 'wind-mage':'Wind Mage', 'dark-witch':'Dark Witch', 'ice-mage':'Ice Mage', 'saint':'Saint'", "'fire-mage':'火法師', 'lightning-mage':'雷法師', 'wind-mage':'風法師', 'dark-witch':'暗黑女巫', 'ice-mage':'冰法師', 'saint':'聖女'"],
     ["'shield-knight':'Shield Knight', 'katana-warrior':'Katana Warrior', 'dagger-rogue':'Dual Dagger Rogue', 'mace-warrior':'Mace Warrior'", "'shield-knight':'盾劍戰士', 'katana-warrior':'雙手刀戰士', 'dagger-rogue':'雙持短劍盜賊', 'mace-warrior':'雙手錘戰士'"],
-    ["'Isekai' : 'Persistent'", "'異世界伺服器' : '一般伺服器'"], ["resBusy='Cleaning up…'", "resBusy='整理中…'"], ['resBusy=`Downloading · ', 'resBusy=`下載中 · '], ['resBusy=`Downloading again ${n}/${all.length} · ', 'resBusy=`重新下載中 ${n}/${all.length} · '],
+    ["'Isekai' : 'Persistent'", "'異世界伺服器' : '一般伺服器'"], ["resBusy='Cleaning up…'", "resBusy='整理中…'"], ['resBusy=`Downloading · ', 'resBusy=`下載中 · '], ['resBusy=`Downloading again ${n}/${total} · ', 'resBusy=`重新下載中 ${n}/${total} · '],
     ["toggle.title='Open/close JPX panel'", "toggle.title='開啟／關閉JPX面板'"], ["stop='Waiting for RiddleMaster'", "stop='等待回答謎題'"], ["(auto?'Auto':'Manual'):(auto?'AUTO':'MANUAL')", "(auto?'自動':'手動'):(auto?'自動':'手動')"],
     ["close.setAttribute('aria-label','Close Side Scroll')", "close.setAttribute('aria-label','關閉橫向畫面')"], ["child.title='HentaiVerse Side Scroll battle'", "child.title='HentaiVerse橫向戰鬥'"], ["console.info('[HV Side Scroll]'", "console.info('[HV橫向]'"],
     ["launch.textContent='⚔ Side Scroll'; launch.title='Open HentaiVerse Side Scroll battle view'", "launch.textContent='⚔ 橫向戰鬥'; launch.title='開啟HentaiVerse橫向戰鬥畫面'"],
   ],
-  final: [['v1 Classic synth', 'v1 經典合成音'], ['v2 Gemini design', 'v2 Gemini設計']],
+  final: [["\"label\":\"Dungeon\"", "\"label\":\"地城\""], ["\"label\":\"Forest\"", "\"label\":\"森林小徑\""], ["\"label\":\"Sanctuary\"", "\"label\":\"神殿\""], ["\"label\":\"Monster art\"", "\"label\":\"怪物圖片\""], ['v1 Classic synth', 'v1 經典合成音'], ['v2 Gemini design', 'v2 Gemini設計']],
 };
