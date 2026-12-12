@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.16.59
+// @version      0.16.60
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -1439,7 +1439,7 @@
   // 매크로 확인(포니 퀴즈)이 뜨면 화면을 비켜 준다
   const riddleUp=()=>{ const r=document.getElementById('riddlemaster'); if(!r) return false; const b=r.getBoundingClientRect(); return b.height>40 && b.width>100 && getComputedStyle(r).visibility!=='hidden' && Boolean(r.querySelector('img,input')); };
   function battlePresent(){ return gameCards().length>0 && !riddleUp(); }
-  setTimeout(()=>console.info('[핸버스 횡스크롤]', {version:'0.16.59', monsterCards:gameCards().length, riddle:riddleUp(), jpxFound:Boolean(findJpxWidget()||findJpxText()), realm:REALM}), 2000);
+  setTimeout(()=>console.info('[핸버스 횡스크롤]', {version:'0.16.60', monsterCards:gameCards().length, riddle:riddleUp(), jpxFound:Boolean(findJpxWidget()||findJpxText()), realm:REALM}), 2000);
   function autoOpen(){
     if(document.documentElement.dataset.hvBattleView==='hvcb' || document.getElementById('hvcb-overlay')) { if(host) host.style.display=battlePresent()?'':'none'; return; }
     if(nativeResultView && !readCompletion()) { nativeResultView=false; dismissedForPage=false; } if(!overlay && !dismissedForPage && battlePresent()) openOverlay(); if(host) host.style.display=battlePresent()?'':'none'; }

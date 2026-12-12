@@ -1,11 +1,8 @@
-// ══════════ 연출 강화 모듈 FXP (카드배틀·횡스크롤 공용, 같은 파일) ══════════
-// 원본 그림은 건드리지 않고 위에 겹치는 방식. 이미지 파일 없이 캔버스·CSS로 그려 추가 다운로드가 없다.
-// 강도 level: 0 낮음(가독성 연출만) · 1 보통 · 2 높음(굴절·배경 깊이·환경 입자 많이)
-// 쓰는 쪽(host)이 init({root, local, stage, ambientHost, zoomEls}) 후 hit/kill/... 를 부른다.
+// Shared vector effects. Each project embeds its own copy.
 const FXP = (() => {
-  let level = 2, root = null, local = null, ambientHost = null, zoomEls = () => [];
+  let level = 2, root = null, local = null, card = false, zoomEls = () => [];
   const reduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
-  const COL = { phys:['#fff3d0','#ffc861'], fire:['#ffe08a','#ff5a1f'], cold:['#e8fbff','#62cfff'], elec:['#f3e6ff','#a77bff'], wind:['#e6fff0','#44e08a'], holy:['#fffbe0','#ffd04a'], dark:['#ead2ff','#7b2cff'], blood:['#ffd6d6','#ff3048'] };
+  const COL = { phys:['#fff3d0','#ffc861'], fire:['#ffe08a','#ff5a1f'], cold:['#e8fbff','#62cfff'], elec:['#f3e6ff','#a77bff'], wind:['#e6fff0','#44e08a'], holy:['#fffbe0','#ffd04a'], dark:['#ead2ff','#7b2cff'], blood:['#ffd6d6','#ff3048'], heal:['#eafff2','#4fe38f'] };
   const ENV = {
     forest:{ kind:'leaf', cols:['#8fd65a','#c9e46a','#5fb84a','#e8d26a'], n:[0,9,18] },
     cave:{ kind:'mote', cols:['#b98cff','#7fd8ff','#e0c8ff'], n:[0,12,24] },
@@ -14,10 +11,10 @@ const FXP = (() => {
   };
   let env = ENV._, envId = '';
   // ── 캔버스 ──
-  let burst, bctx, decal, dctx, amb, actx, bk = 1, ak = 1;
+  let burst, bctx, amb, actx, bk = 1, ak = 1;
   const parts = [], ambs = [];
-  const detailBatches = { cast: [], burst: [], rim: [], accent: [], bits: [] };
-  let raf = 0, last = 0, slowUntil = 0, frame = 0, burstDirty = false, ambAcc = 0;
+  const detailBatches = { cast: [], burst: [], rim: [], accent: [] };
+  let raf = 0, last = 0, slowUntil = 0, lateFrames = 0, trimUntil = 0, burstDirty = false, ambAcc = 0;
   const glowCache = new Map();
   function glow(c) {
     let g = glowCache.get(c); if (g) return g;
@@ -31,7 +28,10 @@ const FXP = (() => {
     if (!root) return;
     const w = root.offsetWidth, h = root.offsetHeight, s = rootScale();
     bk = Math.min(1.5, (devicePixelRatio || 1) * s) * (level < 2 ? .75 : 1);
-    for (const c of [burst, decal]) { const nw = Math.max(1, Math.round(w * bk)), nh = Math.max(1, Math.round(h * bk)); if (c.width !== nw || c.height !== nh) { c.width = nw; c.height = nh; } c.style.width = `${w}px`; c.style.height = `${h}px`; }
+    const c = burst;
+    const nw = Math.max(1, Math.round(w * bk)), nh = Math.max(1, Math.round(h * bk));
+    if (c.width !== nw || c.height !== nh) { c.width = nw; c.height = nh; }
+    c.style.width = `${w}px`; c.style.height = `${h}px`;
     ak = Math.min(1, devicePixelRatio || 1) * .5;   // 배경 입자는 흐릿한 빛이라 절반 해상도로 충분
     const aw = Math.round(innerWidth * ak), ah = Math.round(innerHeight * ak);
     if (amb.width !== aw || amb.height !== ah) { amb.width = aw; amb.height = ah; }
@@ -39,15 +39,15 @@ const FXP = (() => {
   const toVp = p => { const r = root.getBoundingClientRect(), s = r.width / (root.offsetWidth || 1); return { x: r.left + p.x * s, y: r.top + p.y * s }; };
   // Full-screen white flashes and inversion remain disabled; light is bounded to a target.
   function init(o) {
-    root = o.root; local = o.local; ambientHost = o.ambientHost || document.body; zoomEls = o.zoomEls || (() => []);
-    burst = mkCanvas('fxp-burst'); decal = mkCanvas('fxp-decal'); amb = mkCanvas('fxp-amb');
-    bctx = burst.getContext('2d'); dctx = decal.getContext('2d'); actx = amb.getContext('2d');
+    prepareBrushes(o.textures);
+    root = o.root; local = o.local; card = !!o.card; zoomEls = o.zoomEls || (() => []);
+    burst = mkCanvas('fxp-burst'); amb = mkCanvas('fxp-amb');
+    bctx = burst.getContext('2d'); actx = amb.getContext('2d');
     root.append(burst);
-    if (o.decalAfter && o.decalAfter.parentNode === root) o.decalAfter.after(decal); else root.prepend(decal);
-    ambientHost.append(amb);
+    (o.ambientHost || document.body).append(amb);
     addEventListener('resize', () => { sizeCanvases(); seedAmbient(true); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
-    sizeCanvases(); setLevel(level);
+    setLevel(level);
   }
   function setLevel(n) {
     level = reduced() ? 0 : Math.max(0, Math.min(2, Number(n) || 0));
@@ -63,8 +63,8 @@ const FXP = (() => {
     n = Math.round(n * [.35, .7, 1][level]);
     for (let i = 0; i < n; i++) {
       const a = o.dir != null ? o.dir + rnd(-o.spread, o.spread) : rnd(0, Math.PI * 2), v = rnd(o.v[0], o.v[1]);
-      add({ x: at.x + rnd(-o.r || 0, o.r || 0), y: at.y + rnd(-(o.ry ?? o.r ?? 0), o.ry ?? o.r ?? 0), vx: Math.cos(a) * v, vy: Math.sin(a) * v, ax: 0, ay: o.g || 0, drag: o.drag ?? 1.6,
-        life: rnd(o.life[0], o.life[1]), size: rnd(o.size[0], o.size[1]), col: o.cols[(Math.random() * o.cols.length) | 0], type: o.type, rot: rnd(0, 6.3), vr: rnd(-8, 8), add: o.add !== false, grow: o.grow || 0 });
+      add({ x: at.x + rnd(-o.r || 0, o.r || 0), y: at.y + rnd(-(o.ry ?? o.r ?? 0), o.ry ?? o.r ?? 0), vx: Math.cos(a) * v, vy: Math.sin(a) * v, ay: o.g || 0, drag: o.drag ?? 1.6,
+        life: rnd(o.life[0], o.life[1]), size: rnd(o.size[0], o.size[1]), col: o.cols[(Math.random() * o.cols.length) | 0], type: o.type, rot: rnd(0, 6.3), vr: rnd(-8, 8), add: o.add !== false });
     }
   }
   // Share one ring budget across host effects, critical hits and kills.
@@ -77,14 +77,14 @@ const FXP = (() => {
       if (Math.hypot(at.x - p.x, at.y - p.y) < Math.min(r1, p.r1) * .9) return false;
       if (++count >= [1, 2, 3][level]) return false;
     }
-    add({ x: at.x, y: at.y, vx: 0, vy: 0, ax: 0, ay: 0, drag: 0, life, size: Math.max(0, Math.min(r0, r1)), r1, col, type: 'ring', width: Math.min(width, 6), add: false });
+    add({ x: at.x, y: at.y, vx: 0, vy: 0, ay: 0, drag: 0, life, size: Math.max(0, Math.min(r0, r1)), r1, col, type: 'ring', width: Math.min(width, 6), add: false });
     return true;
   }
   // Decorative layers have a small shared budget; damage feedback is never gated.
   function detail(kind, at) {
     const slots = detailBatches[kind];
     if (!root || !slots || reduced()) return false;
-    const now = performance.now(), span = { cast: 1000, burst: 120, rim: 320, accent: 400, bits: 700 }[kind];
+    const now = performance.now(), span = { cast: 1000, burst: 120, rim: 320, accent: 400 }[kind];
     while (slots.length && now - slots[0].t >= span) slots.shift();
     if (slots.length >= [1, 2, 2][level]) return false;
     if (slots.some(p => Math.hypot(at.x - p.x, at.y - p.y) < 140)) return false;
@@ -103,26 +103,41 @@ const FXP = (() => {
   }
   function clearTransient() {
     hitBoxes = null;
-    parts.length = 0; burstDirty = true;
-    root?.querySelectorAll?.('.fxp-local-light,.fxp-local-pillar').forEach(el => el.remove());
+    for (const animation of reactions.values()) animation.cancel();
+    reactions.clear();
+    parts.length = strokes.length = 0;
+    lateFrames = trimUntil = slowUntil = 0; lightAt = finisher.last = -Infinity;
+    burstDirty = true;
+    root?.querySelectorAll?.('.fxp-local-light').forEach(el => el.remove());
     for (const slots of Object.values(detailBatches)) slots.length = 0;
     kick();
   }
   function kick() { if (!raf && root && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(tick); } }
   function tick(now) {
     raf = 0; if (document.hidden) return;
-    let dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now; frame++;
+    let dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now;
+    // Two slow frames during a burst shorten old trails, never the newest hit.
+    if (strokes.length > 1 && dt > .025) lateFrames++;
+    else lateFrames = Math.max(0, lateFrames - 1);
+    if (lateFrames >= 2) { trimUntil = now + 480; lateFrames = 0; }
+    const trim = now < trimUntil;
     if (now < slowUntil) dt *= .6;
     // 터지는 입자(매 프레임)
-    if (parts.length || burstDirty) { bctx.setTransform(bk, 0, 0, bk, 0, 0); bctx.clearRect(0, 0, burst.width / bk, burst.height / bk); }
-    burstDirty = parts.length > 0;
+    if (strokes.length || parts.length || burstDirty) { bctx.setTransform(bk, 0, 0, bk, 0, 0); bctx.clearRect(0, 0, burst.width / bk, burst.height / bk); }
+    burstDirty = parts.length + strokes.length > 0;
+    for (let i=strokes.length-1; i>=0; i--) {
+      const p=strokes[i];
+      p.age += dt * (trim && p.age > .09 ? 2.4 : 1);
+      if (p.age>=p.life) strokes.splice(i,1);
+      else paint(bctx,p);
+    }
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i]; p.age += dt; if (p.age >= p.life) { parts.splice(i, 1); continue; }
       const t = p.age / p.life, d = Math.exp(-p.drag * dt);
-      p.vx = p.vx * d + p.ax * dt; p.vy = p.vy * d + p.ay * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+      p.vx *= d; p.vy = p.vy * d + p.ay * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
       const a = p.type === 'ring' ? 1 - t : t < .15 ? t / .15 : 1 - (t - .15) / .85;
       bctx.globalAlpha = Math.max(0, a); bctx.globalCompositeOperation = p.add ? 'lighter' : 'source-over';
-      const s = p.size * (1 + p.grow * t);
+      const s = p.size;
       if (p.type === 'glow') bctx.drawImage(glow(p.col), p.x - s, p.y - s, s * 2, s * 2);
       else if (p.type === 'ring') {
         // Two tapered arcs leave the centre and the damage label clear.
@@ -137,7 +152,6 @@ const FXP = (() => {
         bctx.arc(p.x, p.y, radius, angle + Math.PI, angle + Math.PI + 2.62);
         bctx.stroke();
       }
-      else if (p.type === 'smoke') { bctx.globalAlpha = a * .5; bctx.drawImage(glow(p.col), p.x - s, p.y - s, s * 2, s * 2); }
       else {
         bctx.save(); bctx.translate(p.x, p.y); bctx.rotate(p.type === 'streak' ? Math.atan2(p.vy, p.vx) : p.rot); bctx.fillStyle = p.col; bctx.beginPath();
         if (p.type === 'shard') { bctx.moveTo(0, -s); bctx.lineTo(s * .55, s * .7); bctx.lineTo(-s * .55, s * .5); }
@@ -150,7 +164,7 @@ const FXP = (() => {
     bctx.globalAlpha = 1; bctx.globalCompositeOperation = 'source-over';
     // 배경 환경 입자(초당 20번이면 충분)
     ambAcc += dt; if (ambs.length && ambAcc >= .05) { drawAmbient(ambAcc, now); ambAcc = 0; }
-    if (parts.length || ambs.length) raf = requestAnimationFrame(tick);
+    if (strokes.length || parts.length || ambs.length) raf = requestAnimationFrame(tick);
   }
   // ── 환경(맵별로 살아 있는 배경) ──
   function seedAmbient(reset) {
@@ -190,47 +204,243 @@ const FXP = (() => {
     const k = env.kind, floor = at.floor ?? at.y;
     spray({ x: at.x, y: floor }, k === 'leaf' ? 8 : 10, { dir: -Math.PI / 2, spread: 1.1, v: [90, 260], g: 420, drag: 1.2, life: [.6, 1.1], size: k === 'leaf' ? [4, 7] : [2, 4], cols: env.cols, type: k === 'leaf' ? 'leaf' : 'glow', add: k !== 'leaf', r: (at.w || 60) * .3, ry: 4 });
   }
-  // ── 공개 연출 ──
-  let avg = 0;
-  function isBig(amount, crit) { const a = Number(amount) || 0; const big = crit || (avg > 0 && a > avg * 1.9); avg = avg ? avg * .9 + a * .1 : a; return big; }
-  function hit(o) {
-    // o: { el, at:{x,y,w,h,floor}, elem, crit, amount }
-    if (!root) return;
-    const col = COL[o.elem] || COL.phys, big = isBig(o.amount, o.crit), at = o.at;
-    squash(o.el, o.crit ? 1.25 : 1);
-    if (level >= 1) { if (detail('rim', at)) rim(o.el, col[1]); light(at, col[1], o.crit ? .13 : .085); }
-    if (big) {
-      const rw = Math.min(at.w || 80, 170);
-      ringFx(at, rw * .2, rw * (o.crit ? 1.38 : 1.06), col[0], .42, o.crit ? 9 : 6);
-      if (detail('burst', at)) {
-        if (level >= 1) crack({ x: at.x + rnd(-10, 10), y: at.floor ?? (at.y + (at.h || 0) * .45) }, (at.w || 80) * (o.crit ? .9 : .65));
-        envKick(at, o.crit ? 1.2 : .8);
-      }
+  // Vector strokes live in actor space. Each hit gets a fixed seed and a single
+  // timeline, so the silhouette stays coherent across frames and refresh rates.
+  const strokes = [];
+  const TAU = Math.PI * 2;
+  const duration = { phys:.27, blood:.29, fire:.46, cold:.47, elec:.31, holy:.48, wind:.38, dark:.46, heal:.64 };
+  const ease = t => 1 - (1 - t) ** 3;
+  function stroke(at, elem, crit, kind = 'hit') {
+    const trim = performance.now() < trimUntil;
+    const limit = trim ? 10 : [10, 16, 24][level];
+    while (strokes.length >= limit) strokes.shift();
+    const size = Math.max(38, Math.min(118, (at.w || 100) * (card ? .59 : .54)));
+    // Keep up to two dimming trails under the new contact.
+    let intensity = 1, overlap = 0;
+    for (let i=strokes.length-1; i>=0; --i) {
+      const old=strokes[i];
+      if (old.kind!==kind || Math.hypot(at.x-old.x,at.y-old.y) > size*.28) continue;
+      if (++overlap > level || trim) strokes.splice(i,1);
+      else { old.intensity*=.58; intensity=.93; }
+    }
+    strokes.push({ intensity, x:at.x, y:at.y, elem, kind, crit, seed:rnd(-.14,.14), size, age:0,
+      life:kind === 'cast' ? .56 : kind === 'kill' ? .52 : duration[elem] || .3 });
+    kick();
+  }
+  // The two builds supply their own artwork. Feather cut-off edges once per
+  // texture, before combat, instead of creating images or masks on each hit.
+  const brushes = new Map();
+  function prepareBrushes(textures) {
+    for (const [name,src] of Object.entries(textures || {})) {
+      const im = new Image();
+      im.onload = () => {
+        const tile = document.createElement('canvas');
+        const w = tile.width = tile.height = Math.min(384, im.naturalWidth);
+        const ctx = tile.getContext('2d');
+        ctx.drawImage(im,0,0,w,w);
+        const mask = ctx.createRadialGradient(w/2,w/2,w*.32,w/2,w/2,w*.50);
+        mask.addColorStop(0,'#000'); mask.addColorStop(1,'transparent');
+        ctx.globalCompositeOperation = 'destination-in';
+        ctx.fillStyle = mask; ctx.fillRect(0,0,w,w);
+        brushes.set(name,tile);
+      };
+      im.src = src;
     }
   }
-  const squashes = new WeakMap();
-  function squash(el, k = 1) {
-    if (!el || level < 1 || !el.animate) return;
-    const prev = squashes.get(el);
-    if (prev?.playState === 'running') {
-      if ((prev.currentTime || 0) < 95) return;
-      prev.cancel();
+  function stamp(c, name, w, h, y, a, angle=0) {
+    const tile=brushes.get(name);
+    if (!tile || a<=0) return;
+    c.save(); c.globalAlpha*=Math.min(1,a); c.translate(0,y); c.rotate(angle);
+    c.drawImage(tile,-w/2,-h/2,w,h); c.restore();
+  }
+  function beam(c,x,y,w,h,color,alpha) {
+    c.save(); c.globalAlpha*=alpha;
+    c.drawImage(glow(color),x-w,y-h,w*2,h*2); c.restore();
+  }
+  function flare(c,x,y,r,color) {
+    beam(c,x,y,r,r*.055,color,.68);
+    beam(c,x,y,r*.16,r*.16,color,.7);
+    beam(c,x,y,r*.025,r*.52,'#fffaf0',.8);
+  }
+  // A swept, tapered edge follows the leading point. The back of the stroke
+  // breaks into two much thinner glints on the recovery frames.
+  function sweep(c,t,angle,light,edge,bend) {
+    const u=ease(Math.min(1,t*2.5)), k=1-t;
+    c.save(); c.rotate(angle); c.translate(78*(u-1),0);
+    const head=125*u, tail=-106+114*t*t;
+    for (const [dy,w,col,a] of [[0,25,edge,.32],[0,10,edge,.85],[0,4,light,1],[11,1.6,light,.72],[-9,1,edge,.9]]) {
+      c.save(); c.translate(0,dy); c.globalAlpha*=a;
+      c.fillStyle=col; c.beginPath(); c.moveTo(tail,bend);
+      c.quadraticCurveTo(20,-bend,head,0);
+      c.quadraticCurveTo(20,-bend+w*k,tail,bend);
+      c.fill(); c.restore();
     }
-    const anim = el.animate([{ scale: '1 1' }, { scale: `${1 + .09 * k} ${1 - .11 * k}`, offset: .22 }, { scale: `${1 - .04 * k} ${1 + .06 * k}`, offset: .55 }, { scale: `${1 + .015 * k} ${1 - .015 * k}`, offset: .8 }, { scale: '1 1' }], { duration: 300, easing: 'ease-out' });
-    squashes.set(el, anim);
+    flare(c,head*.78,-bend*.14,22*k,light); c.restore();
+  }
+  function frost(c,t,light) {
+    const u=ease(Math.min(1,t*2.8));
+    for(let i=0;i<(level?10:5);i++){
+      const a=i*2.4, h=(27+i%4*9)*(1-t), w=h*.16;
+      c.save(); c.rotate(a); c.translate(0,-(16+i%3*18)*u-t*47);
+      c.rotate(t*(i%2?1:-1));
+      c.beginPath(); c.moveTo(0,-h); c.lineTo(w,0); c.lineTo(-w*.3,h*.17);
+      c.lineTo(-w*1.4,-h*.1); c.closePath();
+      c.fillStyle='#367ced'; c.fill(); c.lineWidth=1; c.strokeStyle=light; c.stroke();
+      c.beginPath(); c.moveTo(0,-h); c.lineTo(w,0); c.lineTo(-w*.45,-h*.18);
+      c.fillStyle=light; c.fill(); c.restore();
+    }
+  }
+  function lightning(c,t,seed) {
+    const k=1-t;
+    for(let i=0;i<3;i++){
+      c.save(); c.rotate((i-1)*1.9);
+      c.beginPath(); c.moveTo(0,0);
+      for(let j=1;j<=9;j++){
+        const x=j*3+Math.sin(j*3.7+seed*10+i)*13;
+        c.lineTo(x,-j*13);
+        if(j===4){c.lineTo(x-29,-58);c.lineTo(x-44,-79);c.moveTo(x,-j*13);}
+      }
+      for(const [color,w,a] of [['#652bff',12,.25],['#a076ff',5,.72],['#f4fcff',2,1]]){
+        c.save(); c.globalAlpha*=a; c.lineWidth=w*k; c.strokeStyle=color; c.stroke(); c.restore();
+      }
+      c.restore();
+    }
+  }
+  function paint(c,p) {
+    const t=p.age/p.life, u=ease(Math.min(1,t*2.7)), k=1-t;
+    const [light,edge]=COL[p.elem] || COL.phys;
+    const scale=p.size/100 * (p.crit?1.12:1);
+    c.save(); c.translate(p.x,p.y); c.scale(scale,scale);
+    c.globalCompositeOperation='screen';
+    c.globalAlpha=Math.min(1,k*k*2.2)*p.intensity;
+    if (p.kind==='cast') {
+      if (card && p.elem==='heal') stamp(c,'heal',175,205,-48-26*t,.93);
+      else if(!card) {
+        c.save(); c.scale(1,.34); stamp(c,'magiccircle',214*u,214*u,0,.86,t*.9); c.restore();
+      }
+      beam(c,0,0,88*u,10,edge,.65);
+      for(let i=0;i<5;i++){
+        const a=i*TAU/5+t*1.7;
+        flare(c,Math.cos(a)*u*75,Math.sin(a)*u*15-t*23,15,light);
+      }
+    } else if (p.kind==='kill') {
+      const r=115+144*u;
+      stamp(c,card?'shatter':'dust',r,r,12*t,.9,p.seed+t*.18);
+      for(let i=0;i<7;i++){
+        const a=i*2.4+p.seed;
+        flare(c,Math.cos(a)*r*.42,Math.sin(a)*r*.42-18*u+58*t*t,20*k,light);
+      }
+    } else {
+      c.rotate(p.seed);
+      const e=p.elem, slash=e==='phys'||e==='blood';
+      const w=112+116*u+24*t;
+      beam(c,0,0,76,54,edge,.24*k);
+      if(slash){
+        const angle=e==='blood' ? .64 : -.56;
+        if(card) stamp(c,p.crit?'cross':'slash',w,w,0,.93,angle+.57);
+        sweep(c,t,angle,light,edge,14);
+        if(p.crit && !card) sweep(c,t,angle+1.27,light,edge,-16);
+      } else if(card) {
+        const spin=e==='dark'?-.96:e==='wind' ? .59 : 0;
+        const rising=e==='fire'||e==='cold'||e==='elec'||e==='holy';
+        stamp(c,e,w,w,rising?38-24*u-24*t:0,.96,spin*t);
+      } else if(e==='fire') {
+        stamp(c,'explosion',w,w,0,.9,t*.12);
+        for(let i=0;i<7;i++){
+          const x=Math.sin(i*7.1)*62*u,y=31-(55+13*(i%5))*u-45*t;
+          beam(c,x,y,9*k,32*k,i%2?'#ff581a':'#ffbb39',.7);
+        }
+      } else if(e==='cold') {
+        frost(c,t,light); beam(c,0,0,38,52,'#46bfff',.6*k);
+      } else if(e==='elec') lightning(c,t,p.seed);
+      else if(e==='wind'){
+        for(let i=0;i<3;i++){
+          c.save(); c.translate((i-1)*15,(i-1)*21-24*t);
+          sweep(c,t,-.32+i*.19,light,edge,i%2?54:-56); c.restore();
+        }
+      } else if(e==='holy') {
+        beam(c,0,-12,24*k,143,edge,.72);
+        beam(c,0,-12,6*k,146,light,.97);
+        for(let i=-2;i<=2;i++) flare(c,i*31,Math.cos(i*3.6)*34-57*t,22*k,light);
+      } else if(e==='dark'){
+        c.rotate(-t*2.3);
+        for(let i=0;i<3;i++){
+          c.rotate(TAU/3); c.save(); c.translate(0,-61*(1-u*.56));
+          sweep(c,t,-.2,light,edge,64); c.restore();
+        }
+      }
+      if(!card && level && e!=='fire')stamp(c,'hitspark',w*.84,w*.84,0,.58*k,p.seed);
+      if(p.crit || slash) flare(c,0,0,105*k,light);
+      if (level && p.intensity===1 && t<.36) beam(c,0,0,36,24,'#fff8cf',.74*(1-t/.36));
+    }
+    c.restore();
+  }
+
+
+  // Hold the contact pose on the inner artwork. Input and combat keep moving.
+  const reactions = new Map();
+  function recoil(el, at, crit, elem, color) {
+    if (!el?.animate) return;
+    const prev=reactions.get(el);
+    if(prev) prev.cancel();
+    const sign=elem==='blood' ? -1 : 1;
+    const dx=sign*Math.min(crit?14:8,(at.w||100)*.08)*(level?1:.55)*(card ? .42 : 1);
+    const rise=elem==='wind' ? -12 : crit ? -5 : -2;
+    const base={translate:'0 0',scale:'1',rotate:'0deg'};
+    const contact={translate:dx*.25+'px 0',scale:crit?'1.05 .91':'1.03 .96',rotate:'0deg'};
+    const peak={translate:dx+'px '+rise+'px',scale:'.98 1.035',rotate:sign*(crit?5:2)+'deg'};
+    if(card) {
+      const flat='perspective(580px) rotateY(0deg)';
+      base.transform=flat; contact.transform=flat;
+      peak.transform='perspective(580px) rotateY('+sign*(crit?19:11)+'deg)';
+      contact.boxShadow='inset 0 0 0 3px '+color+',0 0 14px '+color;
+      peak.boxShadow='inset 0 0 0 1px '+color+',0 0 6px '+color;
+    }
+    const a=el.animate([base,{...contact,offset:.055},{...contact,offset:crit ? .20 : .13},
+      {...peak,offset:.37},{...base,translate:(-dx*.13)+'px 0',offset:.72},base],
+      {duration:crit?300:225,easing:'linear'});
+    if(!a) return;
+    reactions.set(el,a);
+    a.onfinish=()=>{ if(reactions.get(el)===a) reactions.delete(el); };
+  }
+  function cast(at, elem) {
+    if (!detail('cast',at)) return;
+    stroke(at,elem,false,'cast');
+    spray(at,9,{dir:-Math.PI/2,spread:.22,v:[85,180],g:-45,life:[.36,.64],size:[2,4],
+      cols:COL[elem]||COL.phys,type:'glow',r:Math.min(75,(at.w||98)*.48),ry:4});
+  }
+  function hit({el,at,elem,crit,amount}) {
+    if(!root || reduced()) return;
+    const col=COL[elem] || COL.phys;
+    const heavy=crit || amount>5000;
+    recoil(el,at,crit,elem,col[1]);
+    stroke(at,elem,crit);
+    if(level && detail('rim',at)) light(at,col[1],crit ? .13 : .085);
+    const accent=performance.now()>=trimUntil && detail('accent',at);
+    const up=elem==='fire'||elem==='holy';
+    spray(at,accent?(heavy?15:9):3,{dir:up?-Math.PI/2:elem==='blood'?Math.PI:0,spread:up ? .72 : 1.55,
+      v:[155,heavy?490:345],g:up?-140:370,drag:1.45,life:[.22,.49],size:[2,5],cols:col,
+      type:elem==='cold'?'shard':up?'glow':'streak',r:9});
+    if (heavy && detail('burst',at)) {
+      ringFx(at,10,Math.min(142,(at.w||100)*.84),col[0],.29,crit?5:3);
+      if(!card) envKick(at,crit?1:.65);
+    }
+  }
+  function kill({at,elem,last}) {
+    if (!root || reduced()) return;
+    const col=COL[elem] || COL.phys;
+    stroke(at,elem,false,'kill');
+    spray(at,last?22:12,{dir:-1.32,spread:1.33,v:[100,315],g:490,drag:.8,life:[.44,.83],size:[3,8],
+      type:'shard',cols:[...col,'#e5b360'],r:Math.min(60,(at.w||80)*.34),ry:18,add:false});
+    ringFx(at,15,Math.min(145,(at.w||100)*.95),col[1],.42,4);
+    if(last) finisher();
   }
   function bounce(el) {
     if (!el || level < 1 || !el.animate) return;
-    el.animate([{ scale: '1 1' }, { scale: '1.06 .92', offset: .3 }, { scale: '.98 1.04', offset: .65 }, { scale: '1 1' }], { duration: 340, easing: 'ease-out' });
-  }
-  function rim(el, c) {
-    if (!el || !el.animate) return;
-    el.animate([{ filter: `drop-shadow(0 0 0 ${c})` }, { filter: `drop-shadow(0 0 7px ${c}) brightness(1.12)`, offset: .25 }, { filter: `drop-shadow(0 0 0 ${c})` }], { duration: 320, easing: 'ease-out' });
+    el.animate([{ scale:'1' }, { scale:'1.045 .94',offset:.32 }, { scale:'.99 1.02',offset:.64 },{ scale:'1' }],{duration:260,easing:'ease-out'});
   }
 
-  // Keep the public method for existing hosts without creating a screen overlay.
-  // Brief light at the target only. No viewport flash, inversion or repeated strobe.
-  let lightAt = -Infinity, impactAt = -Infinity;
+  let lightAt = -Infinity;
   function light(at, color, power = .12) {
     if (!root || level < 1 || reduced()) return;
     const now = performance.now(); if (now - lightAt < 90) return; lightAt = now;
@@ -240,79 +450,6 @@ const FXP = (() => {
     el.style.cssText = `left:${at.x}px;top:${at.y}px;width:${w}px;height:${h}px;--c:${color};--p:${Math.min(.16, power)}`;
     root.append(el); setTimeout(() => el.remove(), 260);
   }
-  function impact(at) {
-    if (!root || level < 1 || reduced()) return;
-    const now = performance.now(); if (now - impactAt < 300) return; impactAt = now;
-    ringFx(at, 10, Math.min(145, (at.w || 80) * 1.25), '#e6b968', .24, 4);
-  }
-  function pillar(at, color) {
-    if (!root || level < 1 || reduced()) return;
-    const el = document.createElement('i'); el.className = 'fxp-local-pillar';
-    const h = Math.min(240, Math.max(80, (at.h || 100) * 1.3));
-    el.style.cssText = `left:${at.x}px;top:${at.y}px;width:${Math.min(90, Math.max(36, (at.w || 80) * .6))}px;height:${h}px;--c:${color}`;
-    root.append(el); setTimeout(() => el.remove(), 420);
-  }
-
-
-  // 바닥 균열: 절차적으로 그린 금. 라운드가 바뀌면 서서히 사라진다
-  let crackN = 0;
-  function crack(at, size) {
-    if (crackN > 14) return; crackN++;
-    decal.classList.remove('fade');
-    const c = dctx; c.setTransform(bk, 0, 0, bk, 0, 0); c.lineCap = 'round'; c.lineJoin = 'round';
-    const branches = 5 + ((Math.random() * 3) | 0), paths = [];
-    for (let b = 0; b < branches; b++) {
-      let a = b / branches * 6.283 + rnd(-.3, .3), x = at.x, y = at.y; const pts = [[x, y]], len = size * rnd(.45, 1);
-      for (let s = 0; s < 5; s++) { a += rnd(-.5, .5); x += Math.cos(a) * len / 5; y += Math.sin(a) * len / 5 * .45; pts.push([x, y]); }
-      paths.push(pts);
-    }
-    for (const [w, col, dy] of [[3.2, 'rgba(255,230,190,.18)', 1.2], [2.2, 'rgba(8,4,14,.62)', 0]]) {
-      c.strokeStyle = col; c.lineWidth = w;
-      for (const pts of paths) { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y + dy) : c.moveTo(x, y + dy)); c.stroke(); }
-    }
-    c.fillStyle = 'rgba(8,4,14,.35)'; c.beginPath(); c.ellipse(at.x, at.y, size * .16, size * .07, 0, 0, 6.283); c.fill();
-    clearTimeout(crack.t); crack.t = setTimeout(clearDecals, 14000);
-  }
-  function clearDecals() {
-    if (!crackN) return; decal.classList.add('fade');
-    setTimeout(() => { if (decal.classList.contains('fade')) { dctx.setTransform(1, 0, 0, 1, 0, 0); dctx.clearRect(0, 0, decal.width, decal.height); crackN = 0; decal.classList.remove('fade'); } }, 900);
-  }
-  // 속성별 처치: 화염은 재로, 얼음은 조각으로, 번개는 그을림, 암흑은 빨려 들어감 …
-  function kill(o) {
-    if (!root) return;
-    const at = o.at, w = at.w || 80, h = at.h || 100, e = COL[o.elem] ? o.elem : 'phys', col = COL[e];
-    const el = o.el, A = (kf, ms) => el && el.animate && el.animate(kf, { duration: ms, easing: 'ease-out' });
-    if (e === 'fire') {
-      spray(at, 26, { dir: -Math.PI / 2, spread: .9, v: [60, 220], g: -120, drag: 1.4, life: [.6, 1.3], size: [3, 6], cols: ['#ffd36a', '#ff7a2a', '#ff4a1a'], type: 'glow', r: w * .4, ry: h * .35 });
-      spray(at, 14, { dir: Math.PI / 2, spread: 1.4, v: [10, 60], g: 60, drag: 1, life: [1, 1.8], size: [2, 4], cols: ['#5a5560', '#8a8490', '#3a3540'], type: 'shard', add: false, r: w * .4, ry: h * .3 });
-      A([{ filter: 'none' }, { filter: 'sepia(.8) saturate(2.5) hue-rotate(-20deg) brightness(1.2)', offset: .3 }, { filter: 'brightness(.25) saturate(0)' }], 520);
-    } else if (e === 'cold') {
-      spray(at, 22, { v: [140, 340], g: 520, drag: 1, life: [.6, 1], size: [5, 10], cols: ['#e8fbff', '#9ee3ff', '#62cfff'], type: 'shard', r: w * .25, ry: h * .25 });
-      spray(at, 8, { v: [10, 40], g: -20, drag: 1, life: [.8, 1.2], size: [18, 30], cols: ['#bfeaff'], type: 'smoke', r: w * .3 });
-      A([{ filter: 'none' }, { filter: 'saturate(.5) hue-rotate(170deg) brightness(1.25)', offset: .35 }, { filter: 'saturate(.3) hue-rotate(170deg) brightness(.8)' }], 420);
-    } else if (e === 'elec') {
-      spray(at, 20, { v: [220, 480], drag: 3, life: [.18, .4], size: [3, 5], cols: ['#ffffff', '#cdb4ff', '#a77bff'], type: 'streak', r: w * .2 });
-      spray(at, 10, { v: [20, 70], g: -60, drag: 1, life: [.6, 1], size: [10, 18], cols: ['#3a2e48'], type: 'smoke', add: false, r: w * .3 });
-      A([{ filter: 'none' }, { filter: 'brightness(.4) saturate(.6)' }], 420);
-    } else if (e === 'dark') {
-      for (let i = 0; i < Math.round(16 * [.35, .7, 1][level]); i++) { const a = rnd(0, 6.283), r = rnd(w * .6, w * 1.1); add({ x: at.x + Math.cos(a) * r, y: at.y + Math.sin(a) * r * .8, vx: -Math.cos(a) * r * 2.2, vy: -Math.sin(a) * r * 1.8, ax: 0, ay: 0, drag: 2.5, life: .5, size: rnd(12, 22), col: '#7b2cff', type: 'smoke', add: true, grow: -.6 }); }
-      setTimeout(() => spray(at, 12, { v: [80, 200], drag: 2, life: [.4, .7], size: [14, 26], cols: ['#3b1066', '#7b2cff'], type: 'smoke', grow: .8 }), 380);
-      A([{ scale: '1', filter: 'none' }, { scale: '.86', filter: 'brightness(.5) saturate(1.6) hue-rotate(40deg)', offset: .6 }, { scale: '.8', filter: 'brightness(.2)' }], 520);
-    } else if (e === 'wind') {
-      for (let i = 0; i < Math.round(18 * [.35, .7, 1][level]); i++) { const a = rnd(0, 6.283); add({ x: at.x, y: at.y, vx: Math.cos(a) * 160 - Math.sin(a) * 140, vy: Math.sin(a) * 120 + Math.cos(a) * 140, ax: 0, ay: -40, drag: 1.5, life: rnd(.7, 1.1), size: rnd(4, 7), col: ['#e6fff0', '#8ff0b8', '#44e08a'][i % 3], type: 'leaf', add: false, rot: a, vr: 10 }); }
-      A([{ translate: '0 0', rotate: '0deg' }, { translate: '0 -14px', rotate: '8deg', offset: .5 }, { translate: '0 0', rotate: '0deg' }], 420);
-    } else if (e === 'holy') {
-      pillar(at, col[1]);
-      spray(at, 22, { dir: -Math.PI / 2, spread: .35, v: [60, 200], g: -60, drag: 1, life: [.8, 1.4], size: [2, 4], cols: ['#fffbe0', '#ffe08a', '#ffd04a'], type: 'glow', r: w * .4, ry: h * .3 });
-      A([{ filter: 'none' }, { filter: 'sepia(.5) saturate(1.4) brightness(1.25)', offset: .4 }, { filter: 'sepia(.5) brightness(.8)' }], 480);
-    } else {
-      spray({ x: at.x, y: at.floor ?? at.y }, 18, { dir: -Math.PI / 2, spread: 1.3, v: [80, 240], g: 520, drag: .8, life: [.6, 1], size: [3, 7], cols: ['#b8a888', '#8a7c66', '#d8c8a8'], type: 'shard', add: false, r: w * .3, ry: 4 });
-      spray({ x: at.x, y: at.floor ?? at.y }, 6, { v: [20, 60], g: -10, drag: 1, life: [.8, 1.2], size: [20, 34], cols: ['#a89880'], type: 'smoke', add: false, r: w * .35, ry: 6 });
-    }
-    ringFx(at, Math.min(w * .2, 40), Math.min(w * 1.3, 230), col[1], .5, 7);
-    if (o.last) finisher(at);
-  }
-
   // Last hit: short particle slowdown and a restrained actor-group punch.
   function finisher() {
     if (level < 1 || reduced()) return;
@@ -324,8 +461,19 @@ const FXP = (() => {
       actor.animate([{ scale:'1' }, { scale:'1.025', offset:.3 }, { scale:'1' }], { duration:280, easing:'ease-out' });
     }
   }
-  // Preserve the host API without moving the battle background.
-  function pan() { /* Keep the background stationary during combat. */ }
+  // The newest number stays at contact. Move earlier numbers as a group
+  // without querying layout or delaying the next event.
+  const labels = new WeakMap();
+  function stackDamage(actor, label) {
+    const older = (labels.get(actor) || []).filter(node => node.isConnected);
+    older.unshift(label);
+    if (older.length > 3) {
+      const retiring = older.pop();
+      retiring.animate([{opacity:.55},{opacity:0}],{duration:90,fill:'forwards'}).onfinish=()=>retiring.remove();
+    }
+    for (let i=1;i<older.length;i++) older[i].dataset.rank=String(i);
+    labels.set(actor,older);
+  }
   // Low HP: a steady border on the profile, without a viewport overlay.
   function crisis(on) { if (root) root.dataset.crisis = on ? '1' : '0'; }
   // HP 잔상 바: 줄어들면 흰 잔상이 늦게 따라온다
@@ -347,5 +495,6 @@ const FXP = (() => {
     a.innerHTML = '<svg viewBox="-50 -50 100 100"><circle r="46" class="o"/><circle r="38" class="i"/><path class="s" d="M0-38L33 19H-33Z M0 38L-33-19H33Z"/></svg>' + '<b></b>'.repeat(level >= 2 ? 6 : 3);
     el.prepend(a);
   }
-  return { ring: ringFx, hitBox, detail, clearTransient, init, setLevel, get level() { return level; }, hit, kill, bounce, squash, crisis, ghost, aura, pan, setEnv, clearDecals, finisher, impact };
+  return { ring:ringFx, hitBox, detail, clearTransient, init, setLevel, get level() { return level; },
+    stackDamage, cast, hit, kill, bounce, crisis, ghost, aura, setEnv, colors:COL };
 })();

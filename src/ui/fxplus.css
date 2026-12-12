@@ -1,12 +1,8 @@
 /* ══════════ 연출 강화 모듈 FXP (카드배틀·횡스크롤 공용, 같은 파일) ══════════ */
 .fxp-cv{position:absolute;left:0;top:0;pointer-events:none}
-.fxp-burst{z-index:60}
-.fxp-decal{z-index:0;transition:opacity .9s ease}
-.fxp-decal.fade{opacity:0}
+.fxp-burst{z-index:5;mix-blend-mode:screen}
+#app>.fxp-burst{z-index:24}
 .fxp-amb{position:fixed;inset:0;width:100vw;height:100vh;z-index:0}
-.fxp-ov{position:fixed;inset:0;pointer-events:none;z-index:9000}
-/* Combat feedback stays local; old viewport overlay classes cannot become visible. */
-.fxp-impact,.fxp-light,.fxp-pillar,.fxp-crisis{display:none!important}
 .app[data-crisis="1"] .profile{border-color:#a84b58}
 /* HP 잔상 바 */
 .fxp-ghost{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,246,230,.78);border-radius:inherit;transition:width .5s cubic-bezier(.3,.6,.3,1) .35s;pointer-events:none}
@@ -24,11 +20,9 @@
 .fxp-aura.floor{top:auto;bottom:-12%;width:115%;transform:translateX(-50%) rotateX(72deg)}
 @keyframes fxpSpin{to{transform:rotate(360deg)}}
 @keyframes fxpOrbit{from{transform:rotate(0) translateX(660%) rotate(45deg)}to{transform:rotate(360deg) translateX(660%) rotate(45deg)}}
-@media (prefers-reduced-motion: reduce){.fxp-aura svg,.fxp-aura b,.fxp-exp,.fxp-crisis.on{animation:none}}
+@media (prefers-reduced-motion: reduce){.fxp-aura svg,.fxp-aura b,.fxp-exp{animation:none}}
 
 /* Softer target-local feedback. Both dimensions are capped in JavaScript. */
-.fxp-local-light{position:absolute;pointer-events:none;z-index:55;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(ellipse,var(--c),transparent 68%);opacity:0;animation:fxpLocalLight .22s ease-out forwards}
+.fxp-local-light{position:absolute;pointer-events:none;z-index:5;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(ellipse,var(--c),transparent 68%);opacity:0;animation:fxpLocalLight .22s ease-out forwards}
 @keyframes fxpLocalLight{0%{opacity:0;transform:translate(-50%,-50%) scale(.65)}20%{opacity:var(--p,.12)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.1)}}
-.fxp-local-pillar{position:absolute;pointer-events:none;z-index:54;transform:translate(-50%,-65%);background:linear-gradient(90deg,transparent,var(--c),transparent);opacity:0;animation:fxpLocalPillar .36s ease-out forwards}
-@keyframes fxpLocalPillar{0%{opacity:0;transform:translate(-50%,-65%) scaleX(.5)}20%{opacity:.16}100%{opacity:0;transform:translate(-50%,-75%) scaleX(.7)}}
-@media(prefers-reduced-motion:reduce){.fxp-local-light,.fxp-local-pillar{display:none}}
+@media(prefers-reduced-motion:reduce){.fxp-local-light{display:none}}
