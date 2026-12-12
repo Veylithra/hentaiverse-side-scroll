@@ -1,0 +1,235 @@
+{
+  "liveBattle": false,
+  "cases": [
+    {
+      "locale": "ko",
+      "width": 1600,
+      "mode": "named",
+      "expectedMs": 1000,
+      "elapsed": 1190.7,
+      "durations": [],
+      "remaining": 0
+    },
+    {
+      "locale": "ko",
+      "width": 1600,
+      "mode": "fallback",
+      "expectedMs": 1000,
+      "elapsed": 1014.1,
+      "durations": [],
+      "remaining": 0
+    },
+    {
+      "locale": "ko",
+      "width": 390,
+      "mode": "named",
+      "expectedMs": 1000,
+      "elapsed": 1022.9,
+      "durations": [],
+      "remaining": 0
+    },
+    {
+      "locale": "ko",
+      "width": 390,
+      "mode": "fallback",
+      "expectedMs": 1000,
+      "elapsed": 1013.2,
+      "durations": [],
+      "remaining": 0
+    },
+    {
+      "locale": "ko",
+      "mode": "sequence-and-cancel",
+      "starts": [
+        265.29999999981374,
+        1265.2999999998137
+      ],
+      "remaining": 0,
+      "timers": 0
+    },
+    {
+      "locale": ".en",
+      "width": 1600,
+      "mode": "named",
+      "expectedMs": 1000,
+      "elapsed": 1040.2,
+      "durations": [],
+      "remaining": 0
+    },
+    {
+      "locale": ".en",
+      "width": 1600,
+      "mode": "fallback",
+      "expectedMs": 1000,
+      "elapsed": 1013.9,
+      "durations": [],
+      "remaining": 0
+    },
+    {
+      "locale": ".en",
+      "width": 390,
+      "mode": "named",
+      "expectedMs": 1000,
+      "elapsed": 1025.7,
+      "durations": [],
+      "remaining": 0
+    },
+    {
+      "locale": ".en",
+      "width": 390,
+      "mode": "fallback",
+      "expectedMs": 1000,
+      "elapsed": 1014.9,
+      "durations": [],
+      "remaining": 0
+    },
+    {
+      "locale": ".en",
+      "mode": "sequence-and-cancel",
+      "starts": [
+        256.19999999925494,
+        1265.199999999255
+      ],
+      "remaining": 0,
+      "timers": 0
+    },
+    {
+      "locale": ".ja",
+      "width": 1600,
+      "mode": "named",
+      "expectedMs": 1000,
+      "elapsed": 1003.1,
+      "durations": [],
+      "remaining": 0
+    },
+    {
+      "locale": ".ja",
+      "width": 1600,
+      "mode": "fallback",
+      "expectedMs": 1000,
+      "elapsed": 1014.9,
+      "durations": [],
+      "remaining": 0
+    },
+    {
+      "locale": ".ja",
+      "width": 390,
+      "mode": "named",
+      "expectedMs": 1000,
+      "elapsed": 1008.5,
+      "durations": [],
+      "remaining": 0
+    },
+    {
+      "locale": ".ja",
+      "width": 390,
+      "mode": "fallback",
+      "expectedMs": 1000,
+      "elapsed": 1015,
+      "durations": [],
+      "remaining": 0
+    },
+    {
+      "locale": ".ja",
+      "mode": "sequence-and-cancel",
+      "starts": [
+        262.09999999962747,
+        1255.699999999255
+      ],
+      "remaining": 0,
+      "timers": 0
+    },
+    {
+      "locale": ".zh-CN",
+      "width": 1600,
+      "mode": "named",
+      "expectedMs": 1000,
+      "elapsed": 1023.2,
+      "durations": [],
+      "remaining": 0
+    },
+    {
+      "locale": ".zh-CN",
+      "width": 1600,
+      "mode": "fallback",
+      "expectedMs": 1000,
+      "elapsed": 1014.1,
+      "durations": [],
+      "remaining": 0
+    },
+    {
+      "locale": ".zh-CN",
+      "width": 390,
+      "mode": "named",
+      "expectedMs": 1000,
+      "elapsed": 1007.6,
+      "durations": [],
+      "remaining": 0
+    },
+    {
+      "locale": ".zh-CN",
+      "width": 390,
+      "mode": "fallback",
+      "expectedMs": 1000,
+      "elapsed": 1014.5,
+      "durations": [],
+      "remaining": 0
+    },
+    {
+      "locale": ".zh-CN",
+      "mode": "sequence-and-cancel",
+      "starts": [
+        263.19999999925494,
+        1265.0999999996275
+      ],
+      "remaining": 0,
+      "timers": 0
+    },
+    {
+      "locale": ".zh-TW",
+      "width": 1600,
+      "mode": "named",
+      "expectedMs": 1000,
+      "elapsed": 1014,
+      "durations": [],
+      "remaining": 0
+    },
+    {
+      "locale": ".zh-TW",
+      "width": 1600,
+      "mode": "fallback",
+      "expectedMs": 1000,
+      "elapsed": 1014.6,
+      "durations": [],
+      "remaining": 0
+    },
+    {
+      "locale": ".zh-TW",
+      "width": 390,
+      "mode": "named",
+      "expectedMs": 1000,
+      "elapsed": 1041.3,
+      "durations": [],
+      "remaining": 0
+    },
+    {
+      "locale": ".zh-TW",
+      "width": 390,
+      "mode": "fallback",
+      "expectedMs": 1000,
+      "elapsed": 1012.9,
+      "durations": [],
+      "remaining": 0
+    },
+    {
+      "locale": ".zh-TW",
+      "mode": "sequence-and-cancel",
+      "starts": [
+        267.30000000074506,
+        1263.1000000005588
+      ],
+      "remaining": 0,
+      "timers": 0
+    }
+  ]
+}

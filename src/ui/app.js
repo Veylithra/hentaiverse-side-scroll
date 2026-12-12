@@ -1762,10 +1762,10 @@ function namedIntro(m) {
     if (target && from.width) {
       const dx = (target.left + target.width / 2) - (from.left + from.width / 2), dy = (target.top + target.height / 2) - (from.top + from.height / 2);
       const sc = Math.max(.15, Math.min(target.width / from.width, target.height / from.height));
-      pic.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${dx}px,${dy}px) scale(${sc})`, opacity: .9 }], { duration: 480, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' })
+      pic.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${dx}px,${dy}px) scale(${sc})`, opacity: .9 }], { duration: 300, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' })
         .onfinish = () => { box.remove(); if (card) restart(card, 'ni-arrive', 600); };
-    } else namedLater(() => box.remove(), 400);
-  }, 1100);
+    } else namedLater(() => box.remove(), 300);
+  }, 700);
 }
 const rosterRender0 = renderRoster;
 renderRoster = function (list) {
@@ -1774,7 +1774,7 @@ renderRoster = function (list) {
   // 0.16.18: 여러 네임드가 한꺼번에 나오면 강한 순서로 컷인을 보여 준다
   const fresh = list.filter(m => isNamed(m) && !isDead(m) && !namedSeen.has(m.id + '|' + m.name)).sort((x, y) => namedPower(y) - namedPower(x));
   fresh.forEach(m => namedSeen.add(m.id + '|' + m.name));
-  fresh.slice(0, 2).forEach((m, i) => namedLater(() => namedIntro(m), 250 + i * 1500));
+  fresh.slice(0, 2).forEach((m, i) => namedLater(() => namedIntro(m), 250 + i * 1000));
 };
 
 // ── 크레딧 금화: 크레딧을 얻으면 금화가 캐릭터 앞 땅바닥에 떨어져 튕긴다 ──
