@@ -134,6 +134,7 @@ function createEnemy(monster) {
 }
 
 function removeEnemy(el) {
+  cancelAnimationFrame(el._chargeFrame);
   if (el._entryTimer) { clearTimeout(el._entryTimer); el._entryTimer = 0; entryQueue = Math.max(0, entryQueue - 1); }
   clearTimeout(el._walkTimer); clearTimeout(el._deathTimer);
   for (const a of el.getAnimations({ subtree: true })) { a.onfinish = null; a.oncancel = null; a.cancel(); }
@@ -768,24 +769,37 @@ function charge(el, onContact) {
   if (busy.has(el) || el.classList.contains('dead') || el.classList.contains('entering')) { onContact?.(); return; }
   busy.add(el);
   playBuf('monsterSwing', .45);
-  const e = el.getBoundingClientRect(), h = heroArt.getBoundingClientRect();
-  const dx = Math.min(0, (h.left + h.width * .72) - (e.left + e.width * .2));
-  const z = el.style.zIndex; el.style.zIndex = '400';
-  el.animate([
-    { transform: 'translate(0,0)' }, { transform: `translate(${dx * .35}px,-34px)`, offset: .3 },
-    { transform: `translate(${dx * .7}px,0)`, offset: .62 }, { transform: `translate(${dx * .88}px,-14px)`, offset: .82 },
-    { transform: `translate(${dx}px,0)` },
-  ], { duration: 560, easing: 'cubic-bezier(.5,0,.75,.4)', fill: 'forwards' }).onfinish = () => {
-    // 부딪힘: 불법사는 붉게 번쩍이며 밀리고, 몬스터는 튕겨서 제자리로 돌아간다
-    heroHurt();
-    const c = centerOf(heroArt, .7, .5);
-    impact(c.x, c.y, 'hit', false);
-    onContact?.();
-    el.animate([
-      { transform: `translate(${dx}px,0) scale(1.08,.9)` }, { transform: `translate(${dx * .55}px,-46px) rotate(8deg)`, offset: .45 },
-      { transform: 'translate(0,0) scale(1.06,.93)', offset: .9 }, { transform: 'translate(0,0)' },
-    ], { duration: 620, easing: 'ease-out' }).onfinish = () => { busy.delete(el); el.style.zIndex = z; };
-  };
+  // Walking and rank changes animate left independently. Recompute the available
+  // distance from the current slot so a charge cannot carry the enemy past the hero.
+  const start = performance.now();
+  let landed = false;
+  el.classList.add('charging');
+  function step(now) {
+    if (!el.isConnected) return;
+    const elapsed = Math.max(0, now - start);
+    if (!landed && elapsed >= 560) {
+      landed = true;
+      heroHurt();
+      const c = centerOf(heroArt, .7, .5);
+      impact(c.x, c.y, 'hit', false);
+      onContact?.();
+    }
+    if (elapsed >= 1180) {
+      el.style.removeProperty('translate');
+      el.classList.remove('charging');
+      busy.delete(el);
+      return;
+    }
+    const t = landed ? (elapsed - 560) / 620 : elapsed / 560;
+    const travel = landed ? (1 - t) ** 2 : t * (.35 + .65 * t);
+    const jump = landed ? 46 * Math.sin(Math.PI * t) : (34 - 20 * t) * Math.abs(Math.sin(2 * Math.PI * t));
+    const front = hero.offsetLeft + hero.offsetWidth * .72;
+    const slot = enemiesEl.offsetLeft + el.offsetLeft;
+    const dx = Math.min(0, front - slot);
+    el.style.translate = `${dx * travel}px ${-jump}px`;
+    el._chargeFrame = requestAnimationFrame(step);
+  }
+  el._chargeFrame = requestAnimationFrame(step);
 }
 function aliveEnemies() {
   return [...enemies.values()].filter(el => !el.classList.contains('dead') && !el.classList.contains('entering') && el._entered)

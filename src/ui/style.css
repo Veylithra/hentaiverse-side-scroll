@@ -316,7 +316,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 }
 
 /* ── 처치 연출 ── */
-.enemy.dying{z-index:400!important}
+.enemy.dying,.enemy.charging{z-index:400!important}
 .enemy.dying .unit-hp,.enemy.dying .nameplate{opacity:0}
 .death-wave{position:absolute;width:var(--size,200px);height:var(--size,200px);border-radius:50%;transform:translate(-50%,-50%) scale(.1);border:3px solid #fff2d0;box-shadow:0 0 24px #ffb14d,inset 0 0 24px #ffb14d;pointer-events:none;animation:deathWave .7s cubic-bezier(.1,.7,.3,1) forwards}
 .death-wave--named{border-color:#ffe39a;box-shadow:0 0 40px #ffcc4d,inset 0 0 40px #ff9d2e}

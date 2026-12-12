@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.16.57
+// @version      0.16.58
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -649,6 +649,17 @@
   // ── 원래 핸버스 조작 연결 ──
   const COMMANDS=[['attack',['attack']],['skill',['skillbook','spellbook','magic','spell','skills','skill']],['items',['items','item']],['spirit',['spirit']],['defend',['defend','defense']],['focus',['focus']]];
   function findCommand(aliases){
+    // Use the native command even when a skin moves or hides the entire strip.
+    // A disabled command must never fall through to an unrelated text match.
+    for(const id of aliases){
+      const key=document.getElementById('ckey_'+id);
+      if(!key) continue;
+      if(key.matches(':disabled,[disabled],[aria-disabled="true"],[inert]')) return null;
+      const inner=key.matches('button,a,input,[onclick]') || key.onclick ? null :
+        key.querySelector('button,input[type="button"],[onclick]');
+      const control=inner||key;
+      return control.matches(':disabled,[disabled],[aria-disabled="true"]') ? null : control;
+    }
     const roots=[...document.querySelectorAll('#battle_left,#battle_main,#battle_right,[id^="battle_"]')];
     const scope=roots.length?roots:[document];
     const candidates=[...new Set(scope.flatMap(root=>[...root.querySelectorAll('[id^="ckey_"],[data-command],button,a,[role="button"],[onclick]')]))];
@@ -698,12 +709,15 @@
     if(!entry) return;
     const nativeButton=findCommand(entry[1]);
     if(!nativeButton) return;
-    clickNative(nativeButton);
+    // Touch does not produce the hover that prepares the original command pane.
+    nativeButton.dispatchEvent(new MouseEvent('mouseover',{bubbles:true,view:window}));
+    nativeButton.click();
+    scheduleSync();
     // 공격 버튼을 누른 뒤 몬스터를 누르는 두 단계 조작을 연결한다.
     attackTargetPendingUntil=key==='attack'?Date.now()+8000:0;
   }
   // 스킬·아이템 목록 같은 원래 메뉴는 횡스크롤 화면 위로 띄운다
-  const MENU_SELECTOR='#table_magic,#table_item,#table_items,#table_skills,#pane_skill,#pane_magic,#pane_item,#pane_items,#itempane,[id^="ikey_"]';
+  const MENU_SELECTOR='#table_magic,#table_item,#table_items,#table_skill,#table_skills,#table_spell,#pane_skill,#pane_skills,#pane_magic,#pane_spell,#pane_item,#pane_items,#itempane,[id^="ikey_"]';
   const raisedMenus=new Set();
   function raiseMenus(){
     const menus=new Set();
@@ -938,7 +952,7 @@
 
   function findJpxWidget() {
     const nodes=[...document.querySelectorAll('#ctrl-widget,.jpx-control-widget')].filter(node=>node.isConnected && !node.closest('.hv-battle-grid .hv-battle-card'));
-    const visible=nodes.filter(node=>{const s=getComputedStyle(node),b=node.getBoundingClientRect();return s.display!=='none'&&s.visibility!=='hidden'&&Number(s.opacity)!==0&&b.width>0&&b.height>0;});
+    const visible=nodes.filter(node=>{const s=getComputedStyle(node),b=node.getBoundingClientRect();return s.display!=='none'&&s.visibility!=='hidden'&&(Number(s.opacity)!==0||node===jpxHost)&&b.width>0&&b.height>0;});
     const pool=visible.length?visible:nodes;
     return pool.find(node=>node.id==='ctrl-widget') || pool.find(node=>!pool.some(other=>other!==node&&other.contains(node))) || pool[0] || null;
   }
@@ -1082,13 +1096,24 @@
     // Keep the native control behind the iframe while a modal is open.
     setImp(host,'position','fixed');
     setImp(host,'z-index',jpxCovered || (jpxView==='embed' && !jpxRect) ? '2147483645' : '2147483647'); setImp(host,'margin','0');
-    if(jpxView==='embed' && jpxRect && target && inside(host,target)){
+    // Only an explicit panel request may reveal the native widget.
+    if(jpxView==='embed'){
+      // Fully transparent layers can lose the native touch in mobile Chromium.
+      setImp(host,'opacity','0.001');
+      setImp(host,'transition','none');
+      const park=()=>{
+        setImp(host,'z-index','2147483645');
+        setImp(host,'clip-path','inset(50%)');
+        jpxWrittenStyle=host.getAttribute('style');
+        return host;
+      };
+      if(!target || !inside(host,target) || !jpxRect || jpxRect.w<=0 || jpxRect.h<=0) return park();
       // 변환 없는 상태에서 글자 위치를 잰 뒤, 그 글자가 우리 버튼을 꼭 덮도록 늘리고 옮긴다
-      for(const k of ['transform','clip-path','opacity','max-height']) host.style.removeProperty(k);
+      for(const k of ['transform','clip-path','max-height','overflow']) host.style.removeProperty(k);
       setImp(host,'left','0px'); setImp(host,'top','0px'); setImp(host,'right','auto'); setImp(host,'bottom','auto');
       setImp(host,'box-shadow','none'); setImp(host,'border-radius','0');
       const hr=host.getBoundingClientRect(), tr=target.getBoundingClientRect();
-      if(tr.width<2||tr.height<2) { jpxWrittenStyle=host.getAttribute('style'); return host; }
+      if(tr.width<2||tr.height<2) return park();
       const lx=tr.left-hr.left, ly=tr.top-hr.top;
       const sx=jpxRect.w/tr.width, sy=jpxRect.h/tr.height;
       const ob=overlay?.getBoundingClientRect(); const ox=ob?ob.left:0, oy=ob?ob.top:0;
@@ -1096,10 +1121,9 @@
       setImp(host,'transform',`translate(${ox+jpxRect.x-lx*sx}px, ${oy+jpxRect.y-ly*sy}px) scale(${sx}, ${sy})`);
       // Non-uniform scaling maps this ellipse exactly to the circular button.
       setImp(host,'clip-path',`ellipse(${tr.width/2}px ${tr.height/2}px at ${lx+tr.width/2}px ${ly+tr.height/2}px)`);
-      setImp(host,'opacity','0.01');   // 거의 투명: 보이지 않지만 진짜 클릭은 받는다
       setImp(host,'cursor','pointer');
     } else {
-      for(const k of ['transform','clip-path','opacity','transform-origin','left','top']) host.style.removeProperty(k);
+      for(const k of ['transform','clip-path','opacity','transform-origin','left','top','cursor']) host.style.removeProperty(k);
       setImp(host,'right','calc(env(safe-area-inset-right) + 18px)'); setImp(host,'bottom','calc(env(safe-area-inset-bottom) + 194px)');
       setImp(host,'left','auto'); setImp(host,'top','auto');
       setImp(host,'border-radius','14px'); setImp(host,'overflow','auto'); setImp(host,'max-height','calc(100dvh - 211px)'); setImp(host,'box-shadow','0 0 0 3px #ffd36a, 0 12px 30px #000c');
@@ -1107,7 +1131,8 @@
     jpxWrittenStyle=host.getAttribute('style');
     return host;
   }
-  function jpxPress(){ if (jpxView==='embed') post('jpx-press'); }
+  let jpxInput=0;
+  function jpxPress(){ ++jpxInput; if (jpxView==='embed') post('jpx-press'); }
   function jpxRefresh(){
     const host=jpxHost;
     for(const ms of [60,250,700]) setTimeout(()=>{
@@ -1151,45 +1176,77 @@
   // Keyboard or an uncovered edge: a single activation, never retry a delayed switch.
   function toggleJpx(){
     if (jpxCovered) return;
-    jpxStatus();
-    if (jpxModeEl?.isConnected) jpxModeEl.click();
+    ++jpxInput;
+    const before=jpxStatus()?.mode;
+    const el=jpxModeEl;
+    if (!el?.isConnected) return;
+    // JPX-PLUS handles pointerdown on the info panel, not click on its label.
+    if (el.matches('.jpx-widget-info[role="button"]')) {
+      el.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,cancelable:true,pointerType:'mouse',isPrimary:true,button:0,buttons:1}));
+    } else {
+      el.click();
+      // Some classic panels listen only for mouse down. Only bridge iframe clicks,
+      // never replay native touches or delayed clicks on ordinary buttons.
+      if (!el.matches('button,input,a,[onclick]') && !el.onclick) {
+        const owner=jpxHost;
+        const request=jpxInput;
+        setTimeout(()=>{
+          if (request!==jpxInput || !overlay || jpxCovered || owner!==jpxHost ||
+              !el.isConnected || jpxStatus()?.mode!==before || jpxModeEl!==el) return;
+          const r=el.getBoundingClientRect();
+          const opts={bubbles:true,cancelable:true,clientX:r.left+r.width/2,clientY:r.top+r.height/2,button:0};
+          el.dispatchEvent(new MouseEvent('mousedown',{...opts,buttons:1}));
+          el.dispatchEvent(new MouseEvent('mouseup',opts));
+          scheduleSync();
+        },850);
+      }
+    }
+    jpxRefresh();
   }
   function jpxStatus(){
     const box=findJpxBlock();
     if(!box){ jpxModeEl=null; return null; }
-    const text=(box.innerText||box.textContent||'').replace(/\s+/g,' ');
-    let mode=/\b(?:Active|Mode|Status)\s*:\s*(Auto|Manual)/i.exec(text)?.[1]||'';
-    let delay=/Network delay\s*:\s*(\d+)/i.exec(text)?.[1]||'';
-    // 0.16.45: 언어팩 JPX — 줄 순서·표시 항목이 바뀌어도 '자동/수동' 낱말이 든 첫 줄에서 모드를, 'NNN ms'에서 지연을 읽는다
-    let localLine=null;
-    if(!mode){
-      const lines=(box.innerText||box.textContent||'').split(/\n+/).map(t=>t.trim()).filter(Boolean);
-      const ln=lines.find(t=>t.length<40&&(JPX_AUTO.test(t)||JPX_MANUAL.test(t)));
-      if(ln){ mode=JPX_MANUAL.test(ln)?'Manual':'Auto'; localLine=ln; }
+    const info=box.querySelector('.jpx-widget-info[role="button"]') || box.querySelector('.jpx-widget-info');
+    const value=id=>box.querySelector(`[data-row-id="${id}"] .jpx-widget-info-value`);
+    const status=value('isActiveBattle');
+    const raw=box.innerText||box.textContent||'';
+    const text=raw.replace(/\s+/g,' ');
+    const state=box.dataset.battleState;
+    const pressed=info?.getAttribute('aria-pressed');
+    const modeOf=t=>JPX_MANUAL.test(t)?'Manual':JPX_AUTO.test(t)?'Auto':'';
+    const labelled=/\b(?:Active|Mode|Status)\s*[:：]\s*(Auto|Manual)\b/i;
+    const labelMode=labelled.exec(text)?.[1];
+    const modeLine=raw.split(/\n+/).map(t=>t.trim()).find(t=>t.length<40&&modeOf(t));
+    const mode=(state==='auto'||state==='manual' ? state : '') ||
+      modeOf(status?.textContent||'') || (pressed==='true'?'Auto':pressed==='false'?'Manual':'') ||
+      labelMode || modeOf(modeLine||'');
+    const delay=/\d{1,5}/.exec(value('networkDelay')?.textContent||'')?.[0] ||
+      /(?:Network delay|Turn interval)\s*[:：]\s*(\d+)/i.exec(text)?.[1] ||
+      /(\d{1,5})\s*ms\b/i.exec(text)?.[1] || '';
+    // The complete info panel handles the gesture even when the status row is hidden.
+    jpxModeEl=info;
+    if(!jpxModeEl){
+      const exact=/^(?:auto|manual|자동|수동|매뉴얼|메뉴얼|오토|自動|手動|自动|手动|オート|マニュアル)$/i;
+      let row=null, anyMode=null, local=null;
+      for(const el of box.querySelectorAll('*')){
+        const own=(el.innerText||el.textContent||'').trim();
+        if(!own || !el.getClientRects().length) continue;
+        if(labelled.test(own) && (!row || row.contains(el))) row=el;
+        if(!anyMode && exact.test(own)) anyMode=el;
+        if(modeLine && own===modeLine && (!local || local.contains(el))) local=el;
+      }
+      const inner=row && [...row.querySelectorAll('*')].find(el=>exact.test(el.textContent.trim()) && el.getClientRects().length);
+      // Legacy global JPX can put every line in one text node on the widget itself.
+      const legacy=box.matches('#ctrl-widget,.jpx-control-widget') || JPX_LABEL.test(raw);
+      const block=legacy && [...box.children].find(el=>el.getClientRects().length &&
+        !el.matches('button,a,input,select') && (el.innerText||'').trim().split(/\n/).length>1 &&
+        (!modeLine || el.innerText.includes(modeLine)));
+      jpxModeEl=inner || row || local || anyMode || block ||
+        (legacy && box!==document.body && box!==document.documentElement ? box : null);
     }
-    if(!delay) delay=/(\d{1,5})\s*ms\b/i.exec(text)?.[1]||'';
-    // 누를 곳: 'Auto'/'Manual' 글자만 가진 가장 안쪽 요소 → 없으면 'Active:' 줄 전체
-    // 'Active:' 줄 안의 Auto/Manual 글자를 먼저 고른다. AUTO일 때 다른 곳(설정 목록 등)에도 'Auto' 글자가 생겨
-    // 엉뚱한 글자를 우리 버튼 위에 덮어 MANUAL로 못 돌아오던 문제를 막는다(0.15.35)
-    let target=null, line=null, anyMode=null;
-    for(const el of box.querySelectorAll('*')){
-      const own=(el.innerText||el.textContent||'').trim();
-      if(!line && /^(?:Active\s*:|(?:Mode|Status)\s*:\s*(?:Auto|Manual)\b)/i.test(own) && own.length<40) line=el;
-      if(!anyMode && /^(Auto|Manual)$/i.test(own)) anyMode=el;
-    }
-    if(line){ for(const el of line.querySelectorAll('*')){ if(/^(Auto|Manual)$/i.test((el.innerText||el.textContent||'').trim())) target=el; } }
-    if(!target && line && line.parentElement){
-      // 'Active:' 와 모드 글자가 형제로 나뉜 경우: 같은 줄(부모) 안에서 찾는다
-      for(const el of line.parentElement.children){ if(el!==line && /^(Auto|Manual)$/i.test((el.innerText||el.textContent||'').trim())){ target=el; break; } }
-    }
-    if(!target&&!line&&localLine){
-      // 언어팩: 모드 낱말이 든 가장 안쪽 요소를 누를 곳으로
-      for(const el of box.querySelectorAll('*')){ const own=(el.innerText||el.textContent||'').trim(); if(own&&own.length<40&&(JPX_AUTO.test(own)||JPX_MANUAL.test(own))) target=el; }
-    }
-    jpxModeEl=target||line||anyMode||null;
     // 0.16.16: JPX가 스스로 멈춘 이유('Ready next: Stop: Can't use Spirit Elixir' 등)를 버튼에 띄우도록 넘긴다
     // 'Ready next'가 숫자(대기 시간)가 아니면 진행이 막힌 것이다: 'Stop: …'은 그 뒤 이유를, 그 밖의 글자는 그대로 이유로 쓴다
-    const ready=/Ready\s*next\s*:\s*(.*?)\s*(?=(?:Network delay|Battle style|Battle type|Round)\s*:|$)/i.exec(text)?.[1]||'';
+    const ready=value('readyNext')?.textContent.trim() || /Ready\s*next\s*:\s*(.*?)\s*(?=(?:Network delay|Battle style|Battle type|Round)\s*:|$)/i.exec(text)?.[1]||'';
     let stop='';
     if(/^Stop\b/i.test(ready)) stop=ready.replace(/^Stop\s*:?\s*/i,'')||'Stop';
     // 다음 행동 이름(예: Cure)일 수도 있으니, 막힘을 뜻하는 말이 들어 있을 때만 이유로 쓴다
@@ -1273,7 +1330,7 @@
     if(event.data.type==='hv-side-scroll:command') { runCommand(String(event.data.key)); return; }
     if(event.data.type==='hv-side-scroll:jpx-toggle') { toggleJpx(); return; }
     if(event.data.type==='hv-side-scroll:key') { forwardKey(event.data); return; }
-    if(event.data.type==='hv-side-scroll:jpx-panel') { jpxView=jpxView==='embed'?'full':'embed'; liftJpx(); scheduleSync(); return; }
+    if(event.data.type==='hv-side-scroll:jpx-panel') { ++jpxInput; jpxView=jpxView==='embed'?'full':'embed'; liftJpx(); scheduleSync(); return; }
     if(event.data.type==='hv-side-scroll:jpx-covered') {
       jpxCovered=event.data.covered===true;
       liftJpx();
@@ -1340,10 +1397,10 @@
     shell.append(child,dock.root); document.documentElement.append(shell);
     ensureMenuStyle(); setViewport(true);
     pageOverflow=document.documentElement.style.overflow; document.documentElement.style.overflow='hidden';
-    jpxRect=null; jpxCovered=false;
+    jpxRect=null; jpxCovered=false; jpxView='embed';
     uiReady=false; overlay=shell;frame=child;jpxBar=bar;jpxDock=dock.root;button?.classList.add('is-open');
     if(!window.__hvssGestureRelay){ window.__hvssGestureRelay=true; for(const t of ['pointerup','touchend','click','keydown']) window.addEventListener(t,()=>{ if(overlay) post('gesture'); },true); }
-    fitOverlay(); jpxLiftTimer=setInterval(()=>{ if(overlay) liftJpx(); },1000); window.visualViewport?.addEventListener('resize',fitOverlay); window.visualViewport?.addEventListener('scroll',fitOverlay); window.addEventListener('resize',fitOverlay);
+    liftJpx(); fitOverlay(); jpxLiftTimer=setInterval(()=>{ if(overlay) liftJpx(); },1000); window.visualViewport?.addEventListener('resize',fitOverlay); window.visualViewport?.addEventListener('scroll',fitOverlay); window.addEventListener('resize',fitOverlay);
     window.addEventListener('message',onMessage); child.addEventListener('load',onFrameLoad);
     previousLogRows=readLogRows();
     if (!started) runResources('auto');
@@ -1355,7 +1412,7 @@
       if (records.some(record => !(record.type === 'attributes' && record.attributeName === 'style' &&
         record.target === jpxHost && record.target.getAttribute('style') === jpxWrittenStyle))) scheduleSync();
     });
-    pageObserver.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['style','width','src','class']});
+    pageObserver.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['style','width','src','class','data-battle-state','aria-pressed','hidden','disabled','aria-disabled']});
     window.addEventListener('jpx_ctrlWidget_update',scheduleSync);
     // 놓친 변경을 대비한 느린 안전 갱신(변화가 없으면 메시지를 보내지 않음)
     timer=setInterval(scheduleSync,3000);
@@ -1365,7 +1422,7 @@
   // 매크로 확인(포니 퀴즈)이 뜨면 화면을 비켜 준다
   const riddleUp=()=>{ const r=document.getElementById('riddlemaster'); if(!r) return false; const b=r.getBoundingClientRect(); return b.height>40 && b.width>100 && getComputedStyle(r).visibility!=='hidden' && Boolean(r.querySelector('img,input')); };
   function battlePresent(){ return gameCards().length>0 && !riddleUp(); }
-  setTimeout(()=>console.info('[핸버스 횡스크롤]', {version:'0.16.57', monsterCards:gameCards().length, riddle:riddleUp(), jpxFound:Boolean(findJpxWidget()||findJpxText()), realm:REALM}), 2000);
+  setTimeout(()=>console.info('[핸버스 횡스크롤]', {version:'0.16.58', monsterCards:gameCards().length, riddle:riddleUp(), jpxFound:Boolean(findJpxWidget()||findJpxText()), realm:REALM}), 2000);
   function autoOpen(){
     if(document.getElementById('hvcb-overlay')) { if(host) host.style.display=battlePresent()?'':'none'; return; }
     if(nativeResultView && !readCompletion()) { nativeResultView=false; dismissedForPage=false; } if(!overlay && !dismissedForPage && battlePresent()) openOverlay(); if(host) host.style.display=battlePresent()?'':'none'; }

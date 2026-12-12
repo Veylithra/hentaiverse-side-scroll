@@ -81,9 +81,9 @@ const data=fs.readFileSync(path.join(root,'dist',file),'utf8');
     }
     assert.equal(await page.evaluate(()=>window.downs),4);
     await click('#jpx-panel');
-    await page.waitForFunction(()=>document.querySelector('#ctrl-widget').style.opacity!=='0.01');
+    await page.waitForFunction(()=>document.querySelector('#ctrl-widget').style.opacity==='');
     await click('#jpx-panel');
-    await page.waitForFunction(()=>document.querySelector('#ctrl-widget').style.opacity==='0.01');
+    await page.waitForFunction(()=>document.querySelector('#ctrl-widget').style.opacity==='0.001');
     await click('#settings-button');
     await page.waitForFunction(()=>document.querySelector('#ctrl-widget').style.zIndex==='2147483645');
     await click('#settings-heading button');
@@ -111,6 +111,57 @@ const data=fs.readFileSync(path.join(root,'dist',file),'utf8');
     assert.equal(hits.length,11);
     console.log(tag,prefix,hits.join(' '),'OK');
   }
+  // The command strip can be outside battle_main or hidden by a different skin.
+  await page.evaluate(()=>{
+    window.trace=[];
+    const bar=document.querySelector('#battle_left');
+    bar.id='alternate-controls';
+    bar.style.display='none';
+    for (const b of bar.children) {
+      b.textContent='';
+      b.onmouseover=()=>window.hovered=b.id;
+      b.onclick=()=>{
+        if (window.hovered!==b.id) return;
+        window.trace.push(b.id);
+        if(b.id==='ckey_magic'||b.id==='ckey_item'){
+          const panel=document.createElement('div');
+          panel.id=b.id==='ckey_magic'?'table_magic':'table_item';
+          panel.innerHTML='<button>Use</button>';
+          panel.firstChild.onclick=()=>{window.trace.push(panel.id);panel.remove()};
+          document.querySelector('#battle_main').append(panel);
+        }
+      };
+    }
+    document.querySelector('#ckey_skill').id='ckey_magic';
+    document.querySelector('#ckey_items').id='ckey_item';
+    document.querySelector('#battle_main').append(document.createElement('div'));
+  });
+  await page.waitForTimeout(150);
+  for (const key of ['attack','skill','items','defend','focus','spirit']) {
+    await f.locator('#command-toggle').tap();
+    await f.locator('[data-cmd="'+key+'"]').tap({timeout:1500});
+    if(key==='skill'||key==='items')await page.locator(key==='skill'?'#table_magic button':'#table_item button').tap({timeout:1500});
+  }
+  const expected=['ckey_attack','ckey_magic','table_magic','ckey_item','table_item','ckey_defend','ckey_focus','ckey_spirit'];
+  await page.waitForTimeout(100);
+  assert.deepEqual(await trace(),expected);
+  const targets=f.locator(cb?'#foes .foe':'#roster .roster-card');
+  const ids=await targets.evaluateAll(nodes=>nodes.map(b=>b.dataset.id||'mkey_'+(Number(b.title.split(' ').pop())+1)));
+  for(const i of [7,2,5,0,3,1,6,4]){
+    await targets.nth(i).tap({timeout:2200});
+    expected.push(ids[i]);
+    await page.waitForFunction(n=>window.trace.length>=n,expected.length,{timeout:1000});
+    assert.deepEqual(await trace(),expected);
+  }
+  console.log(prefix,'touch',expected.join(' '));
+  const sprites=await f.evaluate(()=>[...document.querySelectorAll('.enemy')].map(el=>{
+    el.click();
+    return 'mkey_'+(Number(el.querySelector('.nameplate').textContent.split(' ').pop())+1);
+  }));
+  assert.equal(sprites.length,8);
+  await page.waitForFunction(n=>window.trace.length>=n,expected.length+8);
+  assert.deepEqual(await trace(),[...expected,...sprites]);
+  console.log('sprite clicks',sprites);
   await page.evaluate(()=>{document.querySelector('#ctrl-widget').remove();document.querySelector('#ckey_attack').disabled=true;});
   await f.locator('#jpx-main').waitFor({state:'hidden'});
   assert(await f.locator('#command-list').isVisible());
