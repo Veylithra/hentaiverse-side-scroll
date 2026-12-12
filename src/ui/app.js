@@ -475,12 +475,12 @@ function applyState(state) {
 
   if (state.round && state.round !== lastRound) {
     if (lastRound) showBanner(`라운드 ${state.round}`);
-    lastRound = state.round; FXP.clearDecals();
+    lastRound = state.round; FXP.clearTransient(); FXP.clearDecals();
     clearNamedIntros();
     // 라운드가 바뀌면 화면의 몬스터·이펙트를 싹 비우고 새로 소환한다
     for (const el of enemies.values()) removeEnemy(el);
     enemies.clear(); lastMonsters = [];
-    fx.querySelectorAll('.bolt,.shot-ice,.shot-bolt,.shot-wind,.shot-dark,.shot-pillar,.elfx,.impact,.dmg').forEach(n => n.remove());
+    fx.querySelectorAll('.bolt,.shot-ice,.shot-bolt,.shot-wind,.shot-dark,.shot-pillar,.cc,.elfx,.impact,.dmg,.fxb,.fx-dark-ring').forEach(n => n.remove());
     entryClock = 0;
     attackCount = 0;
   }
@@ -520,6 +520,7 @@ function shake(strength = 6) {
 }
 // 속성별 시전 마법진: 불은 기존 마법진 그림, 나머지는 각자 다른 모양(CSS)
 function castCircle(x, y, element, onMonster = false) {
+  if (!FXP.detail('cast', { x, y })) return;
   const root = spawn(`cc cc--${element}${onMonster ? ' cc--under' : ''}`, '', x, y, 1000);
   let html = '<i class="floor"><b class="r1"></b><b class="r2"></b><b class="mark"></b></i><i class="rise"></i>';
   const n = { cold: 6, elec: 5, wind: 4, holy: 7, dark: 6 }[element] || 5;
@@ -531,8 +532,10 @@ function elementFx(x, y, element, critical, width = 0) {
   const root = spawn(`elfx elfx--${element}${critical ? ' elfx--crit' : ''}`, '', x, y, 900);
   // 이펙트는 맞은 몬스터 좌우 폭보다 넓게(폭의 1.5배 이상)
   root.style.setProperty('--fs', Math.max(1.2, width * 1.5 / 110).toFixed(2));
-  const n = { fire: 9, cold: 7, elec: 3, wind: 3, holy: 6, dark: 6 }[element] || 6;
-  let html = '<i class="core"></i><i class="ring"></i>';
+  const n = FXP.detail('accent', { x, y }) ? ({ fire: 9, cold: 7, elec: 3, wind: 3, holy: 6, dark: 6 }[element] || 6) : 2;
+  const colors = { fire: '#ffb040', cold: '#bfeaff', elec: '#fff27a', wind: '#a8ffd0', holy: '#ffe7a0', dark: '#c48aff' };
+  FXP.ring({ x, y }, 8, Math.max(50, width * .65), colors[element] || '#ffd36a', .42, critical ? 4 : 3);
+  let html = '<i class="core"></i>';
   for (let i = 0; i < n; i++) {
     const ang = (i / n) * 360 + Math.random() * 30, dist = 30 + Math.random() * 50;
     html += `<i class="bit" style="--a:${ang}deg;--d:${dist}px;--s:${(.6 + Math.random() * .8).toFixed(2)};animation-delay:${(Math.random() * .08).toFixed(2)}s"></i>`;
@@ -543,13 +546,14 @@ function impact(x, y, kind, critical, width = 0) {
   const magic = kind === 'magic' || kind === 'skill' || kind === 'physicalSkill';
   const root = spawn(`impact ${magic ? 'impact--fire' : 'impact--hit'} ${critical ? 'impact--crit' : ''}`, '', x, y, 800);
   root.style.setProperty('--fs', Math.max(1, width * 1.4 / (magic ? 230 : 170)).toFixed(2));
-  root.innerHTML = '<i class="ring"></i>';
+  FXP.ring({ x, y }, 8, Math.max(50, width * .6), magic ? '#ffb35c' : '#fff7d6', .38, 3);
   // 이미지 이펙트: 마법은 폭발, 일반 공격은 베기 + 섬광
   const size = (magic ? 230 : 170) * (critical ? 1.45 : 1);
   if (magic) fxImage(root, FX.explosion, size, 'fx-burst', 0);
   else { fxImage(root, FX.slash, size * 1.15, 'fx-slash', 0); fxImage(root, FX.hitspark, size * .9, 'fx-burst', 40); }
-  if (critical) fxImage(root, FX.hitspark, size * 1.3, 'fx-burst', 0);
-  const count = magic ? 10 : 7;
+  const accent = FXP.detail('accent', { x, y });
+  if (critical && accent) fxImage(root, FX.hitspark, size * 1.3, 'fx-burst', 0);
+  const count = accent ? (magic ? 10 : 7) : 2;
   for (let i = 0; i < count; i++) {
     const p = document.createElement('i');
     p.className = 'spark';
@@ -1297,6 +1301,7 @@ function onEvent(event) {
     const from = centerOf(heroArt, .78, .38);
     const to = centerOf(sprite, .5, .55); to.w = sprite.getBoundingClientRect().width; to.feet = centerOf(sprite, .5, .97).y;
     projectile(from, to, event.action, () => {
+      if (!el.isConnected) return; // A retired round must not spawn delayed hit effects.
       restart(el, 'hit', 400);
       const sw = sprite.getBoundingClientRect().width;
       if (event.element && event.element !== 'phys') elementFx(to.x, to.y, event.element, event.critical, sw);
@@ -1484,7 +1489,7 @@ function knock(sprite, x, y = 0, ms = 180) {
   sprite.animate([{ translate: '0 0' }, { translate: `${x}px ${y}px`, offset: .35 }, { translate: '0 0' }], { duration: ms, easing: 'cubic-bezier(.2,.8,.3,1)', composite: 'add' });
 }
 function fxBits(cls, x, y, n, life, setup) {
-  if (fxPerf()) return;
+  if (fxPerf() || !FXP.detail('bits', { x, y })) return;
   const root = spawn(`fxb ${cls}`, '', x, y, life);
   let html = '';
   for (let i = 0; i < n; i++) html += `<i style="${setup(i)}"></i>`;
@@ -1546,7 +1551,7 @@ function hitFx(ev, sprite) {
   } else if (elem === 'dark') {
     // 안쪽으로 빨려 들었다 되돌아옴 + 검은 고리
     sprite.animate([{ scale: '1' }, { scale: '.95', offset: .4 }, { scale: '1' }], { duration: 200, easing: 'ease-in-out' });
-    spawn('fx-dark-ring', '', cx, cy, 420).style.setProperty('--s', `${Math.max(90, b.width * .9)}px`);
+    // The shared hit ring supplies the dark pulse without another DOM overlay.
   } else if (elem === 'holy') {
     knock(sprite, 0, 4, 160);
   }

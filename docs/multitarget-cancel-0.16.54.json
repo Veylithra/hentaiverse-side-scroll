@@ -1,0 +1,67 @@
+{
+  "version": "0.16.54",
+  "liveBattle": false,
+  "baseline": false,
+  "cases": [
+    {
+      "width": 1600,
+      "level": 2,
+      "element": "phys",
+      "damages": 32,
+      "peakRings": 3,
+      "peakDomRings": 0,
+      "peakCasts": 2,
+      "peakNodes": 320,
+      "peakParticles": 63,
+      "frames": 48,
+      "p95Ms": 100.1,
+      "maxMs": 217.2,
+      "taskMs": 1446.6
+    },
+    {
+      "width": 1600,
+      "level": 2,
+      "element": "fire",
+      "damages": 32,
+      "peakRings": 3,
+      "peakDomRings": 0,
+      "peakCasts": 2,
+      "peakNodes": 346,
+      "peakParticles": 63,
+      "frames": 50,
+      "p95Ms": 133.3,
+      "maxMs": 133.4,
+      "taskMs": 1348.2
+    },
+    {
+      "width": 390,
+      "level": 2,
+      "element": "phys",
+      "damages": 32,
+      "peakRings": 3,
+      "peakDomRings": 0,
+      "peakCasts": 2,
+      "peakNodes": 311,
+      "peakParticles": 53,
+      "frames": 59,
+      "p95Ms": 83.4,
+      "maxMs": 100,
+      "taskMs": 1484.7
+    },
+    {
+      "width": 390,
+      "level": 2,
+      "element": "fire",
+      "damages": 32,
+      "peakRings": 3,
+      "peakDomRings": 0,
+      "peakCasts": 2,
+      "peakNodes": 338,
+      "peakParticles": 63,
+      "frames": 64,
+      "p95Ms": 50.1,
+      "maxMs": 99.9,
+      "taskMs": 1395.4
+    }
+  ]
+}

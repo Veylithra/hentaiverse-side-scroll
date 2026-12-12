@@ -16,6 +16,7 @@ const FXP = (() => {
   // ── 캔버스 ──
   let burst, bctx, decal, dctx, amb, actx, bk = 1, ak = 1;
   const parts = [], ambs = [];
+  const detailBatches = { cast: [], burst: [], rim: [], accent: [], bits: [] };
   let raf = 0, last = 0, slowUntil = 0, frame = 0, burstDirty = false, ambAcc = 0;
   const glowCache = new Map();
   function glow(c) {
@@ -66,11 +67,40 @@ const FXP = (() => {
         life: rnd(o.life[0], o.life[1]), size: rnd(o.size[0], o.size[1]), col: o.cols[(Math.random() * o.cols.length) | 0], type: o.type, rot: rnd(0, 6.3), vr: rnd(-8, 8), add: o.add !== false, grow: o.grow || 0 });
     }
   }
-  function ringFx(at, r0, r1, col, life, width = 6) { add({ x: at.x, y: at.y, vx: 0, vy: 0, ax: 0, ay: 0, drag: 0, life, size: r0, r1, col, type: 'ring', width, add: true }); }
+  // Share one ring budget across host effects, critical hits and kills.
+  // Nearby requests reuse the visible feedback instead of stacking glowing circles.
+  function ringFx(at, r0, r1, col, life, width = 6) {
+    if (!root || reduced()) return false;
+    r1 = Math.min(160, Math.max(1, r1));
+    let count = 0;
+    for (const p of parts) if (p.type === 'ring' && p.age < p.life) {
+      if (Math.hypot(at.x - p.x, at.y - p.y) < Math.min(r1, p.r1) * .9) return false;
+      if (++count >= [1, 2, 3][level]) return false;
+    }
+    add({ x: at.x, y: at.y, vx: 0, vy: 0, ax: 0, ay: 0, drag: 0, life, size: Math.max(0, Math.min(r0, r1)), r1, col, type: 'ring', width: Math.min(width, 6), add: false });
+    return true;
+  }
+  // Decorative layers have a small shared budget; damage feedback is never gated.
+  function detail(kind, at) {
+    const slots = detailBatches[kind];
+    if (!root || !slots || reduced()) return false;
+    const now = performance.now(), span = { cast: 1000, burst: 120, rim: 320, accent: 400, bits: 700 }[kind];
+    while (slots.length && now - slots[0].t >= span) slots.shift();
+    if (slots.length >= [1, 2, 2][level]) return false;
+    if (slots.some(p => Math.hypot(at.x - p.x, at.y - p.y) < 140)) return false;
+    slots.push({ x: at.x, y: at.y, t: now });
+    return true;
+  }
+  function clearTransient() {
+    parts.length = 0; burstDirty = true;
+    root?.querySelectorAll?.('.fxp-local-light,.fxp-local-pillar').forEach(el => el.remove());
+    for (const slots of Object.values(detailBatches)) slots.length = 0;
+    kick();
+  }
   function kick() { if (!raf && root && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(tick); } }
   function tick(now) {
     raf = 0; if (document.hidden) return;
-    let dt = Math.min(.05, (now - last) / 1000); last = now; frame++;
+    let dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now; frame++;
     if (now < slowUntil) dt *= .6;
     // 터지는 입자(매 프레임)
     if (parts.length || burstDirty) { bctx.setTransform(bk, 0, 0, bk, 0, 0); bctx.clearRect(0, 0, burst.width / bk, burst.height / bk); }
@@ -145,14 +175,14 @@ const FXP = (() => {
     if (!root) return;
     const col = COL[o.elem] || COL.phys, big = isBig(o.amount, o.crit), at = o.at;
     squash(o.el, o.crit ? 1.25 : 1);
-    if (level >= 1) { rim(o.el, col[1]); light(o.at, col[1], o.crit ? .16 : .10); }
-    if (o.crit && level >= 1) impact(at);
+    if (level >= 1) { if (detail('rim', at)) rim(o.el, col[1]); light(at, col[1], o.crit ? .16 : .10); }
     if (big) {
       const rw = Math.min(at.w || 80, 170);
       ringFx(at, rw * .2, rw * (o.crit ? 1.6 : 1.15), col[0], .42, o.crit ? 9 : 6);
-      if (level >= 1) ringFx(at, rw * .1, rw * .9, col[1], .3, 4);
-      if (level >= 1) crack({ x: at.x + rnd(-10, 10), y: at.floor ?? (at.y + (at.h || 0) * .45) }, (at.w || 80) * (o.crit ? .9 : .65));
-      envKick(at, o.crit ? 1.2 : .8);
+      if (detail('burst', at)) {
+        if (level >= 1) crack({ x: at.x + rnd(-10, 10), y: at.floor ?? (at.y + (at.h || 0) * .45) }, (at.w || 80) * (o.crit ? .9 : .65));
+        envKick(at, o.crit ? 1.2 : .8);
+      }
     }
   }
   function squash(el, k = 1) {
@@ -287,5 +317,5 @@ const FXP = (() => {
     a.innerHTML = '<svg viewBox="-50 -50 100 100"><circle r="46" class="o"/><circle r="38" class="i"/><path class="s" d="M0-38L33 19H-33Z M0 38L-33-19H33Z"/></svg>' + '<b></b>'.repeat(level >= 2 ? 6 : 3);
     el.prepend(a);
   }
-  return { init, setLevel, get level() { return level; }, hit, kill, bounce, squash, crisis, ghost, aura, pan, setEnv, clearDecals, finisher, impact };
+  return { ring: ringFx, detail, clearTransient, init, setLevel, get level() { return level; }, hit, kill, bounce, squash, crisis, ghost, aura, pan, setEnv, clearDecals, finisher, impact };
 })();
