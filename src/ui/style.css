@@ -588,8 +588,11 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 .named-intro.ni-leave .ni-band,.named-intro.ni-leave .ni-name{transition:opacity .16s;opacity:0}
 @keyframes niBand{from{transform:scaleY(0);opacity:0}to{transform:scaleY(1);opacity:1}}
 @keyframes niIn{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
-.roster-card.ni-arrive{animation:niArrive .6s ease-out}
-@keyframes niArrive{0%{transform:scale(1.15);box-shadow:0 0 0 2px #e9c77a}100%{transform:scale(1);box-shadow:none}}
+/* 초상화와 금빛 테두리만 움직인다. 이름·체력·그림자는 고정한다. */
+.roster-card.ni-arrive img{animation:niArrive .6s ease-out}
+.roster-card.ni-arrive .ni-rim{position:absolute;inset:0;z-index:3;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 2px #e9c77a;animation:niGlow .6s ease-out forwards}
+@keyframes niArrive{from{transform:scale(1.15)}to{transform:scale(1)}}
+@keyframes niGlow{from{opacity:1}to{opacity:0}}
 /* 크레딧 금화 */
 .gold-coin{position:absolute;z-index:11;width:14px;height:14px;border-radius:50%;pointer-events:none;background:radial-gradient(circle at 35% 30%,#fff6c8 0 18%,#ffd34d 35%,#d99a12 75%,#a8700a);box-shadow:0 1px 2px #0007;animation:coinFade .3s 1.15s ease-in forwards}
 @keyframes coinFade{to{opacity:0}}
@@ -640,6 +643,11 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 .ni-band b{position:absolute;top:50%;transform:translateY(-50%)!important;letter-spacing:.3em}
 .ni-band .ni-l{right:calc(50% + var(--ni-w) / 2 + 26px)}
 .ni-band .ni-r{left:calc(50% + var(--ni-w) / 2 + 26px)}
+.app.pv .named-intro{--ni-w:min(60vw,calc(var(--pv-h,300px) * 1.1),320px);--ni-top:calc(var(--pv-top,170px) + var(--pv-h,300px) / 2 - var(--ni-w) / 3.172 - 19px)!important}
+.app.pv .ni-band b{font-size:clamp(11px,3.5vw,18px)!important;letter-spacing:.04em}
+.app.pv .ni-band .ni-l{right:calc(50% + var(--ni-w) / 2 + 9px)}
+.app.pv .ni-band .ni-r{left:calc(50% + var(--ni-w) / 2 + 9px)}
+.app.pv .ni-name{font-size:19px!important;margin-top:0;max-width:94%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* 0.16.24: 설정 창이 화면을 넘지 않게 높이를 묶고 안에서 스크롤 */
 .settings-panel{max-height:calc((100vh - 76px) / var(--ui,1));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#c9a35e88 transparent;align-content:start}

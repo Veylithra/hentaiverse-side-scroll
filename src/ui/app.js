@@ -1153,6 +1153,7 @@ function renderRoster(list) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `roster-card${isNamed(m) ? ' is-named' : ''}${isDead(m) ? ' is-dead' : ''}`;
+    b.dataset.monsterId = m.id;
     b.title = m.name || '';
     const hp = Number.isFinite(m.hp) ? Math.max(0, Math.min(100, m.hp)) : (isDead(m) ? 0 : 100);
     b.style.setProperty('--r', hp / 100);
@@ -1808,29 +1809,44 @@ function namedPower(m) {
   return (hit ? hit[1] : (m.rarity === 'elite' ? 55 : 20)) + (m.rarity === 'elite' ? 1 : 0);
 }
 function namedIntro(m) {
-  const card = [...document.querySelectorAll('#roster .roster-card')].find(b => b.title === (m.name || ''));
+  // 체력 갱신 시 목록이 교체될 수 있으므로 출발과 도착 때 현재 카드를 찾는다.
+  const findCard = () => [...document.querySelectorAll('#roster .roster-card')].find(b =>
+    m.id != null ? b.dataset.monsterId === String(m.id) : b.title === (m.name || ''));
+  const card = findCard();
   const src = m.card || card?.querySelector('img')?.src;
-  const h = stage.getBoundingClientRect();
   const box = document.createElement('div');
   box.className = 'named-intro';
   box.innerHTML = '<div class="ni-band"><b class="ni-l">네임드</b><b class="ni-r">등장</b></div><div class="ni-portrait"><img alt=""></div><div class="ni-name"></div>';
   if (src) box.querySelector('img').src = src;
   box.querySelector('.ni-name').textContent = m.name || '';
-  // 0.16.17: 위쪽 몬스터 썸네일 카드 줄 바로 밑에 붙여서 나온다
-  const rr = document.querySelector('#roster')?.getBoundingClientRect();
-  if (rr && rr.height) box.style.setProperty('--ni-top', `${Math.round(rr.bottom - h.top + 8)}px`);
+  // 세로 화면에서는 카드 줄이 전투 영역 아래로 옮겨지므로 전투 영역을 기준으로 배치한다.
+  if (!app.classList.contains('pv')) {
+    const rr = document.querySelector('#roster')?.getBoundingClientRect();
+    if (rr?.height) box.style.setProperty('--ni-top', Math.round(rr.bottom - stage.getBoundingClientRect().top + 8) + 'px');
+  }
   stage.append(box);
   playSfx('named');
   const pic = box.querySelector('.ni-portrait');
   namedLater(() => {
-    const target = (card || document.querySelector('#roster'))?.getBoundingClientRect();
+    const current = card?.isConnected ? card : findCard();
+    const target = (current || document.querySelector('#roster'))?.getBoundingClientRect();
     const from = pic.getBoundingClientRect();
     box.classList.add('ni-leave');
     if (target && from.width) {
       const dx = (target.left + target.width / 2) - (from.left + from.width / 2), dy = (target.top + target.height / 2) - (from.top + from.height / 2);
       const sc = Math.max(.15, Math.min(target.width / from.width, target.height / from.height));
       pic.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${dx}px,${dy}px) scale(${sc})`, opacity: .9 }], { duration: 300, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' })
-        .onfinish = () => { box.remove(); if (card) restart(card, 'ni-arrive', 600); };
+        .onfinish = () => {
+          const landed = current?.isConnected ? current : findCard();
+          box.remove();
+          if (!landed || landed.classList.contains('is-dead')) return;
+          if (!landed.querySelector('.ni-rim')) {
+            const rim = document.createElement('i');
+            rim.className = 'ni-rim';
+            landed.append(rim);
+          }
+          restart(landed, 'ni-arrive', 600);
+        };
     } else namedLater(() => box.remove(), 300);
   }, 700);
 }
