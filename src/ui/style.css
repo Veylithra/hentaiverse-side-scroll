@@ -1229,3 +1229,11 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 
 .hero.hurt .hero-art,.app.perf .hero.hurt .hero-art{filter:drop-shadow(0 4px 0 #0006)}
 .dmg-float.is-crit::after{display:none}
+
+/* 0.16.51: restore restrained local highlights, not a viewport flash. */
+.enemy.hit .enemy-art,.app.perf .enemy.hit .enemy-art{filter:brightness(1.2) saturate(.9) drop-shadow(0 3px 0 #0007)}
+.hero.hit .hero-art,.app.perf .hero.hit .hero-art{filter:drop-shadow(0 4px 0 #0006) brightness(1.15)}
+.hero.hurt .hero-art,.app.perf .hero.hurt .hero-art{filter:drop-shadow(0 4px 0 #0006) sepia(.3) saturate(1.2)}
+.dmg-float.is-crit::after{display:block;animation:critFlashSoft .4s ease-out both}
+@keyframes critFlashSoft{0%{opacity:0;transform:rotate(-10deg) scale(.55)}25%{opacity:.28}100%{opacity:0;transform:rotate(8deg) scale(.95)}}
+@media(prefers-reduced-motion:reduce){.dmg-float.is-crit::after{display:none}}

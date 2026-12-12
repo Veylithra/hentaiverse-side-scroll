@@ -3,7 +3,7 @@
 // 강도 level: 0 낮음(가독성 연출만) · 1 보통 · 2 높음(굴절·배경 깊이·환경 입자 많이)
 // 쓰는 쪽(host)이 init({root, local, stage, ambientHost, zoomEls}) 후 hit/kill/... 를 부른다.
 const FXP = (() => {
-  let level = 2, root = null, local = null, ambientHost = null;
+  let level = 2, root = null, local = null, ambientHost = null, zoomEls = () => [];
   const reduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
   const COL = { phys:['#fff3d0','#ffc861'], fire:['#ffe08a','#ff5a1f'], cold:['#e8fbff','#62cfff'], elec:['#f3e6ff','#a77bff'], wind:['#e6fff0','#44e08a'], holy:['#fffbe0','#ffd04a'], dark:['#ead2ff','#7b2cff'], blood:['#ffd6d6','#ff3048'] };
   const ENV = {
@@ -36,9 +36,9 @@ const FXP = (() => {
     if (amb.width !== aw || amb.height !== ah) { amb.width = aw; amb.height = ah; }
   }
   const toVp = p => { const r = root.getBoundingClientRect(), s = r.width / (root.offsetWidth || 1); return { x: r.left + p.x * s, y: r.top + p.y * s }; };
-  // Full-screen flash, inversion, lighting, pillars and distortion are removed.
+  // Full-screen white flashes and inversion remain disabled; light is bounded to a target.
   function init(o) {
-    root = o.root; local = o.local; ambientHost = o.ambientHost || document.body;
+    root = o.root; local = o.local; ambientHost = o.ambientHost || document.body; zoomEls = o.zoomEls || (() => []);
     burst = mkCanvas('fxp-burst'); decal = mkCanvas('fxp-decal'); amb = mkCanvas('fxp-amb');
     bctx = burst.getContext('2d'); dctx = decal.getContext('2d'); actx = amb.getContext('2d');
     root.append(burst);
@@ -71,7 +71,7 @@ const FXP = (() => {
   function tick(now) {
     raf = 0; if (document.hidden) return;
     let dt = Math.min(.05, (now - last) / 1000); last = now; frame++;
-    if (now < slowUntil) dt *= .3;
+    if (now < slowUntil) dt *= .6;
     // 터지는 입자(매 프레임)
     if (parts.length || burstDirty) { bctx.setTransform(bk, 0, 0, bk, 0, 0); bctx.clearRect(0, 0, burst.width / bk, burst.height / bk); }
     burstDirty = parts.length > 0;
@@ -145,7 +145,8 @@ const FXP = (() => {
     if (!root) return;
     const col = COL[o.elem] || COL.phys, big = isBig(o.amount, o.crit), at = o.at;
     squash(o.el, o.crit ? 1.25 : 1);
-    if (level >= 1) rim(o.el, col[1]);   // 눈부심 방지(0.8.3/0.16.50): 화면 조명·흑백 반전 임팩트 프레임은 뺐다
+    if (level >= 1) { rim(o.el, col[1]); light(o.at, col[1], o.crit ? .16 : .10); }
+    if (o.crit && level >= 1) impact(at);
     if (big) {
       const rw = Math.min(at.w || 80, 170);
       ringFx(at, rw * .2, rw * (o.crit ? 1.6 : 1.15), col[0], .42, o.crit ? 9 : 6);
@@ -164,11 +165,33 @@ const FXP = (() => {
   }
   function rim(el, c) {
     if (!el || !el.animate) return;
-    el.animate([{ filter: `drop-shadow(0 0 0 ${c})` }, { filter: `drop-shadow(0 0 9px ${c})`, offset: .25 }, { filter: `drop-shadow(0 0 0 ${c})` }], { duration: 320, easing: 'ease-out' });
+    el.animate([{ filter: `drop-shadow(0 0 0 ${c})` }, { filter: `drop-shadow(0 0 7px ${c}) brightness(1.12)`, offset: .25 }, { filter: `drop-shadow(0 0 0 ${c})` }], { duration: 320, easing: 'ease-out' });
   }
 
   // Keep the public method for existing hosts without creating a screen overlay.
-  function impact() { /* Compatibility: full-screen impact frames are permanently removed. */ }
+  // Brief light at the target only. No viewport flash, inversion or repeated strobe.
+  let lightAt = -Infinity, impactAt = -Infinity;
+  function light(at, color, power = .12) {
+    if (!root || level < 1 || reduced()) return;
+    const now = performance.now(); if (now - lightAt < 90) return; lightAt = now;
+    const el = document.createElement('i'); el.className = 'fxp-local-light';
+    const w = Math.min(220, Math.max(48, (at.w || 80) * 1.4));
+    const h = Math.min(240, Math.max(64, (at.h || 100) * 1.2));
+    el.style.cssText = `left:${at.x}px;top:${at.y}px;width:${w}px;height:${h}px;--c:${color};--p:${Math.min(.16, power)}`;
+    root.append(el); setTimeout(() => el.remove(), 260);
+  }
+  function impact(at) {
+    if (!root || level < 1 || reduced()) return;
+    const now = performance.now(); if (now - impactAt < 300) return; impactAt = now;
+    ringFx(at, 10, Math.min(145, (at.w || 80) * 1.25), '#e6b968', .24, 4);
+  }
+  function pillar(at, color) {
+    if (!root || level < 1 || reduced()) return;
+    const el = document.createElement('i'); el.className = 'fxp-local-pillar';
+    const h = Math.min(240, Math.max(80, (at.h || 100) * 1.3));
+    el.style.cssText = `left:${at.x}px;top:${at.y}px;width:${Math.min(90, Math.max(36, (at.w || 80) * .6))}px;height:${h}px;--c:${color}`;
+    root.append(el); setTimeout(() => el.remove(), 420);
+  }
 
 
   // 바닥 균열: 절차적으로 그린 금. 라운드가 바뀌면 서서히 사라진다
@@ -202,11 +225,11 @@ const FXP = (() => {
     if (e === 'fire') {
       spray(at, 26, { dir: -Math.PI / 2, spread: .9, v: [60, 220], g: -120, drag: 1.4, life: [.6, 1.3], size: [3, 6], cols: ['#ffd36a', '#ff7a2a', '#ff4a1a'], type: 'glow', r: w * .4, ry: h * .35 });
       spray(at, 14, { dir: Math.PI / 2, spread: 1.4, v: [10, 60], g: 60, drag: 1, life: [1, 1.8], size: [2, 4], cols: ['#5a5560', '#8a8490', '#3a3540'], type: 'shard', add: false, r: w * .4, ry: h * .3 });
-      A([{ filter: 'none' }, { filter: 'sepia(.8) saturate(2.5) hue-rotate(-20deg)', offset: .3 }, { filter: 'brightness(.25) saturate(0)' }], 520);
+      A([{ filter: 'none' }, { filter: 'sepia(.8) saturate(2.5) hue-rotate(-20deg) brightness(1.2)', offset: .3 }, { filter: 'brightness(.25) saturate(0)' }], 520);
     } else if (e === 'cold') {
       spray(at, 22, { v: [140, 340], g: 520, drag: 1, life: [.6, 1], size: [5, 10], cols: ['#e8fbff', '#9ee3ff', '#62cfff'], type: 'shard', r: w * .25, ry: h * .25 });
       spray(at, 8, { v: [10, 40], g: -20, drag: 1, life: [.8, 1.2], size: [18, 30], cols: ['#bfeaff'], type: 'smoke', r: w * .3 });
-      A([{ filter: 'none' }, { filter: 'saturate(.5) hue-rotate(170deg)', offset: .35 }, { filter: 'saturate(.3) hue-rotate(170deg) brightness(.8)' }], 420);
+      A([{ filter: 'none' }, { filter: 'saturate(.5) hue-rotate(170deg) brightness(1.25)', offset: .35 }, { filter: 'saturate(.3) hue-rotate(170deg) brightness(.8)' }], 420);
     } else if (e === 'elec') {
       spray(at, 20, { v: [220, 480], drag: 3, life: [.18, .4], size: [3, 5], cols: ['#ffffff', '#cdb4ff', '#a77bff'], type: 'streak', r: w * .2 });
       spray(at, 10, { v: [20, 70], g: -60, drag: 1, life: [.6, 1], size: [10, 18], cols: ['#3a2e48'], type: 'smoke', add: false, r: w * .3 });
@@ -219,8 +242,9 @@ const FXP = (() => {
       for (let i = 0; i < Math.round(18 * [.35, .7, 1][level]); i++) { const a = rnd(0, 6.283); add({ x: at.x, y: at.y, vx: Math.cos(a) * 160 - Math.sin(a) * 140, vy: Math.sin(a) * 120 + Math.cos(a) * 140, ax: 0, ay: -40, drag: 1.5, life: rnd(.7, 1.1), size: rnd(4, 7), col: ['#e6fff0', '#8ff0b8', '#44e08a'][i % 3], type: 'leaf', add: false, rot: a, vr: 10 }); }
       A([{ translate: '0 0', rotate: '0deg' }, { translate: '0 -14px', rotate: '8deg', offset: .5 }, { translate: '0 0', rotate: '0deg' }], 420);
     } else if (e === 'holy') {
+      pillar(at, col[1]);
       spray(at, 22, { dir: -Math.PI / 2, spread: .35, v: [60, 200], g: -60, drag: 1, life: [.8, 1.4], size: [2, 4], cols: ['#fffbe0', '#ffe08a', '#ffd04a'], type: 'glow', r: w * .4, ry: h * .3 });
-      A([{ filter: 'none' }, { filter: 'sepia(.5) saturate(1.4)', offset: .4 }, { filter: 'sepia(.5) brightness(.8)' }], 480);
+      A([{ filter: 'none' }, { filter: 'sepia(.5) saturate(1.4) brightness(1.25)', offset: .4 }, { filter: 'sepia(.5) brightness(.8)' }], 480);
     } else {
       spray({ x: at.x, y: at.floor ?? at.y }, 18, { dir: -Math.PI / 2, spread: 1.3, v: [80, 240], g: 520, drag: .8, life: [.6, 1], size: [3, 7], cols: ['#b8a888', '#8a7c66', '#d8c8a8'], type: 'shard', add: false, r: w * .3, ry: 4 });
       spray({ x: at.x, y: at.floor ?? at.y }, 6, { v: [20, 60], g: -10, drag: 1, life: [.8, 1.2], size: [20, 34], cols: ['#a89880'], type: 'smoke', add: false, r: w * .35, ry: 6 });
@@ -229,10 +253,16 @@ const FXP = (() => {
     if (o.last) finisher(at);
   }
 
-  // Last hit: local particles only.
+  // Last hit: short particle slowdown and a restrained actor-group punch.
   function finisher() {
-    // Slow local particles only; never zoom or retime the whole screen.
-    if (level >= 1) slowUntil = performance.now() + 520;
+    if (level < 1 || reduced()) return;
+    const now = performance.now(); if (now - (finisher.last ?? -Infinity) < 500) return; finisher.last = now;
+    slowUntil = now + 220;
+    // Subtle actor-group punch, never the viewport or the whole document.
+    for (const actor of zoomEls()) {
+      if (!actor || actor === root || actor === document.body || !actor.animate) continue;
+      actor.animate([{ scale:'1' }, { scale:'1.025', offset:.3 }, { scale:'1' }], { duration:280, easing:'ease-out' });
+    }
   }
   // Preserve the host API without moving the battle background.
   function pan() { /* Keep the background stationary during combat. */ }

@@ -223,9 +223,9 @@ function deathSequence(el, named) {
   const sprite = el.querySelector('.enemy-sprite');
   const dur = named ? 620 : 480;
   const anim = sprite.animate([
-    // 0.16.50 눈부심 방지: 하얗게 번쩍이던 것을 붉은 빛으로 바꿈
-    { transform: 'none', filter: 'sepia(.6) saturate(3) hue-rotate(-35deg)' },
-    { transform: 'translate(-3px,1px)', filter: 'sepia(.8) saturate(4) hue-rotate(-35deg)', offset: .22 },
+    // Restrained local hit highlight; no whole-screen death flash.
+    { transform: 'none', filter: 'brightness(1.25) saturate(.8)' },
+    { transform: 'translate(-3px,1px)', filter: 'brightness(1.12) sepia(.6) saturate(2) hue-rotate(-35deg)', offset: .22 },
     { transform: 'translate(14px,-18px) rotate(7deg)', filter: 'sepia(1) saturate(5) hue-rotate(-35deg)', offset: .62 },
     { transform: 'translate(18px,-12px) rotate(10deg)', filter: 'sepia(1) saturate(4) hue-rotate(-20deg) brightness(.9)' },
   ], { duration: dur, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
@@ -242,7 +242,7 @@ function deathSequence(el, named) {
     FXP.kill({ el: null, at: { x: cx, y: cy, w: box.width, h: box.height, floor: box.bottom - host.top }, elem: el._elem || 'phys', last: ![...enemies.values()].some(o => o !== el && !o.classList.contains('dead') && !o._dying && !o._deadNow) });
     shake(named ? 7 : 6);
     playSfx('kill');
-    // 0.16.50: 처치 때 화면 번쩍임(death-flash) 제거
+    // 0.16.51: 처치 때 화면 번쩍임(death-flash) 제거
     const wave = spawn('death-wave' + (named ? ' death-wave--named' : ''), '', cx, cy, 900);
     wave.style.setProperty('--size', `${Math.min(420, Math.max(box.width, box.height) * (named ? 1.3 : 1.1))}px`);
     for (let i = 0; i < (named ? 8 : 7); i++) {
@@ -501,7 +501,14 @@ function centerOf(el, fx = .5, fy = .5) {
   const b = el.getBoundingClientRect(), h = stage.getBoundingClientRect();
   return { x: b.left - h.left + b.width * fx, y: b.top - h.top + b.height * fy };
 }
-function shake() { /* No full-screen shake during combat. */ }
+function shake(strength = 6) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const k = Math.min(3.5, Math.max(0, strength * .5));
+  stage.animate([
+    { translate:'0 0' }, { translate:`${k}px ${-k * .4}px`, offset:.22 },
+    { translate:`${-k * .6}px ${k * .25}px`, offset:.5 }, { translate:'0 0' },
+  ], { duration:180, easing:'ease-out', composite:'add' });
+}
 // 속성별 시전 마법진: 불은 기존 마법진 그림, 나머지는 각자 다른 모양(CSS)
 function castCircle(x, y, element, onMonster = false) {
   const root = spawn(`cc cc--${element}${onMonster ? ' cc--under' : ''}`, '', x, y, 1000);
@@ -1451,7 +1458,7 @@ const fxRaw = { onEvent, damageAt, shake };
 // 화면 흔들림은 0.18초 안에 한 번만(광역 마법이 여러 번 흔들던 것 정리)
 shake = function (strength = 6) {
   const now = performance.now();
-  if (now - fxLastShake < 180) return;
+  if (now - fxLastShake < 280) return;
   fxLastShake = now; fxRaw.shake(strength);
 };
 // 맞는 순간 멈칫: 맞은 몬스터의 움직임을 잠깐 멈춘다
@@ -1475,8 +1482,9 @@ function fxBits(cls, x, y, n, life, setup) {
   root.innerHTML = html;
 }
 function zoomPunch() {
-  if (fxFast) return;
-  stage.animate([{ scale: '1' }, { scale: '1.03', offset: .35 }, { scale: '1' }], { duration: 120, easing: 'ease-out' });
+  if (fxFast || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const now = performance.now(); if (now - (zoomPunch.last ?? -Infinity) < 280) return; zoomPunch.last = now;
+  stage.animate([{ scale: '1' }, { scale: '1.012', offset: .35 }, { scale: '1' }], { duration: 160, easing: 'ease-out' });
 }
 
 function hitFx(ev, sprite) {

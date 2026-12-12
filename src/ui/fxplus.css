@@ -25,3 +25,10 @@
 @keyframes fxpSpin{to{transform:rotate(360deg)}}
 @keyframes fxpOrbit{from{transform:rotate(0) translateX(660%) rotate(45deg)}to{transform:rotate(360deg) translateX(660%) rotate(45deg)}}
 @media (prefers-reduced-motion: reduce){.fxp-aura svg,.fxp-aura b,.fxp-exp,.fxp-crisis.on{animation:none}}
+
+/* Softer target-local feedback. Both dimensions are capped in JavaScript. */
+.fxp-local-light{position:absolute;pointer-events:none;z-index:55;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(ellipse,var(--c),transparent 68%);opacity:0;animation:fxpLocalLight .22s ease-out forwards}
+@keyframes fxpLocalLight{0%{opacity:0;transform:translate(-50%,-50%) scale(.65)}20%{opacity:var(--p,.12)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.1)}}
+.fxp-local-pillar{position:absolute;pointer-events:none;z-index:54;transform:translate(-50%,-65%);background:linear-gradient(90deg,transparent,var(--c),transparent);opacity:0;animation:fxpLocalPillar .36s ease-out forwards}
+@keyframes fxpLocalPillar{0%{opacity:0;transform:translate(-50%,-65%) scaleX(.5)}20%{opacity:.16}100%{opacity:0;transform:translate(-50%,-75%) scaleX(.7)}}
+@media(prefers-reduced-motion:reduce){.fxp-local-light,.fxp-local-pillar{display:none}}

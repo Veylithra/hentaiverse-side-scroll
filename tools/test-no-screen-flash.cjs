@@ -28,7 +28,7 @@ const scope = vm.createContext({ document, innerWidth:1600, innerHeight:900, dev
   requestAnimationFrame:()=>1, setTimeout(fn) { timers.push(fn);return timers.length; }, clearTimeout() {}, console });
 vm.runInContext(shared+'\nthis.FXP = FXP;', scope);
 const fx = scope.FXP;
-fx.init({root:battle,local:battle,stage,ambientHost:body,zoomEls:()=>[battle]});
+fx.init({root:battle,local:battle,stage,ambientHost:body,zoomEls:()=>[battle,actor]});
 for (const level of [0,1,2]) {
   fx.setLevel(level);
   for (const elem of ['phys','fire','cold','elec','wind','holy','dark']) {
@@ -42,15 +42,27 @@ assert.equal(created.filter(el=>/fxp-(impact|light|pillar|crisis)/.test(el.class
 assert.equal(animations.filter(a=>a.el===battle||a.el===stage||a.el===body).length,0);
 for (const {frames} of animations) for(const frame of frames) {
   assert(!/invert\(/.test(frame.filter||''));
-  for(const m of (frame.filter||'').matchAll(/brightness\(([\d.]+)\)/g))assert(Number(m[1])<=1);
+  for(const m of (frame.filter||'').matchAll(/brightness\(([\d.]+)\)/g))assert(Number(m[1])<=1.25);
 }
 assert(animations.length>0,'Local actor feedback should continue');
 const app = fs.readFileSync(path.join(root, 'src/ui/app.js'),'utf8');
 assert(!/spawn\('(?:death-flash|fx-vignette)/.test(app));
 assert(!/flashEl|function flash\(/.test(app));
-const shake=app.match(/^function shake\([^\n]*\{[^\n]*\}/m);
-assert(shake,'Screen shake compatibility hook is present');
-assert(!/animate|restart|setProperty/.test(shake[0]));
+const shake=app.match(/^function shake\([^\n]*\{[\s\S]*?^\}/m);
+assert(shake,'Soft screen shake is present');
+let appliedShake=false;
+const shakeScope={matchMedia:()=>({matches:false}),performance:{now:()=>1000},lowFx:()=>false,
+  app:{style:{setProperty(name,v){assert(name==='--sk');assert(parseFloat(v)<=4);appliedShake=true;}}},
+  restart(el,cls,duration){assert(duration<=200);},
+  stage:{animate(frames,options){appliedShake=true;assert(options.duration<=200);for(const f of frames)for(const n of (f.translate||'').matchAll(/(-?[\d.]+)px/g))assert(Math.abs(Number(n[1]))<=3.5);}}
+};
+vm.runInNewContext(shake[0]+';shake(999);',shakeScope);
+assert(appliedShake,'Hit response must not be a no-op');
+const lights=created.filter(el=>el.className==='fxp-local-light');
+assert(lights.length>0,'Target-local light is restored');
+for(const el of lights){const css=el.style.cssText;assert(Number(css.match(/width:([\d.]+)px/)[1])<=220);assert(Number(css.match(/height:([\d.]+)px/)[1])<=240);assert(Number(css.match(/--p:([\d.]+)/)[1])<=.16);}
+for(const el of created.filter(el=>el.className==='fxp-local-pillar'))assert(Number(el.style.cssText.match(/height:([\d.]+)px/)[1])<=240);
+
 let count=0;
 for(const name of fs.readdirSync(path.join(root,'dist')).filter(n=>n.endsWith('.user.js'))) {
   const built=fs.readFileSync(path.join(root,'dist',name),'utf8');
@@ -64,7 +76,8 @@ for(const name of fs.readdirSync(path.join(root,'dist')).filter(n=>n.endsWith('.
   assert(!/backdrop-filter:grayscale\(1\) invert\(1\)|mix-blend-mode:difference/.test(html));
   assert(!/flashEl|spawn\('(?:death-flash|fx-vignette)/.test(html));
   assert(html.includes('Combat feedback stays local'));
-  assert(html.includes('full-screen impact frames are permanently removed'));
+  assert(html.includes('Brief light at the target only'));
+  assert(html.includes('.fxp-impact,.fxp-light,.fxp-pillar,.fxp-crisis{display:none!important}'));
   const expectedLang=name.includes('.zh-CN.')?'zh-CN':name.includes('.zh-TW.')?'zh-TW':name.includes('.ja.')?'ja':name.includes('.en.')?'en':'ko';
   assert(html.includes('lang="'+expectedLang+'"'),expectedLang);
   const header=built.slice(0,built.indexOf('// ==/UserScript=='));
@@ -73,4 +86,4 @@ for(const name of fs.readdirSync(path.join(root,'dist')).filter(n=>n.endsWith('.
   count++;
 }
 assert.equal(count,5);
-console.log('PASS: 3 effect levels × 7 elements; no viewport overlays or screen motion; local feedback retained; all 5 locale bundles and iframe scripts compile.');
+console.log('PASS: 3 effect levels × 7 elements; no viewport flashes; bounded target light, restored shake within limits; all 5 locale bundles and iframe scripts compile.');
