@@ -223,10 +223,11 @@ function deathSequence(el, named) {
   const sprite = el.querySelector('.enemy-sprite');
   const dur = named ? 620 : 480;
   const anim = sprite.animate([
-    { transform: 'none', filter: 'brightness(4) saturate(0)' },
-    { transform: 'translate(-3px,1px)', filter: 'brightness(3) saturate(0)', offset: .22 },
-    { transform: 'translate(14px,-18px) rotate(7deg)', filter: 'brightness(1.4) sepia(1) saturate(6) hue-rotate(-35deg)', offset: .62 },
-    { transform: 'translate(18px,-12px) rotate(10deg)', filter: 'brightness(2) sepia(1) saturate(4) hue-rotate(-20deg)' },
+    // 0.16.50 눈부심 방지: 하얗게 번쩍이던 것을 붉은 빛으로 바꿈
+    { transform: 'none', filter: 'sepia(.6) saturate(3) hue-rotate(-35deg)' },
+    { transform: 'translate(-3px,1px)', filter: 'sepia(.8) saturate(4) hue-rotate(-35deg)', offset: .22 },
+    { transform: 'translate(14px,-18px) rotate(7deg)', filter: 'sepia(1) saturate(5) hue-rotate(-35deg)', offset: .62 },
+    { transform: 'translate(18px,-12px) rotate(10deg)', filter: 'sepia(1) saturate(4) hue-rotate(-20deg) brightness(.9)' },
   ], { duration: dur, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
   playSfx('thud');
   setTimeout(() => shake(3), dur * .22);
@@ -241,7 +242,7 @@ function deathSequence(el, named) {
     FXP.kill({ el: null, at: { x: cx, y: cy, w: box.width, h: box.height, floor: box.bottom - host.top }, elem: el._elem || 'phys', last: ![...enemies.values()].some(o => o !== el && !o.classList.contains('dead') && !o._dying && !o._deadNow) });
     shake(named ? 7 : 6);
     playSfx('kill');
-    const flash = spawn('death-flash' + (named ? ' death-flash--named' : ''), '', 0, 0, 700);
+    // 0.16.50: 처치 때 화면 번쩍임(death-flash) 제거
     const wave = spawn('death-wave' + (named ? ' death-wave--named' : ''), '', cx, cy, 900);
     wave.style.setProperty('--size', `${Math.min(420, Math.max(box.width, box.height) * (named ? 1.3 : 1.1))}px`);
     for (let i = 0; i < (named ? 8 : 7); i++) {
@@ -500,12 +501,7 @@ function centerOf(el, fx = .5, fy = .5) {
   const b = el.getBoundingClientRect(), h = stage.getBoundingClientRect();
   return { x: b.left - h.left + b.width * fx, y: b.top - h.top + b.height * fy };
 }
-function shake(strength = 6) {
-  stage.animate([
-    { transform: 'translate(0,0)' }, { transform: `translate(${strength}px,${-strength / 2}px)` },
-    { transform: `translate(${-strength}px,${strength / 2}px)` }, { transform: `translate(${strength / 2}px,0)` }, { transform: 'translate(0,0)' },
-  ], { duration: 260, easing: 'ease-out' });
-}
+function shake() { /* No full-screen shake during combat. */ }
 // 속성별 시전 마법진: 불은 기존 마법진 그림, 나머지는 각자 다른 모양(CSS)
 function castCircle(x, y, element, onMonster = false) {
   const root = spawn(`cc cc--${element}${onMonster ? ' cc--under' : ''}`, '', x, y, 1000);
@@ -1539,7 +1535,6 @@ function hitFx(ev, sprite) {
 }
 function takenFx() {
   if (!fxFast) hero.animate([{ translate: '0 0' }, { translate: '-10px 0', offset: .3 }, { translate: '0 0' }], { duration: 260, easing: 'ease-out', composite: 'add' });
-  spawn('fx-vignette', '', 0, 0, 260);
 }
 function lunge() {
   if (fxFast) return;

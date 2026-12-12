@@ -25,9 +25,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 .hero.attacking{animation:heroLunge .34s cubic-bezier(.2,.8,.2,1)}
 .hero.casting .hero-art{animation:heroCast .5s ease-out}
 .hero.hit{animation:heroHit .32s ease-out}
-.hero.hit .hero-art{filter:drop-shadow(0 4px 0 #0006) brightness(1.8) saturate(.3)}
+.hero.hit .hero-art{filter:drop-shadow(0 4px 0 #0006) saturate(.9)}
 @keyframes heroLunge{0%{transform:scale(var(--hero-scale,1))}40%{transform:translateX(34px) scale(calc(var(--hero-scale,1)*1.03))}100%{transform:scale(var(--hero-scale,1))}}
-@keyframes heroCast{0%{filter:drop-shadow(0 0 0 #ff7b2b)}40%{filter:drop-shadow(0 0 26px #ff7b2b) brightness(1.25)}100%{filter:drop-shadow(0 0 0 #ff7b2b)}}
+@keyframes heroCast{0%{filter:drop-shadow(0 0 0 #ff7b2b)}40%{filter:drop-shadow(0 0 12px #ff7b2b)}100%{filter:drop-shadow(0 0 0 #ff7b2b)}}
 @keyframes heroHit{0%,100%{transform:scale(var(--hero-scale,1))}30%{transform:translateX(-14px) scale(var(--hero-scale,1))}60%{transform:translateX(6px) scale(var(--hero-scale,1))}}
 .slash{position:absolute;left:62%;top:28%;width:260px;height:160px;opacity:0;pointer-events:none;background:radial-gradient(ellipse 60% 20% at 50% 50%,#fff 0,#ffb86b 30%,#ff5d1f66 55%,transparent 70%);transform:rotate(-12deg) scaleX(.2);transform-origin:0 50%}
 .hero.attacking .slash,.hero.casting .slash{animation:slash .32s ease-out}
@@ -60,7 +60,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .enemy--warn .unit-hp-fill{background:linear-gradient(#ffd25e,#c38711)}
 .enemy--crit .unit-hp-fill{background:linear-gradient(#ff4d5e,#8f1022)}
 .enemy.hit .enemy-sprite{animation:enemyHit .38s ease-out}
-.enemy.hit .enemy-art{filter:brightness(2.2) saturate(.2) drop-shadow(0 3px 0 #0007)}
+.enemy.hit .enemy-art{filter:saturate(.9) drop-shadow(0 3px 0 #0007)}
 .enemy.dead{opacity:0;pointer-events:none;transition:left 1.2s ease,opacity .2s 1.4s}
 .enemy .nameplate,.enemy .unit-hp{transition:opacity .2s}
 .enemy:not(:hover) .unit-hp b{text-shadow:0 1px 2px #000}
@@ -372,9 +372,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* ── 처치 연출 ── */
 .enemy.dying{z-index:400!important}
 .enemy.dying .unit-hp,.enemy.dying .nameplate{opacity:0}
-.death-flash{position:absolute;inset:0;left:0!important;top:0!important;pointer-events:none;z-index:9;background:radial-gradient(circle at 60% 55%,#fff4 0,#ffd9a01a 30%,transparent 60%);animation:deathFlash .45s ease-out forwards}
-.death-flash--named{background:radial-gradient(circle at 60% 55%,#fff6 0,#ffcf6a2a 35%,transparent 65%)}
-@keyframes deathFlash{0%{opacity:1}100%{opacity:0}}
 .death-wave{position:absolute;width:var(--size,200px);height:var(--size,200px);border-radius:50%;transform:translate(-50%,-50%) scale(.1);border:3px solid #fff2d0;box-shadow:0 0 24px #ffb14d,inset 0 0 24px #ffb14d;pointer-events:none;animation:deathWave .7s cubic-bezier(.1,.7,.3,1) forwards}
 .death-wave--named{border-color:#ffe39a;box-shadow:0 0 40px #ffcc4d,inset 0 0 40px #ff9d2e}
 @keyframes deathWave{0%{opacity:1;transform:translate(-50%,-50%) scale(.1)}100%{opacity:0;transform:translate(-50%,-50%) scale(1) }}
@@ -553,12 +550,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 /* ── 속성별 날아가는 모양 ── */
 .shot-ice{position:absolute;width:44px;height:10px;pointer-events:none;z-index:7;background:linear-gradient(90deg,transparent,#bfefff 35%,#fff);clip-path:polygon(0 50%,70% 0,100% 50%,70% 100%);filter:drop-shadow(0 0 6px #7fd8ff)}
-.shot-bolt{position:absolute;left:0!important;top:0!important;pointer-events:none;z-index:7;animation:boltFlash .38s steps(3) forwards}
+.shot-bolt{position:absolute;left:0!important;top:0!important;pointer-events:none;z-index:7;animation:boltFlash .38s ease-out forwards}
 .shot-bolt svg{position:absolute;left:0;top:0;overflow:visible}
 .shot-bolt polyline{fill:none;stroke-linejoin:round;stroke-linecap:round}
 .shot-bolt .b1{stroke:#fffbe0;stroke-width:4;filter:drop-shadow(0 0 6px #ffe600) drop-shadow(0 0 14px #ffd000)}
 .shot-bolt .b2{stroke:#fff27a88;stroke-width:2}
-@keyframes boltFlash{0%,40%{opacity:1}20%,60%{opacity:.35}100%{opacity:0}}
 .shot-wind{position:absolute;width:58px;height:58px;border-radius:50%;pointer-events:none;z-index:7;border:4px solid transparent;border-top-color:#d8ffe8;border-right-color:#8fffc0aa;filter:drop-shadow(0 0 6px #5cffa0)}
 .shot-wind::after{content:"";position:absolute;inset:8px;border-radius:50%;border:3px solid transparent;border-bottom-color:#c8ffe0aa}
 .shot-glint{position:absolute;width:60px;height:60px;transform:translate(-50%,-50%);pointer-events:none;z-index:7;background:radial-gradient(#fff,#ffe9a0 30%,transparent 60%);animation:elCore .4s ease-out forwards}
@@ -585,7 +581,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .cc--cold .p{width:7px;height:14px;border-radius:1px;background:#e6f8ff;box-shadow:0 0 6px #7fd8ff;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
 /* 전기: 끊기는 노란 고리 + 튀는 스파크 */
 .cc--elec .r1{border-color:#fff27a;border-style:dotted;border-width:4px;box-shadow:0 0 16px #ffe600}.cc--elec .r2{border-color:#fffbe0;animation-duration:.4s}
-.cc--elec .mark{background:repeating-conic-gradient(#ffe60088 0 4deg,transparent 4deg 36deg);animation:boltFlash .5s steps(4) infinite}
+.cc--elec .mark{background:repeating-conic-gradient(#ffe60088 0 4deg,transparent 4deg 36deg);opacity:.6}
 .cc--elec .p{width:3px;height:22px;border-radius:0;background:#fffbe0;box-shadow:0 0 8px #ffe600;animation-duration:.5s}
 /* 바람: 소용돌이 진 + 휘감아 오르는 바람 */
 .cc--wind .r1{border-color:transparent #a8ffd0;border-width:4px;animation:fxSpin .6s linear infinite}.cc--wind .r2{border-color:#d8ffe8 transparent;border-style:solid;animation-duration:.5s}
@@ -803,7 +799,7 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 .app.perf .enemy.hit .enemy-sprite{animation:enemyHit .38s ease-out}
 .app.perf .hero-art,.app.perf .enemy-art{filter:none}
 .app.perf .enemy--named .enemy-art{filter:drop-shadow(0 0 4px #ffd36a)}
-.app.perf .enemy.hit .enemy-art{filter:brightness(2.2) saturate(.2)}
+.app.perf .enemy.hit .enemy-art{filter:saturate(.9)}
 .app.perf .act--jpx,.app.perf .act--jpx::before,.app.perf .act--jpx.mode-auto::before{animation:none!important}
 .app.perf .spirit-aura,.app.perf .spirit-aura::before,.app.perf .spirit-aura::after{animation:none!important;filter:none!important}
 .app.perf .act:not(.act--jpx) i{filter:none!important}
@@ -813,7 +809,7 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 .seg{display:flex;gap:4px;padding:3px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid var(--g-line,#ffffff22)}
 .seg button{flex:1;padding:6px 0;border:0;border-radius:8px;background:transparent;color:inherit;font:700 12px/1 inherit;cursor:pointer}
 .seg button.on{background:var(--g-acc,#7c6cff);color:#fff}
-.app.perf .hero.hit .hero-art{filter:brightness(1.8) saturate(.3)}
+.app.perf .hero.hit .hero-art{filter:saturate(.9)}
 .app.perf .hero.hurt .hero-art{filter:sepia(1) saturate(9) hue-rotate(-38deg) brightness(.95)}
 .settings-panel,.result-card{background:#12141cf7!important}
 .settings-panel{z-index:40!important}
@@ -822,7 +818,6 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 .enemy--named .enemy-art{filter:drop-shadow(0 3px 0 #0007) drop-shadow(0 0 2px #ffd36acc)!important}
 .app.perf .enemy--named .enemy-art{filter:drop-shadow(0 0 2px #ffd36acc)!important}
 .enemy--named .enemy-shadow{background:radial-gradient(#0008,#0000 70%)}
-.death-flash--named{background:radial-gradient(circle at 60% 55%,#fff3 0,#ffcf6a14 35%,transparent 60%)}
 .death-wave--named{border-color:#ffe39acc;box-shadow:0 0 12px #ffcc4d88}
 .xp-gem--named{width:40px!important;height:54px!important;filter:drop-shadow(0 0 3px #ffe68c)!important}
 .xp-gem--named::after{inset:5px 19px 9px 5px!important}
@@ -849,7 +844,6 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 @keyframes gust{0%{opacity:0;transform:translateX(-30px) scaleX(.3)}30%{opacity:.9}100%{opacity:0;transform:translateX(40px) scaleX(1)}}
 .fx-dark-ring{position:absolute;width:var(--s,100px);height:var(--s,100px);margin:calc(var(--s,100px) / -2) 0 0 calc(var(--s,100px) / -2);border-radius:50%;border:3px solid #3a1458;pointer-events:none;z-index:7;animation:darkRing .42s ease-in forwards}
 @keyframes darkRing{0%{transform:scale(1.4);opacity:0}30%{opacity:1}100%{transform:scale(.4);opacity:0}}
-.fx-vignette{position:absolute;inset:0!important;left:0!important;top:0!important;width:auto!important;height:auto!important;pointer-events:none;z-index:30;box-shadow:inset 0 0 90px #c0101099;animation:vig .26s ease-out forwards}
 @keyframes vig{0%{opacity:1}100%{opacity:0}}
 .fx-ghost{position:absolute;pointer-events:none;z-index:2;opacity:.3;animation:ghost .26s ease-out forwards}
 @keyframes ghost{to{opacity:0}}
@@ -955,7 +949,7 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 .act--jpx.jpx-stop::before{animation:none!important}
 .act--jpx.jpx-stop b{color:#fff!important;text-shadow:0 0 10px #ff6b60!important}
 .act--jpx.jpx-stop small{color:#fff!important;background:#5a0b0bcc!important;font:700 10.5px/1.2 system-ui,sans-serif!important;max-width:92%;white-space:normal;word-break:keep-all;text-align:center;padding:2px 6px!important;border-radius:6px!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-@keyframes jpxStop{0%,100%{filter:none}50%{filter:brightness(1.25)}}
+@keyframes jpxStop{from,to{filter:none}}
 .act--jpx.jpx-stop{background:radial-gradient(circle at 50% 35%,#ff8a80aa,transparent 62%),linear-gradient(#c62828,#5c0a0a)!important}
 .act--jpx.jpx-stop::before{background:conic-gradient(from 210deg,#ff5a4f,#ffb0aa,#d32f2f,#ff5a4f)!important}
 
@@ -1220,3 +1214,18 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
 
 /* 0.16.49 연출 강화: HP 잔상 바 자리 */
 .vital-bar{position:relative}.vital-fill{position:relative}
+
+/* 0.16.50 눈부심 방지: 화면·캐릭터가 하얗게(또는 붉게) 번쩍이거나 깜빡이는 효과를 모두 끈다 */
+.death-flash,.fx-vignette{display:none!important}
+.enemy.hit .enemy-art,.app.perf .enemy.hit .enemy-art{filter:drop-shadow(0 3px 0 #0007)}
+.hero.hit .hero-art,.app.perf .hero.hit .hero-art{filter:drop-shadow(0 4px 0 #0006)}
+.enemy.fx-frozen .enemy-art{filter:saturate(.35) drop-shadow(0 0 2px #bfeaff)}
+@keyframes boltFlash{0%{opacity:1}100%{opacity:0}}
+.shot-bolt{animation:boltFlash .38s ease-out forwards}
+.cc--elec .mark{animation:none;opacity:.6}
+
+/* Permanently block legacy full-screen effects at every effect quality. */
+.death-flash,.fx-vignette{display:none!important}
+
+.hero.hurt .hero-art,.app.perf .hero.hurt .hero-art{filter:drop-shadow(0 4px 0 #0006)}
+.dmg-float.is-crit::after{display:none}

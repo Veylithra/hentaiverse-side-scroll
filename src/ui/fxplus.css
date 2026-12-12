@@ -5,34 +5,13 @@
 .fxp-decal.fade{opacity:0}
 .fxp-amb{position:fixed;inset:0;width:100vw;height:100vh;z-index:0}
 .fxp-ov{position:fixed;inset:0;pointer-events:none;z-index:9000}
-/* 임팩트 프레임: f1 흑백 반전, f2 집중선·망점 */
-.fxp-impact{display:none}
-.fxp-impact.f1,.fxp-impact.f2{display:block}
-.fxp-impact.f1{backdrop-filter:grayscale(1) invert(1) contrast(1.5);-webkit-backdrop-filter:grayscale(1) invert(1) contrast(1.5)}
-@supports not ((backdrop-filter:invert(1)) or (-webkit-backdrop-filter:invert(1))){.fxp-impact.f1{background:#fff;mix-blend-mode:difference}}
-.fxp-impact.f2{background:
-  radial-gradient(circle at var(--x) var(--y),transparent 0 14%,rgba(0,0,0,.0) 14%),
-  repeating-conic-gradient(from 0deg at var(--x) var(--y),rgba(255,255,255,.0) 0 2.2deg,rgba(255,255,255,.55) 2.2deg 2.8deg,rgba(255,255,255,0) 2.8deg 6deg);
-  -webkit-mask:radial-gradient(circle at var(--x) var(--y),transparent 0 16%,#000 34%);mask:radial-gradient(circle at var(--x) var(--y),transparent 0 16%,#000 34%)}
-.fxp-impact.f2::after{content:"";position:absolute;inset:0;background:radial-gradient(circle,rgba(0,0,0,.42) 28%,transparent 31%) 0 0/9px 9px;
-  -webkit-mask:radial-gradient(circle at var(--x) var(--y),transparent 0 22%,#000 60%);mask:radial-gradient(circle at var(--x) var(--y),transparent 0 22%,#000 60%);opacity:.55}
-/* 속성 색 조명 */
-.fxp-light{display:none;opacity:0;background:radial-gradient(circle at var(--x) var(--y),var(--c) 0,transparent 42%);mix-blend-mode:screen}
-.fxp-light.on{display:block;animation:fxpLight .26s ease-out forwards}
-@keyframes fxpLight{0%{opacity:var(--p,.4)}100%{opacity:0}}
-/* 성광 기둥 */
-.fxp-pillar{left:auto;right:auto;width:var(--w);transform:translateX(-50%);inset:0 auto 0 auto;background:linear-gradient(90deg,transparent,var(--c) 35%,#fff 50%,var(--c) 65%,transparent);mix-blend-mode:screen;animation:fxpPillar .8s ease-out forwards}
-@keyframes fxpPillar{0%{opacity:0;transform:translateX(-50%) scaleX(.2)}15%{opacity:.85;transform:translateX(-50%) scaleX(1)}100%{opacity:0;transform:translateX(-50%) scaleX(.4)}}
-/* 위기 */
-.fxp-crisis{opacity:0;visibility:hidden;transition:opacity .4s,visibility 0s .4s;background:radial-gradient(ellipse at center,transparent 55%,rgba(220,20,40,.38) 100%);z-index:8990}
-.fxp-crisis.on{visibility:visible;transition:opacity .4s;opacity:1;animation:fxpBeat 1.1s ease-in-out infinite}
-[data-fxp="0"] .fxp-crisis.on{animation:none;opacity:.7}
-@keyframes fxpBeat{0%,100%{opacity:.55}12%{opacity:1}24%{opacity:.7}36%{opacity:.95}}
+/* Combat feedback stays local; old viewport overlay classes cannot become visible. */
+.fxp-impact,.fxp-light,.fxp-pillar,.fxp-crisis{display:none!important}
+.app[data-crisis="1"] .profile{border-color:#a84b58}
 /* HP 잔상 바 */
 .fxp-ghost{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,246,230,.78);border-radius:inherit;transition:width .5s cubic-bezier(.3,.6,.3,1) .35s;pointer-events:none}
-/* 버프 만료 직전 깜빡임 */
-.fxp-exp{animation:fxpExp .9s ease-in-out infinite}
-@keyframes fxpExp{0%,100%{filter:none;opacity:1}50%{filter:brightness(1.8) drop-shadow(0 0 4px #ff5a5a);opacity:.55}}
+/* 버프 만료 직전: 고정 테두리로 표시 */
+.fxp-exp{filter:drop-shadow(0 0 3px #ff5a5a);box-shadow:0 0 0 2px #ff5a5a}
 /* 네임드 오라 */
 .fxp-aura{position:absolute;left:50%;top:50%;width:150%;aspect-ratio:1;transform:translate(-50%,-50%);z-index:-1;pointer-events:none}
 .fxp-aura svg{position:absolute;inset:0;width:100%;height:100%;animation:fxpSpin 12s linear infinite;overflow:visible}

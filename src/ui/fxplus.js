@@ -3,7 +3,7 @@
 // 강도 level: 0 낮음(가독성 연출만) · 1 보통 · 2 높음(굴절·배경 깊이·환경 입자 많이)
 // 쓰는 쪽(host)이 init({root, local, stage, ambientHost, zoomEls}) 후 hit/kill/... 를 부른다.
 const FXP = (() => {
-  let level = 2, root = null, local = null, stage = null, ambientHost = null, zoomEls = () => [];
+  let level = 2, root = null, local = null, ambientHost = null;
   const reduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
   const COL = { phys:['#fff3d0','#ffc861'], fire:['#ffe08a','#ff5a1f'], cold:['#e8fbff','#62cfff'], elec:['#f3e6ff','#a77bff'], wind:['#e6fff0','#44e08a'], holy:['#fffbe0','#ffd04a'], dark:['#ead2ff','#7b2cff'], blood:['#ffd6d6','#ff3048'] };
   const ENV = {
@@ -36,21 +36,14 @@ const FXP = (() => {
     if (amb.width !== aw || amb.height !== ah) { amb.width = aw; amb.height = ah; }
   }
   const toVp = p => { const r = root.getBoundingClientRect(), s = r.width / (root.offsetWidth || 1); return { x: r.left + p.x * s, y: r.top + p.y * s }; };
-  // ── 화면 덮개(임팩트 프레임·속성 조명·위기) ──
-  let impactEl, lightEl, crisisEl, svgWarp, warpMap;
-  function overlay(cls) { const d = document.createElement('div'); d.className = `fxp-ov ${cls}`; d.setAttribute('aria-hidden', 'true'); document.body.append(d); return d; }
+  // Full-screen flash, inversion, lighting, pillars and distortion are removed.
   function init(o) {
-    root = o.root; local = o.local; stage = o.stage || null; ambientHost = o.ambientHost || document.body; zoomEls = o.zoomEls || (() => []);
+    root = o.root; local = o.local; ambientHost = o.ambientHost || document.body;
     burst = mkCanvas('fxp-burst'); decal = mkCanvas('fxp-decal'); amb = mkCanvas('fxp-amb');
     bctx = burst.getContext('2d'); dctx = decal.getContext('2d'); actx = amb.getContext('2d');
     root.append(burst);
     if (o.decalAfter && o.decalAfter.parentNode === root) o.decalAfter.after(decal); else root.prepend(decal);
     ambientHost.append(amb);
-    impactEl = overlay('fxp-impact'); lightEl = overlay('fxp-light'); crisisEl = overlay('fxp-crisis');
-    const ns = 'http://www.w3.org/2000/svg';
-    svgWarp = document.createElementNS(ns, 'svg'); svgWarp.setAttribute('width', '0'); svgWarp.setAttribute('height', '0'); svgWarp.style.position = 'absolute';
-    svgWarp.innerHTML = '<filter id="fxp-warp" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.012 0.02" numOctaves="1" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="0" xChannelSelector="R" yChannelSelector="G"/></filter>';
-    document.body.append(svgWarp); warpMap = svgWarp.querySelector('feDisplacementMap');
     addEventListener('resize', () => { sizeCanvases(); seedAmbient(true); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
     sizeCanvases(); setLevel(level);
@@ -145,20 +138,18 @@ const FXP = (() => {
     spray({ x: at.x, y: floor }, k === 'leaf' ? 8 : 10, { dir: -Math.PI / 2, spread: 1.1, v: [90, 260], g: 420, drag: 1.2, life: [.6, 1.1], size: k === 'leaf' ? [4, 7] : [2, 4], cols: env.cols, type: k === 'leaf' ? 'leaf' : 'glow', add: k !== 'leaf', r: (at.w || 60) * .3, ry: 4 });
   }
   // ── 공개 연출 ──
-  let avg = 0, lastImpact = 0;
+  let avg = 0;
   function isBig(amount, crit) { const a = Number(amount) || 0; const big = crit || (avg > 0 && a > avg * 1.9); avg = avg ? avg * .9 + a * .1 : a; return big; }
   function hit(o) {
     // o: { el, at:{x,y,w,h,floor}, elem, crit, amount }
     if (!root) return;
     const col = COL[o.elem] || COL.phys, big = isBig(o.amount, o.crit), at = o.at;
     squash(o.el, o.crit ? 1.25 : 1);
-    if (level >= 1) { light(at, col[1], o.crit ? .55 : .32); rim(o.el, col[1]); }
-    if (o.crit && level >= 1) impact(at);
+    if (level >= 1) rim(o.el, col[1]);   // 눈부심 방지(0.8.3/0.16.50): 화면 조명·흑백 반전 임팩트 프레임은 뺐다
     if (big) {
       const rw = Math.min(at.w || 80, 170);
       ringFx(at, rw * .2, rw * (o.crit ? 1.6 : 1.15), col[0], .42, o.crit ? 9 : 6);
       if (level >= 1) ringFx(at, rw * .1, rw * .9, col[1], .3, 4);
-      if (level >= 2) warp(o.crit ? 26 : 16);
       if (level >= 1) crack({ x: at.x + rnd(-10, 10), y: at.floor ?? (at.y + (at.h || 0) * .45) }, (at.w || 80) * (o.crit ? .9 : .65));
       envKick(at, o.crit ? 1.2 : .8);
     }
@@ -173,32 +164,13 @@ const FXP = (() => {
   }
   function rim(el, c) {
     if (!el || !el.animate) return;
-    el.animate([{ filter: `drop-shadow(0 0 0 ${c})` }, { filter: `drop-shadow(0 0 9px ${c}) brightness(1.25)`, offset: .25 }, { filter: `drop-shadow(0 0 0 ${c})` }], { duration: 320, easing: 'ease-out' });
+    el.animate([{ filter: `drop-shadow(0 0 0 ${c})` }, { filter: `drop-shadow(0 0 9px ${c})`, offset: .25 }, { filter: `drop-shadow(0 0 0 ${c})` }], { duration: 320, easing: 'ease-out' });
   }
-  function light(at, c, power) {
-    const v = toVp(at);
-    lightEl.style.setProperty('--x', `${v.x}px`); lightEl.style.setProperty('--y', `${v.y}px`); lightEl.style.setProperty('--c', c); lightEl.style.setProperty('--p', power);
-    lightEl.classList.remove('on'); void lightEl.offsetWidth; lightEl.classList.add('on');
-    clearTimeout(light.t); light.t = setTimeout(() => lightEl.classList.remove('on'), 280);
-  }
-  // 임팩트 프레임: 흑백 반전 1컷 → 집중선·망점 1컷 → 원래대로
-  function impact(at) {
-    const now = performance.now(); if (now - lastImpact < 650) return; lastImpact = now;
-    const v = toVp(at);
-    impactEl.style.setProperty('--x', `${(v.x / innerWidth * 100).toFixed(1)}%`); impactEl.style.setProperty('--y', `${(v.y / innerHeight * 100).toFixed(1)}%`);
-    impactEl.className = 'fxp-ov fxp-impact f1';
-    setTimeout(() => { impactEl.className = 'fxp-ov fxp-impact f2'; }, 60);
-    setTimeout(() => { impactEl.className = 'fxp-ov fxp-impact'; }, 150);
-  }
-  // 공간 굴절(높음만): 무대 배경이 잠깐 일렁인다
-  let warpT = 0;
-  function warp(power) {
-    if (!stage || !warpMap) return;
-    const t0 = performance.now(); warpT = t0;
-    if (stage.style.filter.indexOf('fxp-warp') < 0) { const base = getComputedStyle(stage).filter; stage.style.filter = `${base && base !== 'none' ? base + ' ' : ''}url(#fxp-warp)`; }
-    const step = now => { if (warpT !== t0) return; const t = (now - t0) / 280; if (t >= 1) { warpMap.setAttribute('scale', '0'); stage.style.filter = ''; return; } warpMap.setAttribute('scale', String(power * Math.sin(t * Math.PI))); requestAnimationFrame(step); };
-    requestAnimationFrame(step);
-  }
+
+  // Keep the public method for existing hosts without creating a screen overlay.
+  function impact() { /* Compatibility: full-screen impact frames are permanently removed. */ }
+
+
   // 바닥 균열: 절차적으로 그린 금. 라운드가 바뀌면 서서히 사라진다
   let crackN = 0;
   function crack(at, size) {
@@ -230,15 +202,15 @@ const FXP = (() => {
     if (e === 'fire') {
       spray(at, 26, { dir: -Math.PI / 2, spread: .9, v: [60, 220], g: -120, drag: 1.4, life: [.6, 1.3], size: [3, 6], cols: ['#ffd36a', '#ff7a2a', '#ff4a1a'], type: 'glow', r: w * .4, ry: h * .35 });
       spray(at, 14, { dir: Math.PI / 2, spread: 1.4, v: [10, 60], g: 60, drag: 1, life: [1, 1.8], size: [2, 4], cols: ['#5a5560', '#8a8490', '#3a3540'], type: 'shard', add: false, r: w * .4, ry: h * .3 });
-      A([{ filter: 'none' }, { filter: 'sepia(1) saturate(5) hue-rotate(-20deg) brightness(1.6)', offset: .3 }, { filter: 'brightness(.25) saturate(0)' }], 520);
+      A([{ filter: 'none' }, { filter: 'sepia(.8) saturate(2.5) hue-rotate(-20deg)', offset: .3 }, { filter: 'brightness(.25) saturate(0)' }], 520);
     } else if (e === 'cold') {
       spray(at, 22, { v: [140, 340], g: 520, drag: 1, life: [.6, 1], size: [5, 10], cols: ['#e8fbff', '#9ee3ff', '#62cfff'], type: 'shard', r: w * .25, ry: h * .25 });
       spray(at, 8, { v: [10, 40], g: -20, drag: 1, life: [.8, 1.2], size: [18, 30], cols: ['#bfeaff'], type: 'smoke', r: w * .3 });
-      A([{ filter: 'none' }, { filter: 'saturate(.2) hue-rotate(170deg) brightness(1.8)', offset: .35 }, { filter: 'brightness(2.4) saturate(0)' }], 420);
+      A([{ filter: 'none' }, { filter: 'saturate(.5) hue-rotate(170deg)', offset: .35 }, { filter: 'saturate(.3) hue-rotate(170deg) brightness(.8)' }], 420);
     } else if (e === 'elec') {
       spray(at, 20, { v: [220, 480], drag: 3, life: [.18, .4], size: [3, 5], cols: ['#ffffff', '#cdb4ff', '#a77bff'], type: 'streak', r: w * .2 });
       spray(at, 10, { v: [20, 70], g: -60, drag: 1, life: [.6, 1], size: [10, 18], cols: ['#3a2e48'], type: 'smoke', add: false, r: w * .3 });
-      A([{ opacity: 1 }, { opacity: .3, offset: .15 }, { opacity: 1, offset: .3 }, { opacity: .2, offset: .45 }, { opacity: 1, offset: .6 }, { filter: 'brightness(.4)' }], 420);
+      A([{ filter: 'none' }, { filter: 'brightness(.4) saturate(.6)' }], 420);
     } else if (e === 'dark') {
       for (let i = 0; i < Math.round(16 * [.35, .7, 1][level]); i++) { const a = rnd(0, 6.283), r = rnd(w * .6, w * 1.1); add({ x: at.x + Math.cos(a) * r, y: at.y + Math.sin(a) * r * .8, vx: -Math.cos(a) * r * 2.2, vy: -Math.sin(a) * r * 1.8, ax: 0, ay: 0, drag: 2.5, life: .5, size: rnd(12, 22), col: '#7b2cff', type: 'smoke', add: true, grow: -.6 }); }
       setTimeout(() => spray(at, 12, { v: [80, 200], drag: 2, life: [.4, .7], size: [14, 26], cols: ['#3b1066', '#7b2cff'], type: 'smoke', grow: .8 }), 380);
@@ -247,44 +219,25 @@ const FXP = (() => {
       for (let i = 0; i < Math.round(18 * [.35, .7, 1][level]); i++) { const a = rnd(0, 6.283); add({ x: at.x, y: at.y, vx: Math.cos(a) * 160 - Math.sin(a) * 140, vy: Math.sin(a) * 120 + Math.cos(a) * 140, ax: 0, ay: -40, drag: 1.5, life: rnd(.7, 1.1), size: rnd(4, 7), col: ['#e6fff0', '#8ff0b8', '#44e08a'][i % 3], type: 'leaf', add: false, rot: a, vr: 10 }); }
       A([{ translate: '0 0', rotate: '0deg' }, { translate: '0 -14px', rotate: '8deg', offset: .5 }, { translate: '0 0', rotate: '0deg' }], 420);
     } else if (e === 'holy') {
-      pillar(at, col[1]);
       spray(at, 22, { dir: -Math.PI / 2, spread: .35, v: [60, 200], g: -60, drag: 1, life: [.8, 1.4], size: [2, 4], cols: ['#fffbe0', '#ffe08a', '#ffd04a'], type: 'glow', r: w * .4, ry: h * .3 });
-      A([{ filter: 'none' }, { filter: 'brightness(3) saturate(.4)', offset: .4 }, { filter: 'brightness(2)' }], 480);
+      A([{ filter: 'none' }, { filter: 'sepia(.5) saturate(1.4)', offset: .4 }, { filter: 'sepia(.5) brightness(.8)' }], 480);
     } else {
       spray({ x: at.x, y: at.floor ?? at.y }, 18, { dir: -Math.PI / 2, spread: 1.3, v: [80, 240], g: 520, drag: .8, life: [.6, 1], size: [3, 7], cols: ['#b8a888', '#8a7c66', '#d8c8a8'], type: 'shard', add: false, r: w * .3, ry: 4 });
       spray({ x: at.x, y: at.floor ?? at.y }, 6, { v: [20, 60], g: -10, drag: 1, life: [.8, 1.2], size: [20, 34], cols: ['#a89880'], type: 'smoke', add: false, r: w * .35, ry: 6 });
     }
     ringFx(at, Math.min(w * .2, 40), Math.min(w * 1.3, 230), col[1], .5, 7);
-    if (level >= 1) light(at, col[1], .45);
     if (o.last) finisher(at);
   }
-  function pillar(at, c) {
-    const v = toVp(at), p = document.createElement('i'); p.className = 'fxp-ov fxp-pillar';
-    p.style.cssText = `left:${v.x}px;--c:${c};--w:${Math.max(60, (at.w || 80) * rootScale() * .8)}px`;
-    document.body.append(p); setTimeout(() => p.remove(), 800);
+
+  // Last hit: local particles only.
+  function finisher() {
+    // Slow local particles only; never zoom or retime the whole screen.
+    if (level >= 1) slowUntil = performance.now() + 520;
   }
-  // 마지막 한 방: 0.5초 느려지고(입자·CSS 애니메이션 모두) 살짝 확대
-  function finisher(at) {
-    if (level < 1) return;
-    const until = performance.now() + 520; slowUntil = until;
-    const anims = (document.getAnimations ? document.getAnimations() : []).filter(a => a.playState === 'running');
-    anims.forEach(a => { try { a.playbackRate = .3; } catch {} });
-    setTimeout(() => anims.forEach(a => { try { a.playbackRate = 1; } catch {} }), 520);
-    if (level >= 2) for (const z of zoomEls()) {
-      if (!z || !z.animate) continue;
-      const r = z.getBoundingClientRect(), v = toVp(at), ox = ((v.x - r.left) / (r.width || 1) * 100).toFixed(1), oy = ((v.y - r.top) / (r.height || 1) * 100).toFixed(1);
-      const prev = z.style.transformOrigin; z.style.transformOrigin = `${ox}% ${oy}%`;
-      const an = z.animate([{ scale: '1' }, { scale: '1.06', offset: .35 }, { scale: '1.06', offset: .7 }, { scale: '1' }], { duration: 760, easing: 'cubic-bezier(.2,.8,.3,1)' });
-      an.onfinish = () => { z.style.transformOrigin = prev; };
-    }
-  }
-  // 컷인·스킬 때 배경이 살짝 패닝(높음만): 배경과 앞쪽이 다르게 움직여 깊이감
-  function pan(dir = 1) {
-    if (level < 2 || !stage || !stage.animate) return;
-    stage.animate([{ translate: '0 0', scale: '1' }, { translate: `${-1.6 * dir}% -.6%`, scale: '1.035', offset: .45 }, { translate: '0 0', scale: '1' }], { duration: 760, easing: 'cubic-bezier(.3,.7,.3,1)' });
-  }
-  // 위기(HP 30% 이하): 화면 가장자리가 붉게 맥박
-  function crisis(on) { crisisEl.classList.toggle('on', Boolean(on)); }
+  // Preserve the host API without moving the battle background.
+  function pan() { /* Keep the background stationary during combat. */ }
+  // Low HP: a steady border on the profile, without a viewport overlay.
+  function crisis(on) { if (root) root.dataset.crisis = on ? '1' : '0'; }
   // HP 잔상 바: 줄어들면 흰 잔상이 늦게 따라온다
   function ghost(track, ratio) {
     if (!track) return; let g = track.querySelector(':scope > .fxp-ghost');

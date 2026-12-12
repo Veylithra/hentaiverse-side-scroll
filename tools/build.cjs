@@ -1,7 +1,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
-const read = p => fs.readFileSync(path.join(root, p), 'utf8');
+// Keep multiline translation keys identical on Windows and Linux.
+const read = p => fs.readFileSync(path.join(root, p), 'utf8').replace(/\r\n/g, '\n');
 // HVS_LANG=ko|en|ja|zh-CN|zh-TW 로 언어별 독립 설치 스크립트를 빌드한다.
 const LANG = process.env.HVS_LANG || 'ko';
 const EN_I18N = LANG === 'ko' ? null : require('./i18n-en.cjs');
@@ -25,7 +26,7 @@ const readSrc = p => {
   return text;
 };
 const mime = p => p.endsWith('.gif') ? 'image/gif' : p.endsWith('.png') ? 'image/png' : p.endsWith('.webp') ? 'image/webp' : 'image/svg+xml';
-const data = p => `data:${mime(p)};base64,${fs.readFileSync(path.join(root,p)).toString('base64')}`;
+const data = p => `data:${mime(p)};base64,${(p.endsWith('.svg') ? Buffer.from(read(p), 'utf8') : fs.readFileSync(path.join(root,p))).toString('base64')}`;
 // ── 에셋 묶음(0.16.48): 큰 그림·소리는 dist/packs/assets/<이름>.json 으로 따로 내보내고, 스크립트에는 '@이름/키' 참조만 넣는다 ──
 const crypto0 = require('node:crypto');
 const packs = {};             // 이름 → { 키: 데이터 }
