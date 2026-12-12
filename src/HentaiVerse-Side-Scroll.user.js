@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.16.58
+// @version      0.16.59
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -621,9 +621,14 @@
   }
   // 전투 종료 창의 원래 '계속' 버튼(전투 마치기·다음 라운드)을 찾는다
   // 전투 결과 상자: 핸버스 CSS 기준 #btcp (클릭하면 다음 라운드/전투 종료로 진행)
-  function completionControl() {
+  function visibleResultBox(){
     const box=document.getElementById('btcp');
-    if(!box || !box.getClientRects().length) return null;
+    if(!box || !box.getClientRects().length || getComputedStyle(box).visibility!=='visible') return null;
+    return box;
+  }
+  function completionControl() {
+    const box=visibleResultBox();
+    if(!box) return null;
     const src=[...box.querySelectorAll('img')].map(img=>img.getAttribute('src')||'').join(' ');
     const text=box.innerText||'';
     const next=/nextround|next round|continue|다음/i.test(src+' '+text) && !/finish|종료/i.test(src);
@@ -633,8 +638,8 @@
   const RESULT_TEXT=/victorious|you win|you won|have won|defeated|you fled|battle (?:won|lost|victory|defeat)|승리|패배/i;
   function readCompletion(cardsNow){
     if(cardsNow) battleSeen=true;
-    const box=document.getElementById('btcp');
-    if(!battleSeen||!box||!box.getClientRects().length) return '';
+    const box=battleSeen && visibleResultBox();
+    if(!box) return '';
     const text=box.innerText.trim().replace(/\s+/g,' ').slice(0,240);
     return text || (RESULT_TEXT.test(text) ? text : '전투 종료');
   }
@@ -684,13 +689,17 @@
       return {key,available:Boolean(el),active:/[_-]a\.png(?:$|\?)/i.test(pic?.src||'')||el?.getAttribute('aria-pressed')==='true'};
     });
   }
+  // A disabled slot can disappear between render and tap. Track the native element.
+  const quickIds=new WeakMap();
+  let nextQuickId=0;
   function quickSlots(){
     const pane=document.querySelector('#pane_quickbar, #quickbar');
     const slots=[...(pane||document).querySelectorAll('.btqs')];
     return slots.filter(slot=>!slot.matches('[hidden],[disabled],[aria-disabled="true"]')&&slot.style.display!=='none').map(slot=>{
       const pic=slot.querySelector('img.btqi')||slot.querySelector('img:not(.btqb)');
       const src=pic?.src||'';
-      return {slot,src:/\/(?:b|blank|empty|transparent|spacer|clear)(?:[._-]|$)/i.test('/'+(pic?.getAttribute('src')||''))?'':src,title:slot.title||pic?.title||pic?.alt||''};
+      if(!quickIds.has(slot)) quickIds.set(slot,++nextQuickId);
+      return {slot,id:quickIds.get(slot),src:/\/(?:b|blank|empty|transparent|spacer|clear)(?:[._-]|$)/i.test('/'+(pic?.getAttribute('src')||''))?'':src,title:slot.title||pic?.title||pic?.alt||''};
     }).filter(q=>q.src);
   }
   function clickNative(el){
@@ -837,7 +846,7 @@
       completion:readCompletion(cards.length>0),
       completionAction:completionControl()?.kind || '',
       encounter:readEncounterClock(), stamina:staminaText(), staminaInfo:{cost:STAM_COST, rounds:stam.rounds, base:stam.base}, commands:readCommands(),
-      quick:quickSlots().map(q=>({src:q.src,title:q.title})), menuOpen:raiseMenus(), dock:dockHeight(), jpx:jpxStatus(), jpxPanel:jpxPanelBox(), buffs:readBuffs(), scale:{monster:settings.monsterScale, hero:settings.heroScale},
+      quick:quickSlots().map(q=>({id:q.id,src:q.src,title:q.title})), menuOpen:raiseMenus(), dock:dockHeight(), jpx:jpxStatus(), jpxPanel:jpxPanelBox(), buffs:readBuffs(), scale:{monster:settings.monsterScale, hero:settings.heroScale},
       battleType:REALM_LABEL, realm:REALM, soundEnabled:settings.sound, quality:settings.quality, soundPack:settings.soundPack, hitVoice:settings.hitVoice!==false, map:mapNow(shownRound), mapSetting:settings.map||'auto', maps:usableMaps().map(id=>({id,label:ASSET_INDEX[`map-${id}`]?.label||id})), sfxPacks:usableSfx().map(n=>n.slice(4)), soundPackNow:currentSfx().slice(4), bgm:settings.bgm, res:resState(),
     };
   }
@@ -1337,7 +1346,12 @@
       return;
     }
     if(event.data.type==='hv-side-scroll:jpx-rect') { const r=event.data; jpxRect={x:+r.x||0,y:+r.y||0,w:+r.w||0,h:+r.h||0}; liftJpx(); return; }
-    if(event.data.type==='hv-side-scroll:quick') { clickNative(quickSlots()[Number(event.data.index)]?.slot); return; }
+    if(event.data.type==='hv-side-scroll:quick') {
+      const q=quickSlots().find(q=>q.id===event.data.id && q.src===event.data.src);
+      if(q) clickNative(q.slot);
+      else scheduleSync();
+      return;
+    }
     if(event.data.type==='hv-side-scroll:target') {
       const card=document.getElementById(String(event.data.id));
       if(!card||!/^mkey_\d+$/.test(card.id)) return;
@@ -1379,7 +1393,10 @@
     Object.assign(overlay.style,{inset:'auto',left:`${vv.offsetLeft}px`,top:`${vv.offsetTop}px`,width:`${vv.width}px`,height:`${vv.height}px`});
   }
   function openOverlay(){
-    if(overlay) return;
+    if(overlay || document.getElementById('hvcb-overlay')) return;
+    // Remember the selected view only for this page, including a manual dismissal.
+    document.documentElement.dataset.hvBattleView='hvss';
+    nativeResultView=false;
     ensureAudio();
     const shell=document.createElement('div'); shell.id='hvss-overlay';
     Object.assign(shell.style,{position:'fixed',inset:'0',margin:'0',maxWidth:'none',zIndex:'2147483646',display:'block',width:'100vw',height:'100vh',height:'100dvh',background:'#0b0d13',overflow:'hidden'});
@@ -1422,12 +1439,13 @@
   // 매크로 확인(포니 퀴즈)이 뜨면 화면을 비켜 준다
   const riddleUp=()=>{ const r=document.getElementById('riddlemaster'); if(!r) return false; const b=r.getBoundingClientRect(); return b.height>40 && b.width>100 && getComputedStyle(r).visibility!=='hidden' && Boolean(r.querySelector('img,input')); };
   function battlePresent(){ return gameCards().length>0 && !riddleUp(); }
-  setTimeout(()=>console.info('[핸버스 횡스크롤]', {version:'0.16.58', monsterCards:gameCards().length, riddle:riddleUp(), jpxFound:Boolean(findJpxWidget()||findJpxText()), realm:REALM}), 2000);
+  setTimeout(()=>console.info('[핸버스 횡스크롤]', {version:'0.16.59', monsterCards:gameCards().length, riddle:riddleUp(), jpxFound:Boolean(findJpxWidget()||findJpxText()), realm:REALM}), 2000);
   function autoOpen(){
-    if(document.getElementById('hvcb-overlay')) { if(host) host.style.display=battlePresent()?'':'none'; return; }
+    if(document.documentElement.dataset.hvBattleView==='hvcb' || document.getElementById('hvcb-overlay')) { if(host) host.style.display=battlePresent()?'':'none'; return; }
     if(nativeResultView && !readCompletion()) { nativeResultView=false; dismissedForPage=false; } if(!overlay && !dismissedForPage && battlePresent()) openOverlay(); if(host) host.style.display=battlePresent()?'':'none'; }
   let host;
   function addLauncher(){
+    document.documentElement.style.setProperty('--hvss-launcher-offset','46px');
     host=document.createElement('div'); host.id='hvss-launcher'; Object.assign(host.style,{position:'fixed',right:'12px',top:'max(12px, env(safe-area-inset-top))',zIndex:'2147483645'});
     const launch=document.createElement('button'); launch.type='button'; launch.textContent='⚔ 횡스크롤'; launch.title='핸버스 횡스크롤 전투 열기'; Object.assign(launch.style,{padding:'8px 12px',border:'1px solid #c9a66a',borderRadius:'9px',background:'linear-gradient(180deg,#403329,#211c20)',color:'#ffe6b1',font:'700 13px system-ui,sans-serif',boxShadow:'0 3px 12px #0008',cursor:'pointer'}); launch.addEventListener('click',()=>{dismissedForPage=false;openOverlay();}); host.append(launch); document.documentElement.append(host); button=launch;
   }

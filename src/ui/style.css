@@ -375,7 +375,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .hero .nameplate{transform:translateX(-50%) scale(calc(1 / var(--hero-scale,1)));transform-origin:50% 0}
 
 /* 소리 안내는 터치를 가로막지 않는다 */
-.sound-hint{pointer-events:none}
+.sound-hint{touch-action:manipulation}
 
 /* 캐릭터 숨쉬기: 발을 기준으로 아주 살짝 늘었다 줄었다 */
 .hero-art{animation:breathe 2.6s ease-in-out infinite;transform-origin:50% 100%}
