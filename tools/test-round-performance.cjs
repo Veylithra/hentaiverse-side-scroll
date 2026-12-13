@@ -175,7 +175,8 @@ async function integrationChecks(browser) {
   // A real origin avoids a recent Chrome about:blank + sandboxed-srcdoc crash.
   await page.goto('http://hvs.test/');
   await page.setContent('<main id="battle_main"><span>Round 1 / 999</span><div id="battle_right">'+[1,2,3].map(i=>`<div class="btm1" id="mkey_${i}"><div class="btm2">Goblin ${i}</div><img src="/y/nbarfg.png" style="width:120px"><img src="/y/nbargreen.png" style="width:120px"></div>`).join('')+'</div><table id="textlog"><tr><td>Initializing random encounter (Round 1 / 999) ...</td></tr></table></main><div id="ctrl-widget" style="position:fixed;right:0;top:0;background:#222;color:#fff"><div>Active: <span>Manual</span></div><div>Network delay: 498</div><div>Battle style: Staff</div></div>');
-  const instrumented=bundle.replace('function sync() {','function sync() { window.syncCalls=(window.syncCalls||0)+1;').replace('latestState = readBattleState(rows);','latestState = readBattleState(rows); window.probeState=latestState;');
+  const instrumented=bundle.replace('function sync() {','function sync() { window.syncCalls=(window.syncCalls||0)+1;').replace(/latestState = readBattleState\(rows(?:, targets)?\);/,'$& window.probeState=latestState;');
+  assert(instrumented.includes('window.probeState=latestState;'), 'Battle state probe was not installed');
   await page.addScriptTag({content:instrumented});
   await page.waitForTimeout(4000);
   assert.equal(page.frames().length,2);

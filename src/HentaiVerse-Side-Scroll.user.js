@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.16.67
+// @version      0.16.68
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -40,14 +40,12 @@
   const REALM = /^\/isekai(?:\/|$)/i.test(location.pathname) ? 'isekai' : 'persistent';
   const REALM_LABEL = REALM === 'isekai' ? '이세계 서버' : '일반 서버';
   const SETTINGS_KEY = `hvss-settings-v1:${REALM}`;
-  const gameStyleProperties = ['position','inset','top','right','bottom','left','float','grid-column','grid-row','order','width','height','min-height','max-height','max-width','margin','z-index','transform','overflow'];
   const settings = readSettings();
-  let overlay, frame, jpxBar, timer, latestState, previousLogRows = [], activeWidget, widgetHome;
+  let overlay, frame, timer, latestState, previousLogRows = [];
   let pageObserver, syncQueued = false, lastPostedSignature = '', lastHp = new Map(), hpDrop = new Map();
   let sentAssets = new Set(), shownRound = 0, shownTotal = 0, lastSoundRound = 0;
   const ORDINARY_KEYS = Object.keys(MONSTER_PORTRAITS.ordinary);
   const roundPattern = /(?:Round|라운드)\s*[:：]?\s*(\d+)\s*\/\s*(\d+)/i;
-  let audioContext;
 
   function readSettings() {
     const clamp=(v,lo,hi,d)=>Number.isFinite(+v)?Math.min(hi,Math.max(lo,+v)):d;
@@ -56,12 +54,6 @@
     catch { return { sound:true, monsterScale:1, heroScale:1, heroStyle:'mob', heroChar:'auto', quality:'quality', soundPack:'', hitVoice:true, map:'auto', bgm:.5, autoMap:MAP_IDS[0], autoMapRound:0, keepMain:'', keepSub:'', keepExtra:[], skipPacks:[] }; }
   }
   function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch {} }
-  function ensureAudio() {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    if (!Ctx) return;
-    if (!audioContext || audioContext.state === 'closed') audioContext = new Ctx();
-    if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
-  }
   // 소리는 전투 화면(iframe)에서 낸다. 사용자가 그 화면을 누르면 브라우저가 소리를 허용하기 때문.
   function sfx(name, opts = {}) {
     if (!settings.sound) return;
@@ -104,13 +96,6 @@
     let job = ''; try { job = heroChoice().id; } catch (_) {}
     return JOB_ELEMENT[job] || 'phys';
   }
-  function playCombatTone(kind, element = '') {
-    const heavy = /crush|slam|smash|slash|pierc|blunt|physical|melee/i.test(element);
-    if (kind === 'magic') sfx('cast');
-    else if (kind === 'skill' || kind === 'normal') sfx('swing');
-    else if (kind === 'incoming') sfx('hurt');
-    else sfx('hit', { heavy });
-  }
   function gameCards() {
     return [...(document.querySelector('#battle_right')?.querySelectorAll('.btm1[id^="mkey_"]') || [])];
   }
@@ -121,19 +106,18 @@
       : card.querySelector('.btm2')?.textContent.trim() || card.id;
   }
   function readHp(card) {
-    const borders = card.querySelectorAll('img[src*="nbarfg."]');
+    const border = card.querySelector('img[src*="nbarfg."]');
     const fill = card.querySelector('img[src*="nbargreen."]') ||
       [...card.querySelectorAll('img[src*="nbar"]')].find(image => /\/nbargreen\./i.test(image.src));
-    const maxWidth = Number.parseFloat(borders[0]?.style.width || borders[0]?.getAttribute('width'));
+    const maxWidth = Number.parseFloat(border?.style.width || border?.getAttribute('width'));
     const width = Number.parseFloat(fill?.style.width || fill?.getAttribute('width'));
     return Number.isFinite(width) ? Math.max(0, Math.min(100, Math.round(width / (maxWidth > 0 ? maxWidth : 120) * 100))) : null;
   }
   // 쓰러진 몬스터: 체력바(초록)가 0이거나, 전투 그래픽 표시가 있거나, 카드가 흐려지고(인라인 opacity) 체력도 읽히지 않을 때만.
   // 신호 하나만으로 판단하면 살아 있는 몬스터가 투명해지는 문제가 있어 보수적으로 본다.
-  function isDefeated(card) {
+  function isDefeated(card, hp) {
     if (card.classList.contains('hv-battle-defeated')) return true;
     if (card.querySelector('img[src*="nbardead"]')) return true;
-    const hp = readHp(card);
     if (hp === 0) return true;
     const op = Number.parseFloat(card.style.opacity);
     return hp === null && op > 0 && op < .6;
@@ -244,8 +228,8 @@
   // 0.16.46: JPX 언어팩(중국어·일본어) 표기도 인정
   const visibleStyle = /(?:(?:Battle|Fighting)\s*style|전투\s*(?:스타일|방식)|(?:战斗|戰鬥)\s*(?:风格|風格|方式|模式|样式|樣式)|戦闘\s*(?:スタイル|方式)|バトル\s*スタイル)\s*[:：]\s*([^\r\n]+)/i;
   function readJpxStyle() {
-    const row = document.querySelector('[data-row-id="battleStyle"]') ?? document.querySelector('[data-row-id="battleMode"]') ??
-      [...document.querySelectorAll('.jpx-widget-info-row')].find(item => /^(?:(?:battle|fighting)\s*)?style$/i.test(item.querySelector('.jpx-widget-info-label')?.textContent.trim() ?? '') || /(?:Battle|Fighting)\s*style|전투\s*(?:스타일|방식)|(?:战斗|戰鬥)\s*(?:风格|風格|方式|模式|样式|樣式)|戦闘\s*(?:スタイル|方式)|バトル\s*スタイル/i.test(item.querySelector('.jpx-widget-info-label')?.textContent ?? ''));
+    const row = uiMatches('[data-row-id="battleStyle"]')[0] ?? uiMatches('[data-row-id="battleMode"]')[0] ??
+      uiMatches('.jpx-widget-info-row').find(item => /^(?:(?:battle|fighting)\s*)?style$/i.test(item.querySelector('.jpx-widget-info-label')?.textContent.trim() ?? '') || /(?:Battle|Fighting)\s*style|전투\s*(?:스타일|방식)|(?:战斗|戰鬥)\s*(?:风格|風格|方式|模式|样式|樣式)|戦闘\s*(?:スタイル|方式)|バトル\s*スタイル/i.test(item.querySelector('.jpx-widget-info-label')?.textContent ?? ''));
     if (row) { const v = row.querySelector('.jpx-widget-info-value')?.textContent.trim() || visibleStyle.exec(row.textContent)?.[1]?.trim(); if (v) return v; }
     // 0.16.27: JPX 위젯(#ctrl-widget)은 'Active…\nReady next…\nBattle style: One-Handed…'가 한 글 덩어리라 줄 단위로 찾는다
     const ctrl = document.querySelector('#ctrl-widget');
@@ -532,7 +516,7 @@
   }
   function readPlayerLevel(){
     const max=500;
-    const nodes=[...document.querySelectorAll('#level,#player_level,#player-level,#charlevel,[data-player-level],[data-level],[id*="level" i],[class*="level" i]')].slice(0,80);
+    const nodes=uiMatches('#level,#player_level,#player-level,#charlevel,[data-player-level],[data-level],[id*="level" i],[class*="level" i]').slice(0,80);
     let value=null, source=null;
     for(const node of nodes){
       const raw=[node.getAttribute('data-player-level'),node.getAttribute('data-level'),node.getAttribute('title'),node.getAttribute('aria-label'),node.textContent].filter(Boolean).join(' ');
@@ -586,8 +570,9 @@
   }
   function readLogRows() {
     // 로그가 길어져도(라운드 누적) 최근 100줄만 읽는다: 전체 목록을 만들지 않는다
-    const rows=document.querySelector('#textlog')?.rows || document.querySelector('#textlog')?.getElementsByTagName('tr') || [], out=[];
-    for(let i=0;i<rows.length&&out.length<100;i++){ const row=rows[i]; out.push({row,line:row.textContent.trim().replace(/\s+/g,' ')}); }
+    const log=document.getElementById('textlog'), rows=log?.rows || log?.getElementsByTagName('tr'), out=[];
+    if (!rows) return out;
+    for(let i=0;i<100;i++){ const row=rows[i]; if (!row) break; out.push({row,line:row.textContent.trim().replace(/\s+/g,' ')}); }
     return out;
   }
   // MID 기억: 전투 로그의 "Spawned Monster" 줄은 싸우는 동안 밀려 사라지므로, 칸(A~)별 MID를 그 라운드 동안 기억한다.
@@ -653,7 +638,28 @@
   }
   // ── 원래 핸버스 조작 연결 ──
   const COMMANDS=[['attack',['attack']],['skill',['skillbook','spellbook','magic','spell','skills','skill']],['items',['items','item']],['spirit',['spirit']],['defend',['defend','defense']],['focus',['focus']]];
-  function findCommand(aliases){
+  // Keep DOM order and native selector matching, but never scan the battle history for controls.
+  function uiMatches(selector, root=document) {
+    const log=document.getElementById('textlog');
+    if (!log || !root.contains(log)) return [...root.querySelectorAll(selector)];
+    const result=[];
+    function visit(parent) {
+      for (const el of parent.children) {
+        if (el===log) continue;
+        if (el.matches(selector)) result.push(el);
+        if (el.contains(log)) visit(el);
+        else if (el.childElementCount) result.push(...el.querySelectorAll(selector));
+      }
+    }
+    visit(root);
+    return result;
+  }
+  function commandCandidates(){
+    const roots=uiMatches('#battle_left,#battle_main,#battle_right,[id^="battle_"]');
+    const scope=roots.length?roots.filter(el=>!el.parentElement?.closest('[id^="battle_"]')):[document];
+    return scope.flatMap(root=>uiMatches('[id^="ckey_"],[data-command],button,a,[role="button"],[onclick]',root));
+  }
+  function findCommand(aliases, cache={}){
     // Use the native command even when a skin moves or hides the entire strip.
     // A disabled command must never fall through to an unrelated text match.
     for(const id of aliases){
@@ -665,17 +671,16 @@
       const control=inner||key;
       return control.matches(':disabled,[disabled],[aria-disabled="true"]') ? null : control;
     }
-    const roots=[...document.querySelectorAll('#battle_left,#battle_main,#battle_right,[id^="battle_"]')];
-    const scope=roots.length?roots:[document];
-    const candidates=[...new Set(scope.flatMap(root=>[...root.querySelectorAll('[id^="ckey_"],[data-command],button,a,[role="button"],[onclick]')]))];
+    const candidates=cache.candidates ??= commandCandidates();
     const ranked=candidates.map(el=>{
       const pic=el.matches('img')?el:el.querySelector('img');
       const file=(pic?.getAttribute('src')||'').split(/[?#]/,1)[0].split('/').pop()?.replace(/\\.[^.]+$/,'').toLowerCase()||'';
       const id=el.id.toLowerCase().replace(/^ckey_/, '');
       const text=[el.getAttribute('data-command'),el.getAttribute('aria-label'),el.title,pic?.alt,el.textContent,el.getAttribute('onclick')].filter(Boolean).join(' ').toLowerCase();
       const term=aliases.map(a=>a.toLowerCase()).find(a=>new RegExp('(^|[^a-z])'+a+'($|[^a-z])','i').test(id+' '+file+' '+text));
+      if(!term) return null;
       const visible=el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden'&&getComputedStyle(el).display!=='none';
-      if(!term||!visible||el.matches(':disabled,[aria-disabled="true"]')) return null;
+      if(!visible||el.matches(':disabled,[aria-disabled="true"]')) return null;
       const exact=id===term||file===term||el.getAttribute('data-command')?.toLowerCase()===term;
       return {el,score:exact?100:10};
     }).filter(Boolean).sort((a,b)=>b.score-a.score);
@@ -683,8 +688,9 @@
     return found?.closest('button,a,[role="button"],[onclick],[id^="ckey_"]')||found||null;
   }
   function readCommands(){
+    const cache={};
     return COMMANDS.map(([key,aliases])=>{
-      const el=findCommand(aliases);
+      const el=findCommand(aliases,cache);
       const pic=el&&(el.matches('img')?el:el.querySelector('img'));
       return {key,available:Boolean(el),active:/[_-]a\.png(?:$|\?)/i.test(pic?.src||'')||el?.getAttribute('aria-pressed')==='true'};
     });
@@ -730,7 +736,7 @@
   const raisedMenus=new Set();
   function raiseMenus(){
     const menus=new Set();
-    for(const node of document.querySelectorAll(MENU_SELECTOR)){
+    for(const node of uiMatches(MENU_SELECTOR)){
       const menu=node.id.startsWith('ikey_')?(node.closest('#table_item,#table_items,#pane_item,#pane_items,#itempane,table')||node.parentElement):node;
       if(menu&&menu!==document.body&&menu.getClientRects().length&&getComputedStyle(menu).visibility!=='hidden') menus.add(menu);
     }
@@ -750,7 +756,7 @@
   // 스태미나: 페이지의 stamina 표시를 읽는다
   function readStamina(){
     const pattern=/^[ \t]*(?:stamina|스태미나)[ \t]*[:：]?[ \t]*(\d+(?:\.\d+)?)(?:[ \t]*\/[ \t]*\d+(?:\.\d+)?)?[ \t]*$/im;
-    for(const el of document.querySelectorAll('[id*="stamina" i],[title*="stamina" i],[aria-label*="stamina" i],[title*="스태미나"]')){
+    for(const el of uiMatches('[id*="stamina" i],[title*="stamina" i],[aria-label*="stamina" i],[title*="스태미나"]')){
       if(el.closest('#hvss-overlay')) continue;
       const m=[el.getAttribute('title'),el.getAttribute('aria-label'),el.textContent].map(v=>pattern.exec(v||'')).find(Boolean);
       if(m) return m[1];
@@ -784,9 +790,8 @@
   let clockSource;
   function readEncounterClock(){
     if(clockSource?.isConnected&&CLOCK.test(clockSource.textContent.trim().replace(/\s+/g,' '))) return clockSource.textContent.trim().replace(/\s+/g,' ');
-    const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
-    let node,best,bestScore=Infinity;
-    while((node=walker.nextNode())){
+    let best,bestScore=Infinity;
+    for(const node of pageTextNodes(document.body)){
       const value=(node.nodeValue||'').trim().replace(/\s+/g,' ');
       if(!CLOCK.test(value)) continue;
       const el=node.parentElement; if(!el||el.childElementCount||el.closest('#hvss-overlay')) continue;
@@ -820,7 +825,7 @@
     return h;
   }
   let renderedStyle;
-  function readBattleState(rows) {
+  function readBattleState(rows, targets) {
     renderedStyle = readJpxStyle() || '';
     const cards = gameCards();
     const spawned = parseSpawnedMonsters(rows);
@@ -830,10 +835,12 @@
       const slotIndex = match ? Number(match[1]) - 1 : index;
       const slot = slotIndex >= 0 && slotIndex < 26 ? String.fromCharCode(65 + slotIndex) : String.fromCharCode(65 + index);
       const name = nativeMonsterName(card);
+      const hp = readHp(card), defeated = isDefeated(card, hp);
+      if (!defeated && name) targets.push({card,name});
       const image = portraitFor(resolveMid(slot, name, spawned.get(slot)), name, dbClassFor(dbInfo, card.id, name));
       return {
-        id:card.id, name, hp:readHp(card), portraitKey:image.key, cardKey:image.card, sizeClass:image.sizeClass||'', aspect:image.aspect||0,
-        rarity:image.rarity, slot, defeated:isDefeated(card),
+        id:card.id, name, hp, portraitKey:image.key, cardKey:image.card, sizeClass:image.sizeClass||'', aspect:image.aspect||0,
+        rarity:image.rarity, slot, defeated,
       };
     });
     // 안전장치: 전투가 끝나지 않았는데 모두 쓰러진 것으로 읽히면 판단이 틀린 것이므로 무시한다
@@ -841,10 +848,10 @@
     const clock = [...document.querySelectorAll('#textlog, #battle_right, #battle_left')]
       .map(node => node.querySelector('#clock, .hv-hit-feedback-time')?.textContent.trim() || '')
       .find(Boolean) || '';
-    const completion = document.querySelector('#pane_completion');
+    const h = heroChoice(renderedStyle);
     return {
       type:'hv-side-scroll:state', battleActive:cards.length > 0, playerTurn:false, clock,
-      ...readRound(rows), player:(()=>{const h=heroChoice(renderedStyle);return {name:h.name,style:h.style,char:h.id,job:h.job,size:h.size,frameKeys:h.frames,level:readPlayerLevel(),...readVitals()};})(), heroOptions:heroChoice(renderedStyle).options, heroSetting:{style:settings.heroStyle,char:settings.heroChar}, monsters,
+      ...readRound(rows), player:{name:h.name,style:h.style,char:h.id,job:h.job,size:h.size,frameKeys:h.frames,level:readPlayerLevel(),...readVitals()}, heroOptions:h.options, heroSetting:{style:settings.heroStyle,char:settings.heroChar}, monsters,
       completion:readCompletion(cards.length>0),
       completionAction:completionControl()?.kind || '',
       encounter:readEncounterClock(), stamina:staminaText(), staminaInfo:{cost:STAM_COST, rounds:stam.rounds, base:stam.base}, commands:readCommands(),
@@ -859,7 +866,8 @@
     if (!overlay?.isConnected || !uiReady) return;
     if (riddleUp()) { closeOverlay(); dismissedForPage=false; return; }
     const rows = readLogRows();
-    latestState = readBattleState(rows);
+    const targets = [];
+    latestState = readBattleState(rows, targets);
     sendPacks(latestState.map);
     // 직전 상태와 비교해 체력이 줄어든 양을 기록한다. 같은 이름 몬스터 중 실제로 맞은 쪽을 고를 때 쓴다.
     if (latestState.round && latestState.round !== lastSoundRound) { if (lastSoundRound) sfx('round'); lastSoundRound = latestState.round; }
@@ -870,14 +878,15 @@
     latestState.assetN = sentAssets.size;   // 그림이 늦게 도착하면 상태가 바뀌어 화면이 다시 그린다
     const signature = JSON.stringify(latestState);
     if (signature !== lastPostedSignature) { lastPostedSignature = signature; post('state', latestState); }
-    processCombatLog(rows);
+    processCombatLog(rows, targets);
   }
   function scheduleSync() {
     if (syncQueued || !overlay) return;
     syncQueued = true;
-    requestAnimationFrame(() => { syncQueued = false; dockJpx(); sync(); });
+    requestAnimationFrame(() => { syncQueued = false; sync(); });
   }
   function freshBattleRows(rows, previous) {
+    if (rows.length===previous.length && rows.every(({row,line},i)=>row===previous[i].row && line===previous[i].line)) return [];
     const byNode = new Map(previous.map(({row,line}) => [row,line]));
     if (rows.some(({row}) => byNode.has(row))) {
       const fresh = rows.filter(({row,line}) => byNode.get(row) !== line);
@@ -901,7 +910,7 @@
   function normalizeMonster(name) {
     return String(name||'').normalize('NFKC').replace(/[‘’]/g,"'").trim().replace(/\s+/g,' ').toLowerCase().replace(/^(?:the|a|an)\s+/,'');
   }
-  function findTargetCard(target) {
+  function findTargetCard(target, cards) {
     const explicitSlot=/^Monster\s+([A-Z]|1[0-2]|[1-9])(?:[\s:.)]|$)/i.exec(target) || /^\[([A-Z]|1[0-2]|[1-9])\](?:\s|$)/i.exec(target) || /\s+\(([A-Z])\)$/i.exec(target);
     if(explicitSlot){
       const key=explicitSlot[1].toUpperCase();
@@ -910,7 +919,6 @@
       if(card) return card;
     }
     const normalized=normalizeMonster(target);
-    const cards=gameCards().filter(card=>!isDefeated(card)).map(card=>({card,name:normalizeMonster(nativeMonsterName(card))})).filter(({name})=>name);
     let matches=cards.filter(({name})=>name===normalized);
     if(!matches.length) matches=cards.filter(({name})=>name.includes(normalized)||normalized.includes(name));
     if(matches.length<2) return matches[0]?.card;
@@ -918,37 +926,42 @@
     matches.sort((a,b)=>(hpDrop.get(b.card.id)||0)-(hpDrop.get(a.card.id)||0));
     return matches[0].card;
   }
-  function processCombatLog(rows) {
+  function processCombatLog(rows, targets) {
     if (!rows.length) return;
     const fresh=freshBattleRows(rows,previousLogRows);
     previousLogRows=rows;
+    if (!fresh.length) return;
+    const events=[];
+    let cards;
+    // Share names only within this sync. Slots can be reused on the next round.
+    const targetCard = name => findTargetCard(name, cards ??= targets.map(({card,name})=>({card,name:normalizeMonster(name)})).filter(t=>t.name));
     for(const {row,line} of fresh){
       // 드랍·획득: 몬스터가 떨군 아이템, 얻은 경험치·크레딧 → 캐릭터 옆에 카드로 잠깐 보여 준다(0.16.2)
       const drop=/^(.+?)\s+drop(?:ped|s)\s+(?:an?\s+)?\[?(.+?)\]?\s*[.!]?$/i.exec(line);
-      if(drop){ const c=row?.querySelector?.('[style*="color"]')?.style?.color||''; post('events',{events:[{kind:'drop',item:drop[2].replace(/^\[|\]$/g,''),color:c}]}); continue; }
+      if(drop){ const c=row?.querySelector?.('[style*="color"]')?.style?.color||''; events.push({kind:'drop',item:drop[2].replace(/^\[|\]$/g,''),color:c}); continue; }
       const gain=/^You (?:gain|receive|obtain(?:ed)?|got)\s+([\d,.]+)\s+(EXP|experience|credits?)\b/i.exec(line);
-      if(gain){ post('events',{events:[{kind:'drop',item:`${gain[1]} ${/^c/i.test(gain[2])?'Credits':'EXP'}`,gain:/^c/i.test(gain[2])?'credit':'exp'}]}); continue; }
+      if(gain){ events.push({kind:'drop',item:`${gain[1]} ${/^c/i.test(gain[2])?'Credits':'EXP'}`,gain:/^c/i.test(gain[2])?'credit':'exp'}); continue; }
       if(/^Initializing\b/i.test(line)){ const i=rows.findIndex(r=>r.row===row); countStaminaRound(rows.slice(Math.max(0,i-6),i+1).map(r=>r.line).join('|')); continue; }   // 라운드(단판 포함) 시작 = 스태미나 소모
       const cast=/^You cast (.+?)\.?$/i.exec(line);
-      if(cast){ recordSpell(cast[1]); lastSpellElement=spellElement(cast[1]); post('events',{events:[{kind:'player-action',action:'skill',element:lastSpellElement}]}); continue; }  // 시전음은 화면 쪽에서 속성별로 낸다
+      if(cast){ recordSpell(cast[1]); lastSpellElement=spellElement(cast[1]); events.push({kind:'player-action',action:'skill',element:lastSpellElement}); continue; }  // 시전음은 화면 쪽에서 속성별로 낸다
       // 아이템 사용: 포션(드라우트·포션·엘릭서 등)과 스크롤·인퓨전은 따로 알린다(효과음)
       const item=/^You use (.+?)\.?$/i.exec(line);
       if(item){
         const name=item[1];
         const kind=/scroll|infusion/i.test(name)?'scroll':/draught|potion|elixir|drink|tonic|candy|cake|food|ration/i.test(name)?'potion':'';
-        if(kind){ post('events',{events:[{kind:'item',item:kind,name}]}); continue; }
+        if(kind){ events.push({kind:'item',item:kind,name}); continue; }
       }
       const use=/^You (?:use|perform|execute|activate)\b/i.test(line);
       const didAttack=/^You (?:hit|crit(?:ically hit)?|counter(?:-attack)?|glance|strike)\b/i.test(line);
-      if(use || didAttack){ post('events',{events:[{kind:'player-action',action:use?'skill':'attack'}]}); if(didAttack) playCombatTone('normal'); }
+      if(use || didAttack){ events.push({kind:'player-action',action:use?'skill':'attack'}); }
       const amount=damageAmount.exec(line);
       if(!amount) continue;
       const clause=line.slice(0,amount.index).trim();
       const verb=amount[0].split(/\s/,1)[0].toLowerCase();
       if(incomingHit.test(clause)||incomingHit.test(`${clause} ${verb}`)){
         const attacker=/^(.+?)\s(?:attacks|hits|crits|critically hits|blasts|glances|strikes|slams|explodes)/i.exec(clause)?.[1];
-        const from=attacker&&!/^you$/i.test(attacker)?findTargetCard(attacker):null;
-        post('events',{events:[{kind:'player-hit',amount:amount[1],critical:/\b(?:crit\w*|blasts)\b/i.test(clause),attackerId:from?.id||''}]});
+        const from=attacker&&!/^you$/i.test(attacker)?targetCard(attacker):null;
+        events.push({kind:'player-hit',amount:amount[1],critical:/\b(?:crit\w*|blasts)\b/i.test(clause),attackerId:from?.id||''});
         continue; // 피격음(목소리)은 화면에서 부딪히는 순간 낸다
       }
       const active=outgoingHit.exec(clause);
@@ -956,37 +969,19 @@
       const effect=effectTarget.exec(clause);
       const target=(active?.[2] || passive?.[1] || effect?.[1] || '').replace(/[,;]?\s+(?:causing|dealing)\s*$/i,'').replace(/[,:;]+$/,'').trim();
       if(!target || /^(?:you|yourself)(?:\s|$)/i.test(target)) continue;
-      const card=findTargetCard(target);
-      if(card){ post('events',{events:[{kind:'monster-hit',id:card.id,amount:amount[1],critical:/\b(?:crit\w*|blasts)\b/i.test(clause),action:use?'skill':didAttack?'normal':'magic',element:(()=>{ const e=elementOf(amount[2]||clause); return e!=='phys'||didAttack?e:(lastSpellElement||spellElement(clause)); })()}]}); /* 타격음은 화면에서 데미지가 뜨는 순간 낸다 */ }
+      const card=targetCard(target);
+      if(card){ events.push({kind:'monster-hit',id:card.id,amount:amount[1],critical:/\b(?:crit\w*|blasts)\b/i.test(clause),action:use?'skill':didAttack?'normal':'magic',element:(()=>{ const e=elementOf(amount[2]||clause); return e!=='phys'||didAttack?e:(lastSpellElement||spellElement(clause)); })()}); /* 타격음은 화면에서 데미지가 뜨는 순간 낸다 */ }
     }
+    if (events.length) post('events',{events});
   }
 
   function findJpxWidget() {
-    const nodes=[...document.querySelectorAll('#ctrl-widget,.jpx-control-widget')].filter(node=>node.isConnected && !node.closest('.hv-battle-grid .hv-battle-card'));
+    const nodes=uiMatches('#ctrl-widget,.jpx-control-widget').filter(node=>node.isConnected && !node.closest('.hv-battle-grid .hv-battle-card'));
     const visible=nodes.filter(node=>{const s=getComputedStyle(node),b=node.getBoundingClientRect();return s.display!=='none'&&s.visibility!=='hidden'&&(Number(s.opacity)!==0||node===jpxHost)&&b.width>0&&b.height>0;});
     const pool=visible.length?visible:nodes;
     return pool.find(node=>node.id==='ctrl-widget') || pool.find(node=>!pool.some(other=>other!==node&&other.contains(node))) || pool[0] || null;
   }
-  function dockJpx() {
-    return;  // JPX는 제자리에서 위로 띄운다(liftJpx)
-    const widget=findJpxWidget();
-    if(jpxDock) jpxDock.style.display=widget?'flex':'none';
-    if(widget) syncJpxModes(widget);
-    if(!widget||!jpxBar) return;
-    if(widget===activeWidget&&widget.parentElement===jpxBar) return;
-    if(widget!==activeWidget){restoreJpx();activeWidget=widget;widgetHome={parent:widget.parentElement,next:widget.nextSibling,styles:Object.fromEntries(gameStyleProperties.map(p=>[p,{value:widget.style.getPropertyValue(p),priority:widget.style.getPropertyPriority(p)}]))};}
-    jpxBar.append(widget);
-    const styles={position:'relative',inset:'auto',top:'auto',right:'auto',bottom:'auto',left:'auto',float:'none','grid-column':'auto','grid-row':'auto',order:'0',width:'100%',height:'auto','min-height':'0','max-height':'none','max-width':'100%',margin:'0','z-index':'auto',transform:'none',overflow:'visible'};
-    for(const [key,value] of Object.entries(styles)) widget.style.setProperty(key,value,'important');
-  }
-  function restoreJpx() {
-    if(!activeWidget||!widgetHome) return;
-    const {parent,next,styles}=widgetHome;
-    if(parent?.isConnected){if(next?.parentNode===parent) parent.insertBefore(activeWidget,next); else parent.append(activeWidget);}
-    for(const [key,entry] of Object.entries(styles)){if(entry.value) activeWidget.style.setProperty(key,entry.value,entry.priority);else activeWidget.style.removeProperty(key);}
-    activeWidget=undefined;widgetHome=undefined;
-  }
-  let nativeResultView=false, dismissedForPage=false, pageOverflow='', jpxDock, jpxModes, addedViewport, savedViewport;
+  let nativeResultView=false, dismissedForPage=false, pageOverflow='', addedViewport, savedViewport;
   // 핸버스 페이지에는 viewport 설정이 없어 좁은 화면에서 페이지가 축소된다. 열려 있는 동안만 기기 폭으로 맞춘다.
   function setViewport(on){
     let meta=document.querySelector('meta[name="viewport"]');
@@ -999,26 +994,6 @@
       else if(meta&&savedViewport!==undefined){ meta.content=savedViewport; }
       savedViewport=undefined;
     }
-  }
-  function buildJpxDock(){
-    const root=document.createElement('div'); root.id='hvss-jpx-dock';
-    Object.assign(root.style,{position:'absolute',right:'max(14px, env(safe-area-inset-right))',bottom:'max(14px, env(safe-area-inset-bottom))',zIndex:'3',display:'flex',alignItems:'flex-end',gap:'10px',flexDirection:'row-reverse'});
-    const toggle=document.createElement('button'); toggle.type='button'; toggle.textContent='JPX'; toggle.title='JPX 창 열기/닫기';
-    Object.assign(toggle.style,{width:'64px',height:'64px',flex:'none',borderRadius:'50%',border:'3px solid #ffd36a',background:'radial-gradient(circle at 35% 30%,#3b4a74,#141a2c)',color:'#ffe9b0',font:'900 16px/1 system-ui,sans-serif',boxShadow:'0 8px 20px #000c, 0 0 16px #ffd36a55',cursor:'pointer'});
-    const modes=document.createElement('div'); jpxModes=modes;
-    Object.assign(modes.style,{display:'flex',padding:'4px',gap:'4px',borderRadius:'999px',background:'#10131bee',border:'1px solid #ffffff33',boxShadow:'0 6px 16px #000b',marginBottom:'12px'});
-    const panel=document.createElement('div');
-    Object.assign(panel.style,{position:'absolute',right:'0',bottom:'230px',width:'min(560px, calc(100vw - 28px))',maxHeight:'min(56vh, 480px)',overflow:'auto',padding:'8px',borderRadius:'14px',background:'#10131bf2',border:'1px solid #ffd36a55',boxShadow:'0 14px 36px #000d',display:'none'});
-    toggle.addEventListener('click',()=>{ const open=panel.style.display==='none'; panel.style.display=open?'':'none'; toggle.style.background=open?'radial-gradient(circle at 35% 30%,#ffb54a,#a3530c)':'radial-gradient(circle at 35% 30%,#3b4a74,#141a2c)'; });
-    root.append(panel);  // 둥근 버튼·수동/자동 표시는 전투 화면 안의 큰 JPX 버튼으로 옮겼다
-    return {root,panel};
-  }
-  // JPX 안의 수동/자동(Manual/Auto) 버튼을 찾아 크게 보여 주고, 누르면 원래 버튼을 누른다
-  function jpxModeButtons(widget){
-    return [...widget.querySelectorAll('button,input[type="button"],input[type="submit"],[onclick],a,label,span,div')]
-      .filter(el=>!el.children.length||el.matches('button,input,label'))
-      .map(el=>({el,text:(el.value||el.textContent||el.title||'').trim()}))
-      .filter(({text})=>/^(?:manual|auto|수동|자동|메뉴얼|오토)(?:\s*mode)?$/i.test(text));
   }
   // JPX 상태: 'Active: Auto/Manual' 와 'Network delay: 498' 을 읽는다. Active 옆 글자를 누르면 수동↔자동이 바뀐다.
   let jpxModeEl=null;
@@ -1092,6 +1067,9 @@
     if (!overlay?.isConnected) return null;
     // 0.16.47: JPX 위젯(#ctrl-widget)을 먼저 — 언어와 상관없이 가장 정확하고 가볍다. 없을 때만 글자로 찾는다(옛 JPX·확장판)
     const widget=findJpxWidget();
+    // A pinned JPX widget is inside the game grid. Never transform the whole battle.
+    // Battle Graphics restores it to its original host when the overlay opens.
+    if (widget?.closest('.hv-jpx-slot-12')) return null;
     const node=widget?null:findJpxText();
     const host=widget?outerHost(widget):node?outerHost(node.parentElement):null;
     if(host!==jpxHost){ dropJpx(); }
@@ -1191,10 +1169,7 @@
     const w=findJpxWidget(); if(w) return w;   // 0.16.47: 위젯 우선
     const tn=findJpxText();
     if(tn){ let box=tn.parentElement; for(let k=0;k<8&&box;k++){ if(/Network delay|Ready next|Battle style/i.test(box.textContent||'')) return box; box=box.parentElement; } return tn.parentElement; }
-    if(activeWidget?.isConnected && JPX_LABEL.test(activeWidget.textContent||'')) return activeWidget;
-    const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
-    let node;
-    while((node=walker.nextNode())){
+    for(const node of pageTextNodes(document.body)){
       if(!JPX_LABEL.test(node.nodeValue||'')) continue;
       let el=node.parentElement;
       if(el&&/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|TEXTAREA)$/.test(el.tagName)) continue;
@@ -1280,7 +1255,9 @@
       const block=legacy && [...box.children].find(el=>el.getClientRects().length &&
         !el.matches('button,a,input,select') && (el.innerText||'').trim().split(/\n/).length>1 &&
         (!modeLine || el.innerText.includes(modeLine)));
-      jpxModeEl=inner || row || local || anyMode || block ||
+      // A translated label can include a separate native button (e.g. 手動).
+      const control=anyMode && local?.contains(anyMode) && anyMode.matches('button,a,input,[role="button"],[onclick]') ? anyMode : null;
+      jpxModeEl=inner || control || row || local || anyMode || block ||
         (legacy && box!==document.body && box!==document.documentElement ? box : null);
     }
     // 0.16.16: JPX가 스스로 멈춘 이유('Ready next: Stop: Can't use Spirit Elixir' 등)를 버튼에 띄우도록 넘긴다
@@ -1295,23 +1272,6 @@
     if(!stop && riddle && (riddle.textContent||'').trim() && riddle.getClientRects().length) stop='리들마스터 퀴즈 대기';
     return {mode:mode.toUpperCase(), delay, stop};
   }
-  let modeSignature='';
-  function syncJpxModes(widget){
-    if(!jpxModes) return;
-    const found=jpxModeButtons(widget);
-    const isActive=el=>{ const node=el.closest('button,label,[onclick]')||el; return node.matches?.('[aria-pressed="true"],.active,.selected,.on,.checked,[class*="active" i],[class*="selected" i]')||node.querySelector?.('input:checked')!==null||(el.matches('input')&&el.checked); };
-    const sig=JSON.stringify(found.map(({text,el})=>[text,isActive(el)]));
-    if(sig===modeSignature) return; modeSignature=sig;
-    jpxModes.style.display=found.length?'flex':'none';
-    jpxModes.replaceChildren(...found.map(({el,text})=>{
-      const auto=/auto|자동|오토/i.test(text), on=isActive(el);
-      const narrow=innerWidth<560;
-      const b=document.createElement('button'); b.type='button'; b.textContent=narrow?(auto?'자동':'수동'):(auto?'자동 AUTO':'수동 MANUAL');
-      Object.assign(b.style,{padding:narrow?'8px 12px':'9px 14px',borderRadius:'999px',border:'0',cursor:'pointer',font:'900 13px/1 system-ui,sans-serif',color:on?'#1b1200':'#e9e3d6',background:on?(auto?'linear-gradient(#7dffb4,#22b866)':'linear-gradient(#ffe08a,#f0a020)'):'#ffffff14',boxShadow:on?'0 0 14px '+(auto?'#3ddc84aa':'#ffc14daa'):'none'});
-      b.addEventListener('click',()=>{ (el.closest('button,label,[onclick],a')||el).click(); modeSignature=''; scheduleSync(); });
-      return b;
-    }));
-  }
   function closeOverlay() {
     dismissedForPage=true;
     if(timer) clearInterval(timer); timer=undefined;
@@ -1321,8 +1281,7 @@
     window.removeEventListener('message',onMessage);
     window.visualViewport?.removeEventListener('resize',fitOverlay); window.visualViewport?.removeEventListener('scroll',fitOverlay); window.removeEventListener('resize',fitOverlay);
     clearInterval(jpxLiftTimer); jpxLiftTimer=undefined;
-    modeSignature=''; dropJpx(); setViewport(false); releaseMenus(); restoreJpx(); if(overlay) document.documentElement.style.overflow=pageOverflow||''; overlay?.remove(); overlay=undefined; frame=undefined; jpxBar=undefined;
-    if(audioContext?.state==='running') audioContext.suspend().catch(()=>{});
+    dropJpx(); setViewport(false); releaseMenus(); if(overlay) document.documentElement.style.overflow=pageOverflow||''; overlay?.remove(); overlay=undefined; frame=undefined;
     button?.classList.remove('is-open');
   }
   // ── 내 목소리 파일: 핸버스 쪽 브라우저 저장소(IndexedDB)에 보관 ──
@@ -1427,12 +1386,8 @@
     // Remember the selected view only for this page, including a manual dismissal.
     document.documentElement.dataset.hvBattleView='hvss';
     nativeResultView=false;
-    ensureAudio();
     const shell=document.createElement('div'); shell.id='hvss-overlay';
     Object.assign(shell.style,{position:'fixed',inset:'0',margin:'0',maxWidth:'none',zIndex:'2147483646',display:'block',width:'100vw',height:'100vh',height:'100dvh',background:'#0b0d13',overflow:'hidden'});
-    // JPX: 오른쪽 아래 둥근 버튼. 누르면 원래 JPX 창이 펼쳐지고, 수동/자동 버튼은 항상 크게 보인다
-    const dock=buildJpxDock();
-    const bar=dock.panel;
     const close=document.createElement('button'); close.type='button'; close.textContent='×'; close.setAttribute('aria-label','횡스크롤 닫기'); Object.assign(close.style,{position:'absolute',top:'max(5px, env(safe-area-inset-top))',right:'max(8px, env(safe-area-inset-right))',zIndex:'2147483647',width:'38px',height:'38px',border:'1px solid #8e8a9d',borderRadius:'10px',background:'#171a27ed',color:'#f4f1e8',font:'28px/1 system-ui,sans-serif',cursor:'pointer'}); close.addEventListener('click',closeOverlay);
     const child=document.createElement('iframe'); child.title='핸버스 횡스크롤 전투'; child.setAttribute('sandbox','allow-scripts'); child.setAttribute('allow','autoplay'); child.setAttribute('referrerpolicy','no-referrer'); Object.assign(child.style,{position:'absolute',inset:'0',display:'block',width:'100%',height:'100%',border:'0',zIndex:'1'}); child.srcdoc=UI_DOCUMENT;
     // Normal iframe clicks stay inside its document and never reach this listener.
@@ -1441,17 +1396,17 @@
       const rect=child.getBoundingClientRect();
       post('frame-click',{x:e.clientX-rect.left,y:e.clientY-rect.top});
     });
-    shell.append(child,dock.root); document.documentElement.append(shell);
+    shell.append(child); document.documentElement.append(shell);
     ensureMenuStyle(); setViewport(true);
     pageOverflow=document.documentElement.style.overflow; document.documentElement.style.overflow='hidden';
     jpxRect=null; jpxCovered=false; jpxView='embed';
-    uiReady=false; overlay=shell;frame=child;jpxBar=bar;jpxDock=dock.root;button?.classList.add('is-open');
+    uiReady=false; overlay=shell;frame=child;button?.classList.add('is-open');
     if(!window.__hvssGestureRelay){ window.__hvssGestureRelay=true; for(const t of ['pointerup','touchend','click','keydown']) window.addEventListener(t,()=>{ if(overlay) post('gesture'); },true); }
     liftJpx(); fitOverlay(); jpxLiftTimer=setInterval(()=>{ if(overlay) liftJpx(); },1000); window.visualViewport?.addEventListener('resize',fitOverlay); window.visualViewport?.addEventListener('scroll',fitOverlay); window.addEventListener('resize',fitOverlay);
     window.addEventListener('message',onMessage); child.addEventListener('load',onFrameLoad);
     previousLogRows=readLogRows();
     if (!started) runResources('auto');
-    dockJpx(); sync();
+    sync();
     // 0.5초 폴링 대신 전투 화면이 실제로 바뀔 때만 갱신한다. 횡스크롤 화면은 body 밖에 있어 자기 변경에는 반응하지 않는다.
     pageObserver=new MutationObserver(records => {
       let widgetChanged=false, battleChanged=false;
@@ -1480,7 +1435,7 @@
   // 매크로 확인(포니 퀴즈)이 뜨면 화면을 비켜 준다
   const riddleUp=()=>{ const r=document.getElementById('riddlemaster'); if(!r) return false; const b=r.getBoundingClientRect(); return b.height>40 && b.width>100 && getComputedStyle(r).visibility!=='hidden' && Boolean(r.querySelector('img,input')); };
   function battlePresent(){ return gameCards().length>0 && !riddleUp(); }
-  setTimeout(()=>console.info('[핸버스 횡스크롤]', {version:'0.16.67', monsterCards:gameCards().length, riddle:riddleUp(), jpxFound:Boolean(findJpxWidget()||findJpxText()), realm:REALM}), 2000);
+  setTimeout(()=>console.info('[핸버스 횡스크롤]', {version:'0.16.68', monsterCards:gameCards().length, riddle:riddleUp(), jpxFound:Boolean(findJpxWidget()||findJpxText()), realm:REALM}), 2000);
   function autoOpen(){
     if(document.documentElement.dataset.hvBattleView==='hvcb' || document.getElementById('hvcb-overlay')) { if(host) host.style.display=battlePresent()?'':'none'; return; }
     if(nativeResultView && !readCompletion()) { nativeResultView=false; dismissedForPage=false; } if(!overlay && !dismissedForPage && battlePresent()) openOverlay(); if(host) host.style.display=battlePresent()?'':'none'; }

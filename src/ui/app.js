@@ -160,7 +160,7 @@ function updateEnemy(el, monster, size, rank, total) {
   el.classList.toggle('enemy--named', named);
   FXP.aura(el, named && !isDead(monster), true);
   const cls = lock.sizeClass;
-  const zoneH = enemiesEl.clientHeight || stage.clientHeight * .7;
+  const zoneH = size.zoneH;
   let h = size.h, w = size.w;
   if (cls) {
     h = Math.min(zoneH * (cls === 'L' ? 1.4 : 1.2), size.h * (cls === 'S' ? .62 : cls === 'L' ? 1.3 : 1));
@@ -176,10 +176,11 @@ function updateEnemy(el, monster, size, rank, total) {
   const img = el.querySelector('.enemy-art');
   if (lock.portrait && img.getAttribute('src') !== lock.portrait) img.src = lock.portrait;
   const hp = Number.isFinite(monster.hp) ? Math.max(0, Math.min(100, monster.hp)) : null;
-  el.querySelector('.unit-hp').style.setProperty('--r', hp === null ? 1 : hp / 100);
-  el.querySelector('.unit-hp').classList.toggle('hp-high', hp === null || hp >= 50);
-  el.querySelector('.unit-hp').classList.toggle('hp-mid', hp !== null && hp >= 11 && hp < 50);
-  el.querySelector('.unit-hp').classList.toggle('hp-low', hp !== null && hp <= 10);
+  const meter = el.querySelector('.unit-hp');
+  meter.style.setProperty('--r', hp === null ? 1 : hp / 100);
+  meter.classList.toggle('hp-high', hp === null || hp >= 50);
+  meter.classList.toggle('hp-mid', hp !== null && hp >= 11 && hp < 50);
+  meter.classList.toggle('hp-low', hp !== null && hp <= 10);
   setText(el.querySelector('.unit-hp b'), hp === null ? '—' : `${hp}%`);
   setText(el.querySelector('.nameplate'), monster.name);
   el.classList.toggle('enemy--warn', hp !== null && hp <= 50 && hp > 30);
@@ -214,6 +215,7 @@ function renderMonsters(monsters) {
   // 크기는 이번 라운드 전체 마릿수로 정해서, 몬스터가 죽어 줄어도 남은 몬스터가 커지지 않게 한다.
   // 간격만 살아 있는 마릿수에 맞춰 다시 좁힌다.
   const size = enemySize();
+  size.zoneH = enemiesEl.clientHeight || stage.clientHeight * .7;
   const area = enemiesEl.clientWidth || stage.clientWidth * .58;
   size.step = alive > 1 ? Math.max(size.w * .18, Math.min(size.w * .55, (area - size.w) / (alive - 1))) : 0;
   // 캐릭터에서 멀리: 남는 자리만큼 무리를 오른쪽으로 민다
@@ -731,7 +733,12 @@ function drawHero() {
   const src = heroSrc(i);
   if (src && heroArt.getAttribute('src') !== src) heroArt.src = src;
 }
-function heroPose(mode, ms) { heroMode = mode; heroModeUntil = performance.now() + ms; drawHero(); setTimeout(drawHero, ms + 20); }
+let poseTimer;
+function heroPose(mode, ms) {
+  heroMode = mode; heroModeUntil = performance.now() + ms; drawHero();
+  clearTimeout(poseTimer);
+  poseTimer = setTimeout(drawHero, ms + 20);
+}
 setInterval(() => { heroTick++; drawHero(); }, 480);
 
 // ── 역동적인 몬스터: 가끔 점프하고, 불법사에게 돌진해 부딪히면 튕겨 나간다 ──
@@ -803,7 +810,7 @@ setInterval(() => {
 }, 900);
 
 // ── 효과음 (전투 화면에서 직접 재생). 브라우저는 사용자가 화면을 한 번 눌러야 소리를 허용한다. ──
-let audio, noiseBuf, soundEnabled = true;
+let audio, soundEnabled = true;
 const lastSfx = new Map();
 let audioWarmQueued = false;
 function unlockAudio(event) {
@@ -831,12 +838,6 @@ function updateSoundHint() {
 // 터치 기기는 pointerdown만으로는 소리 재생 허락이 안 나서, 손을 뗄 때(pointerup/touchend/click)에도 켠다.
 // 첫 터치가 버튼이어도 그 버튼은 그대로 눌리고 소리도 같이 켜진다.
 for (const type of ['pointerdown', 'pointerup', 'touchend', 'mousedown', 'click', 'keydown']) document.addEventListener(type, unlockAudio, true);
-function noise() {
-  if (noiseBuf) return noiseBuf;
-  noiseBuf = audio.createBuffer(1, audio.sampleRate * .8, audio.sampleRate);
-  const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  return noiseBuf;
-}
 function bus(vol, at) { const g = audio.createGain(); g.gain.setValueAtTime(.0001, at); g.gain.linearRampToValueAtTime(vol, at + .004); g.connect(master()); return g; }
 let masterGain;
 function master() {
@@ -851,12 +852,6 @@ function tone(type, f0, f1, at, dur, vol) {
   const o = audio.createOscillator(), g = bus(vol, at);
   o.type = type; o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), at + dur);
   g.gain.exponentialRampToValueAtTime(.0001, at + dur); o.connect(g); o.start(at); o.stop(at + dur + .02);
-}
-function hiss(type, f0, f1, q, at, dur, vol) {
-  const src = audio.createBufferSource(), f = audio.createBiquadFilter(), g = bus(vol, at);
-  src.buffer = noise(); f.type = type; f.Q.value = q;
-  f.frequency.setValueAtTime(f0, at); f.frequency.exponentialRampToValueAtTime(Math.max(40, f1), at + dur);
-  g.gain.exponentialRampToValueAtTime(.0001, at + dur); src.connect(f).connect(g); src.start(at, Math.random() * .3, dur + .05);
 }
 // ── 미리 만들어 둔 효과음(버퍼): 타격음은 데미지 숫자가 뜰 때마다 나므로 재생할 때 노드 2개만 쓴다 ──
 const SR = 22050; // 효과음 버퍼는 22kHz로 만든다(만드는 시간 절반, 소리 차이는 거의 없음)
@@ -1034,15 +1029,21 @@ const predecoded = new Map();
 // ── 효과음 묶음: 선택한 묶음에 그 이름의 파일이 있으면 파일 소리, 없으면 코드 합성음 ──
 let soundPack = SOUND_PACKS.v2 ? 'v2' : 'v1';
 const packBufs = new Map();      // '묶음:이름' → AudioBuffer
-const packLoading = new Set();
+const packLoading = new Map();
 function packFile(name) { return SOUND_PACKS[soundPack]?.files?.[name]; }
 function loadPackSound(name) {
   const url = packFile(name), key = `${soundPack}:${name}`;
-  if (!url || !audio || packBufs.has(key) || packLoading.has(key)) return;
-  packLoading.add(key);
+  if (!url || !audio || packBufs.has(key)) return;
+  if (packLoading.has(key)) return packLoading.get(key);
   const b64 = url.slice(url.indexOf(',') + 1), bin = atob(b64), bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  audio.decodeAudioData(bytes.buffer).then(buf => packBufs.set(key, buf)).catch(() => {}).finally(() => packLoading.delete(key));
+  const ready = audio.decodeAudioData(bytes.buffer).then(buf => {
+    if (packLoading.get(key) === ready) packBufs.set(key, buf);
+  }).catch(() => {}).finally(() => {
+    if (packLoading.get(key) === ready) packLoading.delete(key);
+  });
+  packLoading.set(key, ready);
+  return ready;
 }
 function warmPack() { if (audio) Object.keys(SOUND_PACKS[soundPack]?.files || {}).forEach(loadPackSound); }
 function setSoundPack(id) {
@@ -1063,17 +1064,17 @@ function sound(name) {
   if (!bank[name]) {
     if (!pcm[name] && recipes[name]) pcm[name] = recipes[name]();
     if (!pcm[name] || !audio) return null;
-    const b = audio.createBuffer(1, pcm[name].length, SR); b.copyToChannel(pcm[name], 0); bank[name] = b;
+    const b = audio.createBuffer(1, pcm[name].length, SR); b.copyToChannel(pcm[name], 0); bank[name] = b; delete pcm[name];
   }
   return bank[name];
 }
 function warmSounds() {
   if (!recipes) buildBank();
   if (!bank) bank = {};
-  const left = Object.keys(recipes).filter(k => !pcm[k] && !packFile(k));
+  const left = Object.keys(recipes).filter(k => !bank[k] && !pcm[k] && !packFile(k));
   if (!left.length) return;
   const idle = window.requestIdleCallback || (fn => setTimeout(fn, 120));
-  idle(() => { pcm[left[0]] = recipes[left[0]](); warmSounds(); }, { timeout: 3000 });
+  idle(() => { const k=left[0]; if (!bank[k] && !pcm[k] && !packFile(k)) pcm[k] = recipes[k](); warmSounds(); }, { timeout: 3000 });
 }
 let voices = 0;
 // 겹쳐도 예쁘게: 음이 있는 소리는 모두 A장조 음으로 맞추고, 음높이를 흔들지 않으며,
@@ -1118,32 +1119,12 @@ function playSfx(name, opts = {}) {
   lastSfx.set(name, now);
   const t = now + (opts.delay || 0);
   // 예전 합성음 대신 새 버퍼 소리(라그풍)로 낸다. 타격·시전·피격은 화면 이벤트에서 따로 낸다.
-  if (['swing', 'thud', 'kill', 'round'].includes(name)) { setTimeout(() => playBuf(name, name === 'round' ? .7 : .6), (opts.delay || 0) * 1000); return; }
-  if (['cast', 'hit', 'boom', 'crit', 'hurt'].includes(name)) return;
+  if (['swing', 'thud', 'kill', 'round'].includes(name)) {
+    const play = () => playBuf(name, name === 'round' ? .7 : .6);
+    if (opts.delay > 0) setTimeout(play, opts.delay * 1000); else play();
+    return;
+  }
   switch (name) {
-    case 'swing': hiss('bandpass', 600, 3000, 1.1, t, .18, .3); break;
-    case 'cast':
-      [523, 659, 784, 1047, 1319].forEach((f, k) => tone('triangle', f, f * 1.01, t + k * .04, .26, .09));
-      hiss('bandpass', 300, 3600, .7, t + .1, .38, .22); break;
-    case 'hit':
-      hiss('highpass', 3200, 1600, .7, t, .05, .55);
-      tone('square', 1500, 600, t, .07, .12);
-      tone('sine', opts.heavy ? 160 : 240, 60, t, .12, opts.heavy ? .55 : .3); break;
-    case 'boom':
-      hiss('lowpass', 2200, 120, .6, t, .45, .7);
-      tone('sine', 120, 38, t, .38, .7);
-      tone('triangle', 900, 260, t, .14, .1); break;
-    case 'crit':
-      tone('sine', 2093, 2093, t, .32, .16); tone('sine', 3136, 3136, t + .03, .28, .11); tone('sine', 4186, 4186, t + .06, .22, .06); break;
-    case 'hurt': tone('sawtooth', 240, 70, t, .18, .22); hiss('lowpass', 1000, 200, .5, t, .14, .35); break;
-    case 'kill':
-      tone('sine', 90, 28, t, .7, .8); hiss('lowpass', 3000, 90, .7, t, .9, .7);
-      tone('sine', 900, 260, t, .22, .3);
-      hiss('bandpass', 5200, 700, 1.4, t + .05, 1.1, .28);
-      hiss('highpass', 7000, 3500, .7, t + .15, .8, .09);
-      [1568, 2093, 2637].forEach((f, k) => tone('triangle', f, f, t + .12 + k * .09, .25, .08)); break;
-    case 'thud': tone('sine', 180, 40, t, .22, .6); hiss('lowpass', 1800, 300, .6, t, .12, .4); break;
-    case 'round': [523, 659, 784, 1047].forEach((f, k) => tone('square', f, f, t + k * .07, .12, .07)); break;
     case 'named':
       if (packFile('named')) { playBuf('named', .6); break; }
       tone('sine', 392, 392, t, .35, .12); tone('sine', 311.1, 311.1, t + .32, .5, .12); break;
@@ -1161,25 +1142,38 @@ function renderRoster(list) {
   const sig = JSON.stringify(items.map(m => [m.id, m.name, m.hp, isDead(m), m.cardKey, Boolean(m.card), m.rarity]));
   if (sig === rosterSignature) return;
   rosterSignature = sig;
-  $('#roster').replaceChildren(...items.map(m => {
+  const roster = $('#roster');
+  // Reuse buttons for HP changes. Rebuild on reorder, slot reuse or art replacement.
+  const same = items.length === roster.children.length && items.every((m,i) => {
+    const b = roster.children[i];
+    return b.dataset.monsterId === String(m.id) && b.title === (m.name || '') &&
+      b.classList.contains('is-named') === isNamed(m) && (b.firstElementChild.getAttribute('src') || '') === (m.card || '');
+  });
+  if (!same) roster.replaceChildren(...items.map(m => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = `roster-card${isNamed(m) ? ' is-named' : ''}${isDead(m) ? ' is-dead' : ''}`;
+    b.className = 'roster-card';
+    b.classList.toggle('is-named', isNamed(m));
     b.dataset.monsterId = m.id;
     b.title = m.name || '';
-    const hp = Number.isFinite(m.hp) ? Math.max(0, Math.min(100, m.hp)) : (isDead(m) ? 0 : 100);
-    b.style.setProperty('--r', hp / 100);
-    b.classList.toggle('is-low', hp <= 30);
     const img = document.createElement('img'); img.alt = ''; if (m.card) img.src = m.card;
     const name = document.createElement('span'); name.className = 'roster-name'; name.textContent = m.name || '몬스터';
     const bar = document.createElement('span'); bar.className = 'roster-hp'; bar.innerHTML = '<i></i>';
-    const pct = document.createElement('b'); pct.textContent = isDead(m) ? '' : `${hp}`;
-    b.append(img, name, pct, bar);
+    b.append(img, name, document.createElement('b'), bar);
+    const id=m.id;
     b.addEventListener('click', () => {
-      if (!isDead(m)) parent.postMessage({ type:'hv-side-scroll:target', id: m.id }, '*');
+      if (!b.classList.contains('is-dead')) parent.postMessage({ type:'hv-side-scroll:target', id }, '*');
     });
     return b;
   }));
+  items.forEach((m,i) => {
+    const b=roster.children[i], dead=isDead(m);
+    const hp = Number.isFinite(m.hp) ? Math.max(0, Math.min(100, m.hp)) : (dead ? 0 : 100);
+    b.classList.toggle('is-dead', dead);
+    b.style.setProperty('--r', hp / 100);
+    b.classList.toggle('is-low', hp <= 30);
+    setText(b.querySelector('b'), dead ? '' : hp);
+  });
 }
 
 let buffSignature = '';
@@ -1294,7 +1288,7 @@ function onEvent(event) {
       restart(hero, 'casting', saintMode ? 340 : 560);
       castFx(event.element);
     }
-    else restart(hero, 'attacking', 360);
+    else { restart(hero, 'attacking', 360); playSfx('swing'); }
     attackCount += 1;
     showBanner(event.action === 'skill' ? '스킬' : `${attackCount}차 공격`);
     return;
@@ -1485,13 +1479,18 @@ function updateMinimap() {
   const sb = stage.getBoundingClientRect();
   if (!sb.width) return;
   const place = (d, rect) => { const x = (rect.left + rect.width / 2 - sb.left) / sb.width; d.style.left = `${(Math.max(.02, Math.min(.98, x)) * 100).toFixed(1)}%`; };
-  place(mmDot('hero', 'mm-dot--me'), heroArt.getBoundingClientRect());
-  const alive = new Set(['hero']);
+  // Read all animated positions before touching the minimap DOM.
+  const heroRect = heroArt.getBoundingClientRect(), positions = [];
   for (const [id, el] of enemies) {
     if (el.classList.contains('dead') || el.classList.contains('dying')) continue;
     const sprite = el.querySelector('.enemy-sprite') || el;
-    const d = mmDot(id, 'mm-dot--foe'); d.classList.toggle('mm-dot--named', el.classList.contains('enemy--named'));
-    place(d, sprite.getBoundingClientRect()); alive.add(id);
+    positions.push([id, sprite.getBoundingClientRect(), el.classList.contains('enemy--named')]);
+  }
+  place(mmDot('hero', 'mm-dot--me'), heroRect);
+  const alive = new Set(['hero']);
+  for (const [id, rect, named] of positions) {
+    const d = mmDot(id, 'mm-dot--foe'); d.classList.toggle('mm-dot--named', named);
+    place(d, rect); alive.add(id);
   }
   for (const [key, d] of mmDots) if (!alive.has(key)) { d.remove(); mmDots.delete(key); }
 }
@@ -1996,14 +1995,15 @@ function saintSkill03() {
 function onPack(name, data) {
   if (!data || typeof data !== 'object') return;
   if (name.startsWith('map-')) {
-    const id = name.slice(4);
+    const id = name.slice(4), oldMusic = BGM[id];
     if (data.stage) STAGES[id] = data.stage; if (data.bgm) BGM[id] = data.bgm;
-    bgmBufs.delete(id);
+    if (data.bgm && data.bgm !== oldMusic) bgmBufs.delete(id);
     if (id === mapId) { mapId = ''; applyMap(id); }
   } else if (name.startsWith('sfx-')) {
     const id = name.slice(4);
     SOUND_PACKS[id] = { ...(SOUND_PACKS[id] || { label: id, volume: {} }), files: data.files || {} };
     for (const k of [...packBufs.keys()]) if (k.startsWith(id + ':')) packBufs.delete(k);
+    for (const k of packLoading.keys()) if (k.startsWith(id + ':')) packLoading.delete(k);
     if (id === soundPack) warmPack();
   }
 }
@@ -2076,7 +2076,16 @@ function setBgmVol(v) {
 const bgmLevel = () => soundEnabled ? bgmVol * 1.1 : 0;
 async function bgmBuffer(id) {
   if (!BGM[id] || !audio) return null;
-  if (!bgmBufs.has(id)) bgmBufs.set(id, fetch(BGM[id]).then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b)).catch(() => null));
+  // Keep two decoded tracks for map changes. A playing source owns its own buffer.
+  if (!bgmBufs.has(id)) {
+    if (bgmBufs.size >= 2) bgmBufs.delete(bgmBufs.keys().next().value);
+    const pending = fetch(BGM[id]).then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b)).catch(() => {
+      // Allow recovery on the existing music heartbeat, without retrying every frame.
+      setTimeout(() => { if (bgmBufs.get(id) === pending) bgmBufs.delete(id); }, 15000);
+      return null;
+    });
+    bgmBufs.set(id, pending);
+  }
   return bgmBufs.get(id);
 }
 // Keep the active loop and any fading loop under the same lifecycle.
