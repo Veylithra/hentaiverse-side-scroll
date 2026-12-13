@@ -14,6 +14,8 @@ HentaiVerse 전투 화면을 읽어 독립된 횡스크롤 관전 화면으로 �
 
 ![battle](docs/battle.gif)
 
+[현재 전투 화면](docs/battle.jpg) · [전투 연출](docs/battle-action.jpg) · [화면 비교 이미지](docs/overview.jpg) · [전투 영상 MP4](docs/battle.mp4)
+
 ![styles](docs/styles.jpg)
 
 ![maps](docs/maps.jpg)
