@@ -1,4 +1,4 @@
-// ══════════ 연출 강화 모듈 FXP (카드배틀·횡스크롤 공용, 같은 파일) ══════════
+// ══════════ 횡스크롤 연출 모듈 FXP ══════════
 // 원본 그림은 건드리지 않고 위에 겹치는 방식. 이미지 파일 없이 캔버스·CSS로 그려 추가 다운로드가 없다.
 // 강도 level: 0 낮음(가독성 연출만) · 1 보통 · 2 높음(굴절·배경 깊이·환경 입자 많이)
 // 쓰는 쪽(host)이 init({root, ambientHost, zoomEls}) 후 hit/kill/... 를 부른다.
@@ -205,7 +205,7 @@ const FXP = (() => {
     if (!p) p = add({type:'holy', owner:el, vx:0, vy:0, ax:0, ay:0, drag:0, rot:0, vr:0, grow:0});
     p.age = 0; p.life = crit ? .56 : .46;
     p.x = at.x; p.y = at.y - (at.h || 0) * .06;
-    p.size = Math.min(156, Math.max(48, at.w || 80)) * (crit ? 1.16 : 1);
+    p.size = Math.min(112, Math.max(30, at.w || 80)) * (crit ? 1.16 : 1);
   }
   function drawHoly(p, t) {
     const { beam, flare } = holyTextures();
@@ -442,7 +442,7 @@ const FXP = (() => {
     squash(o.el, o.crit ? 1.25 : 1);
     if (level >= 1) { if (detail('rim', at)) rim(o.el, col[1]); light(at, col[1], o.crit ? .13 : .085); }
     if (big) {
-      const rw = Math.min(at.w || 80, 170);
+      const rw = Math.min(at.w || 80, 120);
       ringFx(at, rw * .2, rw * (o.crit ? 1.38 : 1.06), col[0], .42, o.crit ? 9 : 6);
       if (detail('burst', at)) {
         if (level >= 1) crack({ x: at.x + rnd(-10, 10), y: at.floor ?? (at.y + (at.h || 0) * .45) }, (at.w || 80) * (o.crit ? .9 : .65));
@@ -473,7 +473,7 @@ const FXP = (() => {
     const now = performance.now(); if (now - lightAt < 90) return; lightAt = now;
     const el = document.createElement('i'); el.className = 'fxp-local-light';
     const w = Math.min(220, Math.max(48, (at.w || 80) * 1.4));
-    const h = Math.min(240, Math.max(64, (at.h || 100) * 1.2));
+    const h = Math.min(240, Math.max(64, Math.min((at.h || 100) * 1.2, w * 1.2)));
     el.style.cssText = `left:${at.x}px;top:${at.y}px;width:${w}px;height:${h}px;--c:${color};--p:${Math.min(.16, power)}`;
     root.append(el); setTimeout(() => el.remove(), 260);
   }

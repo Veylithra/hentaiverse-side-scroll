@@ -545,9 +545,13 @@ function hitstop(el, ms, crit) {
     el._hitRelease = setTimeout(() => el.classList.remove('hit', 'hitc'), el._freezeCrit ? 480 : 420);
   }, ms);
 }
+// 가로로 긴 원화의 투명 여백이 효과까지 키우지 않게 한다. 기준점은 원래 피격 위치를 쓴다.
+function impactSize(c) {
+  return Math.min(c.w * .72, c.h * .58, Math.min(innerWidth, innerHeight) * .25);
+}
 function hitFx(el, event, c) {
   const elem = Object.prototype.hasOwnProperty.call(ELEM_FX, event.element) ? event.element : 'phys', col = ELEM_COLOR[elem];
-  const crit = Boolean(event.critical), big = c.w * 1.38;
+  const crit = Boolean(event.critical), impact = impactSize(c), big = impact * 1.38;
   // Only merge duplicate artwork on the same monster within a short burst.
   const now = performance.now();
   if (el._elem === elem && now - el._paintAt < 65 && (!crit || el._paintCrit)) return;
@@ -555,7 +559,7 @@ function hitFx(el, event, c) {
   const accent = FXP.detail('accent', c);
   if (!el._dying && !el._deadNow) hitstop(el, crit ? 90 : 45, crit);
   el._elem = elem;
-  FXP.hit({ el: el.querySelector('.enemy-art') || el, at: { ...c, floor: c.y + c.h * .52 }, elem, crit, amount: event.amount });
+  FXP.hit({ el: el.querySelector('.enemy-art') || el, at: { ...c, w: impact, floor: c.y + c.h * .52 }, elem, crit, amount: event.amount });
   const at = { x: c.x, y: c.y - c.h * .06 };
   if (elem === 'phys') fxSprite(Math.random() < .5 || !FX.cross ? 'slash' : 'cross', at, big, { rot: (Math.random() * 40 - 20) | 0, dur: 380, cls: 'cut' });
   else if (elem === 'holy' && !lowFx()) {
@@ -565,8 +569,8 @@ function hitFx(el, event, c) {
   }
   else fxSprite(ELEM_FX[elem], at, big * 1.05, { rot: (Math.random() * 30 - 15) | 0, dur: 560 });
   if (accent) fxSprite('spark', at, big * .8, { rot: (Math.random() * 90) | 0, dur: 300, cls: 'pop' });
-  sparks(at, accent ? (crit ? 19 : 10) : 2, col, { speed: crit ? 260 : 170, size: crit ? 9 : 7, gravity: 40 });
-  ring(at, c.w * (crit ? 1.9 : 1.3), col[1], crit ? 520 : 380);
+  sparks(at, accent ? (crit ? 19 : 10) : 2, col, { speed: Math.min(impact, 160) * (crit ? 1.1 : .84), size: crit ? 7 : 6, gravity: Math.min(24, impact * .25) });
+  ring(at, impact * (crit ? 1.9 : 1.3), col[1], crit ? 520 : 380);
   if (crit) {
     zoomPunch();
     if (accent) fxSprite('crit', at, big * 1.36, { dur: 580, cls: 'boom' });
@@ -579,10 +583,12 @@ function castFx(element) {
   FXP.castRing(c,col[1]);
   sparks({ x: c.x, y: c.y + c.h * .3 }, 12, col, { speed: 90, size: 5, life: 800, gravity: -160 });
 }
-function healFx() {
+function healFx(item) {
   const c = FXP.hitBox(heroArt, combatActors());
-  fxSprite('heal', c, c.w * 1.8, { dur: 900, cls: 'rise' });
-  sparks(c, 14, ELEM_COLOR.heal, { speed: 70, size: 6, life: 1000, gravity: -140 });
+  const size = item === 'potion' ? impactSize(c) * 1.45 : c.w * 1.8;
+  const spread = item === 'potion' ? Math.min(70, size * .24) : 70;
+  fxSprite('heal', c, size, { dur: 900, cls: 'rise' });
+  sparks(c, 14, ELEM_COLOR.heal, { speed: spread, size: 6, life: 1000, gravity: -2 * spread });
 }
 let combo = 0, comboTimer, comboFrame = 0;
 // 0.16.42: 콤보 글자가 몬스터 카드·'N차 공격' 띠·맵 창과 겹치면 그 아래로 내린다(글자가 커져도, 카드 줄이 늘어도)
@@ -734,8 +740,9 @@ function heroHurt(crit = false, damage = false) {
   restart(hero, 'hurt', 420);
   heroPose('hit', 380);
   const c = FXP.hitBox(heroArt, combatActors());
-  fxSprite('slash', c, c.w * 1.7, { rot: 150, dur: 380, cls: 'cut', hue: 330 });
-  sparks(c, crit ? 22 : 12, ELEM_COLOR.blood, { speed: 190, size: 7, gravity: 60 });
+  const impact = impactSize(c);
+  fxSprite('slash', c, impact * 1.7, { rot: 150, dur: 380, cls: 'cut', hue: 330 });
+  sparks(c, crit ? 22 : 12, ELEM_COLOR.blood, { speed: Math.min(140, impact * .95), size: 7, gravity: Math.min(40, impact * .3) });
   if (damage) shake(crit ? 8 : 4);
 }
 function hop(el, height = 34) {
@@ -1294,7 +1301,7 @@ function onEvent(event) {
   }
   if (event.kind === 'item') {
     if (event.item === 'potion' && voiceRaw.potion.length) playVoice('potion', true); else playBuf(event.item === 'scroll' ? 'scroll' : 'potion', .7);
-    healFx();
+    healFx(event.item);
     setText(logLine, `${event.item === 'scroll' ? '스크롤' : '포션'} 사용 · ${event.name || ''}`);
     return;
   }
@@ -1504,7 +1511,7 @@ setInterval(updateMinimap, 200);
 })();
 
 // ── 그래픽 성능/품질: 기본은 품질, 성능은 가벼움 ──
-// 연출 강화 모듈(fxplus.js, 카드배틀과 같은 파일). 무대(stage) 좌표로 그린다. 배경 굴절·패닝은 HUD까지 흔들려서 횡스크롤에서는 끈다
+// 횡스크롤 연출 모듈(fxplus.js). 무대(stage) 좌표로 그린다. 배경 굴절·패닝은 HUD까지 흔들려서 횡스크롤에서는 끈다
 FXP.init({ root: stage, host: fxLayer, art: FX,
   ambientHost: stage.querySelector('.backdrop') || stage, decalAfter: stage.querySelector('.floor'), zoomEls: () => [enemiesEl, hero] });
 let qualityMode = '';
