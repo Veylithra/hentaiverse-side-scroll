@@ -1002,7 +1002,28 @@ select option:checked{background:#5b4fd6!important;color:#fff!important}
   border: 1px solid color-mix(in srgb, var(--signal) 38%, transparent);
 }
 #actions #jpx-main.mode-auto { --signal: #75ebbf; --tint: #13765770 }
-#actions #jpx-main.jpx-stop { --signal: #ff9187; --tint: #b031335e }
+#actions #jpx-main.jpx-stop {
+  --signal: #ffad49;
+  --tint: #ff8a1d70;
+  background: linear-gradient(145deg, #bd540c, #8c3604);
+}
+#jpx-reason {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  width: max-content;
+  max-width: min(320px, 87vw);
+  box-sizing: border-box;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px solid #ff9c43;
+  color: #ffdeb1;
+  background: #411d07f5;
+  font: 700 13px/1.4 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+#actions:has(#command-list:not([hidden])) #jpx-reason { display:none }
 #actions #jpx-main.pressed::before {
   background: #ffffff21;
   border-color: var(--signal);

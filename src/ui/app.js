@@ -1335,6 +1335,11 @@ document.querySelectorAll('.act[data-cmd]').forEach(button => button.addEventLis
 // JPX가 없을 때만 우리 버튼 클릭을 쓴다(있으면 진짜 JPX 글자가 위에 겹쳐 직접 눌린다)
 $('#jpx-main').addEventListener('click', () => parent.postMessage({ type:'hv-side-scroll:jpx-toggle' }, '*'));
 let lastJpxRect = '';
+const stopNotice = document.createElement('div');
+stopNotice.id = 'jpx-reason';
+stopNotice.setAttribute('role','status');
+stopNotice.hidden = true;
+$('#actions').append(stopNotice);
 function renderJpx(state) {
   // 큰 JPX 버튼: 수동/자동과 네트워크 지연(ms)
   const jpx = state.jpx;
@@ -1345,19 +1350,21 @@ function renderJpx(state) {
   jb.hidden = !jpx; $('#jpx-panel').hidden = !state.jpxPanel;
   setText($('#jpx-panel span'), panelOpen ? 'JPX 창 닫기' : 'JPX 창');
   reportJpxRect();
+  stopNotice.hidden = !jpx?.stop;
+  if (!jpx?.stop) setText(stopNotice,'');
   if (jpx) {
     const mode = /AUTO/.test(jpx.mode) ? 'AUTO' : /MANUAL/.test(jpx.mode) ? 'MANUAL' : 'JPX';
     setText($('#jpx-mode'), mode);
     setText($('#jpx-delay'), jpx.delay ? `${jpx.delay}ms` : '—');
     jb.classList.toggle('mode-auto', mode === 'AUTO');
     jb.classList.toggle('mode-manual', mode === 'MANUAL');
-    // 0.16.16: JPX가 멈춰 있으면(예: 스피릿 엘릭서를 못 써서) 버튼을 빨갛게 하고 이유를 띄운다
     const stop = String(jpx.stop || '').trim();
     jb.classList.toggle('jpx-stop', !!stop);
     if (stop) {
       const why = stop.replace(/^Can'?t use\s+(.+)$/i, '$1 사용 불가').replace(/^Can'?t\s+(.+)$/i, '$1 불가').replace(/^Out of\s+(.+)$/i, '$1 부족')
         .replace(/^No\s+(.+)$/i, '$1 없음').replace(/^Waiting(?: for)?\s*(.*)$/i, (m, x) => x ? `${x} 기다리는 중` : '기다리는 중').replace(/^Paused$/i, '일시정지');
-      setText($('#jpx-delay'), `멈춤 · ${why}`);
+      setText(stopNotice, `멈춤 · ${why}`);
+      setText($('#jpx-delay'), '⚠');
       jb.title = `JPX 멈춤: ${stop}`;
     } else jb.title = 'JPX 수동/자동 전환';
   }
