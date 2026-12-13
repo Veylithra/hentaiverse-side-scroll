@@ -1,11 +1,31 @@
 {
-  "language": "en",
-  "userscript": "hentaiverse-side-scroll",
-  "version": "0.16.70",
-  "source": "Local render of the distributed English UI with example battle state and replayed UI combat events. Not a recording of logged-in live combat.",
-  "silent": true,
-  "recorded_frames": 64,
-  "seconds": 9.778,
-  "mobile": "Touch layout emulated at fixed dimensions.",
-  "pending_comfyui_candidates_included": false
+  "english_preview": {
+    "language": "en",
+    "userscript": "hentaiverse-side-scroll",
+    "version": "0.16.70",
+    "source": "Local render of the distributed English UI with example battle state and replayed UI combat events. Not a recording of logged-in live combat.",
+    "silent": true,
+    "recorded_frames": 64,
+    "seconds": 9.778,
+    "mobile": "Touch layout emulated at fixed dimensions.",
+    "pending_comfyui_candidates_included": false
+  },
+  "battle_gif": {
+    "source": "Previously exported GIF from the user-supplied original battle recording; restored unchanged.",
+    "original_filename": "02 횡스크롤.mp4",
+    "original_source_sha256": "2ce050d0fb5e73ce5bed6aa5a0aba5d79684106cdd394961c6932550d64db8cb",
+    "ui_language": "ko (as recorded)",
+    "fps": 10,
+    "loop": 0,
+    "project": "side-scroll",
+    "file": "battle.gif",
+    "sha256": "3e61c1c85a42fbb8fddbce7dcd3f7ca2a4b2f82842d0b417871b0af1eef2d7a5",
+    "bytes": 6898651,
+    "size": [
+      720,
+      424
+    ],
+    "frames": 85,
+    "seconds": 8.5
+  }
 }
