@@ -1,0 +1,11 @@
+{
+  "language": "en",
+  "userscript": "hentaiverse-side-scroll",
+  "version": "0.16.70",
+  "source": "Local render of the distributed English UI with example battle state and replayed UI combat events. Not a recording of logged-in live combat.",
+  "silent": true,
+  "recorded_frames": 64,
+  "seconds": 9.778,
+  "mobile": "Touch layout emulated at fixed dimensions.",
+  "pending_comfyui_candidates_included": false
+}
