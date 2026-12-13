@@ -45,6 +45,26 @@ const music=JSON.parse(read('packs/assets/map-cave.json')).bgm;
   });
   await p.waitForTimeout(900);
   assert.deepEqual(await p.evaluate(()=>[!!bgmNode,musicSources.size,loopCounts.starts]),[false,0,3]);
+  // Simulate an older SFX decode finishing after the replacement pack.
+  const cache=await p.evaluate(async()=>{
+    const oldAudio=audio, pack=soundPack, resolvers=[];
+    soundPack='audit';
+    audio={decodeAudioData:()=>new Promise(r=>resolvers.push(r))};
+    onPack('sfx-audit',{files:{hit:'data:audio/wav;base64,AA=='}});
+    const old=packLoading.get('audit:hit');
+    onPack('sfx-audit',{files:{hit:'data:audio/wav;base64,AQ=='}});
+    const current=packLoading.get('audit:hit');
+    resolvers[1]('new');await current;
+    resolvers[0]('old');await old;
+    audio=oldAudio;soundPack=pack;
+    bgmBufs.clear();
+    for(const k of ['one','two','three']){
+      BGM[k]=BGM.cave;
+      if(!await bgmBuffer(k)) throw Error('failed to decode '+k);
+    }
+    return [packBufs.get('audit:hit'),packLoading.has('audit:hit'),[...bgmBufs.keys()]];
+  });
+  assert.deepEqual(cache,['new',false,['two','three']]);
   assert.deepEqual(errors,[]);
   console.log(entry,'PASS: real track, simulated visibility/page events, resume, crossfade, close during pending decode');
  }finally{await b.close()}
