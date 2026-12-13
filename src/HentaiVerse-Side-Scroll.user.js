@@ -2,7 +2,7 @@
 // @name         HentaiVerse Side Scroll
 // @name:ko      핸버스 횡스크롤
 // @namespace    local.hentaiverse.side-scroll
-// @version      0.16.69
+// @version      0.16.70
 // @description  HentaiVerse 전투를 메이플·슬더슬 느낌의 횡스크롤 화면으로 바로 보여 줍니다
 // @updateURL    https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
 // @downloadURL  https://raw.githubusercontent.com/Veylithra/hentaiverse-side-scroll/main/dist/HentaiVerse-Side-Scroll.user.js
@@ -674,6 +674,8 @@
     }
     const candidates=cache.candidates ??= commandCandidates();
     const ranked=candidates.map(el=>{
+      // A spell/item label must never become a fallback command.
+      if(el.closest('#pane_quickbar,#quickbar,.btqs,#infopane,'+battleMenuSelector)) return null;
       const pic=el.matches('img')?el:el.querySelector('img');
       const file=(pic?.getAttribute('src')||'').split(/[?#]/,1)[0].split('/').pop()?.replace(/\\.[^.]+$/,'').toLowerCase()||'';
       const id=el.id.toLowerCase().replace(/^ckey_/, '');
@@ -733,25 +735,52 @@
     attackTargetPendingUntil=key==='attack'?Date.now()+8000:0;
   }
   // 스킬·아이템 목록 같은 원래 메뉴는 횡스크롤 화면 위로 띄운다
-  const MENU_SELECTOR='#table_magic,#table_item,#table_items,#table_skill,#table_skills,#table_spell,#pane_skill,#pane_skills,#pane_magic,#pane_spell,#pane_item,#pane_items,#itempane,[id^="ikey_"]';
+  const menuPanels = '#table_magic,#table_item,#table_items,#table_skill,#table_skills,#table_spell,#table_spells,#pane_skill,#pane_skills,#pane_magic,#pane_spell,#pane_spells,#pane_item,#pane_items,#itempane,#pane_skillbook,#pane_spellbook';
+  const battleMenuSelector = menuPanels + ',.bts,.bti3,[id^="ikey_"]';
+  const ownPopovers = new WeakSet();
+  function nativeMenuFor(node) {
+    if (node.closest('#pane_quickbar,#quickbar,.btqs,#textlog,[id^="ckey_"],#ctrl-widget,.jpx-control-widget')) return null;
+    const panel = node.closest(menuPanels);
+    const table = panel ? null : node.closest('table');
+    const menu = panel || (table && !table.querySelector('#battle_left,#battle_right,[id^="ckey_"],#textlog') ? table :
+      node.closest('#infopane') || (node.parentElement?.matches('body,#mainpane,#battle_left,#battle_main') ? node : node.parentElement));
+    if (!menu || menu.matches('html,body,#mainpane,#battle_main,#battle_left,#battle_right,#pane_vitals') ||
+        menu.querySelector('#battle_right,#textlog,[id^="ckey_"],.hv-modern-commands,.hv-round-track') ||
+        menu.closest('[hidden]') || !node.getClientRects().length || getComputedStyle(node).visibility !== 'visible') return null;
+    return menu;
+  }
+  // A fixed z-index cannot escape an isolated, transformed or clipped battle pane.
+  // Keep the original node and its delegated game handlers in place.
+  function promoteMenu(menu) {
+    if (!menu.showPopover || menu.hasAttribute('popover')) return;
+    menu.setAttribute('popover','manual');
+    try {
+      menu.showPopover();
+      if (menu.matches(':popover-open')) { ownPopovers.add(menu); return; }
+    } catch { /* Older browsers still use the fixed-position layout. */ }
+    menu.removeAttribute('popover');
+  }
+  function restoreMenu(menu) {
+    if (ownPopovers.delete(menu) && menu.getAttribute('popover') === 'manual') menu.removeAttribute('popover');
+  }
   const raisedMenus=new Set();
   function raiseMenus(){
     const menus=new Set();
-    for(const node of uiMatches(MENU_SELECTOR)){
-      const menu=node.id.startsWith('ikey_')?(node.closest('#table_item,#table_items,#pane_item,#pane_items,#itempane,table')||node.parentElement):node;
-      if(menu&&menu!==document.body&&menu.getClientRects().length&&getComputedStyle(menu).visibility!=='hidden') menus.add(menu);
+    for(const node of uiMatches(battleMenuSelector)){
+      const menu=nativeMenuFor(node);
+      if(menu) menus.add(menu);
     }
     for(const menu of [...menus]) if([...menus].some(other=>other!==menu&&other.contains(menu))) menus.delete(menu);
-    for(const menu of raisedMenus) if(!menus.has(menu)){ menu.classList.remove('hvss-raised-menu'); raisedMenus.delete(menu); }
-    for(const menu of menus) if(!raisedMenus.has(menu)){ menu.classList.add('hvss-raised-menu'); raisedMenus.add(menu); }
+    for(const menu of raisedMenus) if(!menus.has(menu)){ restoreMenu(menu); menu.classList.remove('hvss-raised-menu'); raisedMenus.delete(menu); }
+    for(const menu of menus) if(!raisedMenus.has(menu)){ menu.classList.add('hvss-raised-menu'); raisedMenus.add(menu); promoteMenu(menu); }
     return menus.size>0;
   }
-  function releaseMenus(){ for(const menu of raisedMenus) menu.classList.remove('hvss-raised-menu'); raisedMenus.clear(); }
+  function releaseMenus(){ for(const menu of raisedMenus){restoreMenu(menu); menu.classList.remove('hvss-raised-menu');} raisedMenus.clear(); }
   function ensureMenuStyle(){
     if(document.getElementById('hvss-menu-style')) return;
     const st=document.createElement('style'); st.id='hvss-menu-style';
-    st.textContent=`.hvss-raised-menu{position:fixed!important;left:50%!important;top:auto!important;right:auto!important;bottom:calc(var(--hvss-dock,0px) + 96px)!important;transform:translateX(-50%)!important;z-index:2147483647!important;width:auto!important;min-width:min(340px,92vw);max-width:min(720px,94vw)!important;max-height:min(52vh,520px)!important;overflow:auto!important;margin:0!important;padding:10px!important;border-radius:14px!important;background:#141823f5!important;border:1px solid #ffd36a66!important;box-shadow:0 18px 50px #000d!important;color:#f4efe4!important}
-.hvss-raised-menu *{color:inherit}`;
+    st.textContent=`.hvss-raised-menu{position:fixed!important;box-sizing:border-box!important;height:auto!important;pointer-events:auto!important;overscroll-behavior:contain;left:50%!important;top:auto!important;right:auto!important;bottom:calc(var(--hvss-dock,0px) + 96px)!important;transform:translateX(-50%)!important;z-index:2147483647!important;width:auto!important;min-width:min(340px,92vw);max-width:min(720px,94vw)!important;max-height:min(52vh,520px)!important;overflow:auto!important;margin:0!important;padding:10px!important;border-radius:14px!important;background:#141823f5!important;border:1px solid #ffd36a66!important;box-shadow:0 18px 50px #000d!important;color:#f4efe4!important}
+table.hvss-raised-menu:not([hidden]){display:block}\n.hvss-raised-menu *{color:inherit}`;
     document.head.append(st);
   }
   // 스태미나: 페이지의 stamina 표시를 읽는다
@@ -1218,6 +1247,21 @@
     }
     jpxRefresh();
   }
+  // Read JPX's current state only. Battle history and inventory do not indicate a stop.
+  function jpxStopReason(box, raw) {
+    const row = box.querySelector('[data-row-id="readyNext"]');
+    const field = row?.querySelector('.jpx-widget-info-value');
+    const match = /(?:\bReady(?:\s*next)?|준비\s*상태|準備状況|就绪状态|準備狀態)\s*[:：]\s*([^\r\n]*)/i.exec(raw);
+    const value = (field?.textContent ?? match?.[1] ?? row?.textContent ?? '')
+      .split(/\s+(?:Network delay|Turn interval|Battle style|Battle type|Round|Style|Status|Ruleset|전투 스타일|전투 방식|战斗风格|戰鬥風格|戦闘スタイル)\s*[:：]/i)[0]
+      .replace(/\s+/g,' ').trim();
+    if (!value || /^[-+−]?\d+(?:\.\d+)?\s*(?:ms|s|초|秒)?$/i.test(value)) return '';
+    const stop = /^(?:stop(?:ped)?\b|일시\s*정지|중지|멈춤|一時停止|停止|已?[暂暫]停)\s*[:：]?\s*/i;
+    if (stop.test(value)) return value.replace(stop,'') || value;
+    if (/\b(?:can['’]?t|cannot|unable|no|out of|not enough|insufficient|missing|wait(?:ing)?|paus(?:e|ed)|halt(?:ed)?|error|fail(?:ed|ure)?|blocked|disabled|unavailable|riddle|captcha|interrupted|warning|depleted)\b/i.test(value) ||
+        /부족|소진|불가|없(?:음|어|습|다)|정지|실행할 수 없|못했|실패|오류|대기|경고|중단|차단|불가능|할 수 없|不足|できま[せし]|ありません|エラー|待機|失敗|失效|无法|無法|错误|錯誤|没有|沒有|不可用|未读取|未讀取|等待|失败|警告/.test(value)) return value;
+    return '';
+  }
   function jpxStatus(){
     const box=findJpxBlock();
     if(!box){ jpxModeEl=null; return null; }
@@ -1261,13 +1305,7 @@
       jpxModeEl=inner || control || row || local || anyMode || block ||
         (legacy && box!==document.body && box!==document.documentElement ? box : null);
     }
-    // 0.16.16: JPX가 스스로 멈춘 이유('Ready next: Stop: Can't use Spirit Elixir' 등)를 버튼에 띄우도록 넘긴다
-    // 'Ready next'가 숫자(대기 시간)가 아니면 진행이 막힌 것이다: 'Stop: …'은 그 뒤 이유를, 그 밖의 글자는 그대로 이유로 쓴다
-    const ready=value('readyNext')?.textContent.trim() || /Ready\s*next\s*:\s*(.*?)\s*(?=(?:Network delay|Battle style|Battle type|Round)\s*:|$)/i.exec(text)?.[1]||'';
-    let stop='';
-    if(/^Stop\b/i.test(ready)) stop=ready.replace(/^Stop\s*:?\s*/i,'')||'Stop';
-    // 다음 행동 이름(예: Cure)일 수도 있으니, 막힘을 뜻하는 말이 들어 있을 때만 이유로 쓴다
-    else if(/\b(?:can'?t|cannot|unable|no|out of|not enough|wait(?:ing)?|paus(?:e|ed)|halt(?:ed)?|error|fail(?:ed)?|blocked|disabled|riddle|captcha)\b/i.test(ready)) stop=ready;
+    let stop=jpxStopReason(box,raw);
     // 퀴즈(리들마스터)가 떠서 전투가 멈춘 경우
     const riddle=document.querySelector('#riddlemaster');
     if(!stop && riddle && (riddle.textContent||'').trim() && riddle.getClientRects().length) stop='리들마스터 퀴즈 대기';
@@ -1436,7 +1474,7 @@
   // 매크로 확인(포니 퀴즈)이 뜨면 화면을 비켜 준다
   const riddleUp=()=>{ const r=document.getElementById('riddlemaster'); if(!r) return false; const b=r.getBoundingClientRect(); return b.height>40 && b.width>100 && getComputedStyle(r).visibility!=='hidden' && Boolean(r.querySelector('img,input')); };
   function battlePresent(){ return gameCards().length>0 && !riddleUp(); }
-  setTimeout(()=>console.info('[핸버스 횡스크롤]', {version:'0.16.69', monsterCards:gameCards().length, riddle:riddleUp(), jpxFound:Boolean(findJpxWidget()||findJpxText()), realm:REALM}), 2000);
+  setTimeout(()=>console.info('[핸버스 횡스크롤]', {version:'0.16.70', monsterCards:gameCards().length, riddle:riddleUp(), jpxFound:Boolean(findJpxWidget()||findJpxText()), realm:REALM}), 2000);
   function autoOpen(){
     if(document.documentElement.dataset.hvBattleView==='hvcb' || document.getElementById('hvcb-overlay')) { if(host) host.style.display=battlePresent()?'':'none'; return; }
     if(nativeResultView && !readCompletion()) { nativeResultView=false; dismissedForPage=false; } if(!overlay && !dismissedForPage && battlePresent()) openOverlay(); if(host) host.style.display=battlePresent()?'':'none'; }
