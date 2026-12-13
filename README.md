@@ -20,6 +20,21 @@ HentaiVerse 전투 화면을 읽어 독립된 횡스크롤 관전 화면으로 �
 
 ![maps](docs/maps.jpg)
 
+## Development story / 제작 과정
+
+These four snapshots show how the HentaiVerse visual projects grew from the original battle page into custom battle presentations. They are development milestones, not a claim that every frame is the current in-game screen.
+
+| 00 · Starting point | 01 · First visual pass |
+|---|---|
+| Original HentaiVerse battle view: controls, status and combat text. | The first custom layout starts bringing character and monster art into the battle. |
+| ![Stage 00](docs/evolution/00.gif) | ![Stage 01](docs/evolution/01.gif) |
+
+| 02 · Building the presentation | 03 · A more complete battle scene |
+|---|---|
+| Character, status and combat information are arranged into a dedicated visual space. | The character and monsters become the focus, with clearer framing and room for combat effects. |
+| ![Stage 02](docs/evolution/02.gif) | ![Stage 03](docs/evolution/03.gif) |
+
+The side-scroll project carries this work toward a moving battlefield, while the companion TCG project explores a card-battle presentation. Both keep HentaiVerse's real battle controls and data at the center.
 ## 현재 기능
 
 - **0.16.70** · 행동 버튼을 눌렀을 때 스킬·주문·아이템 목록이 전투 화면 뒤에 가리는 문제를 수정했습니다. JPX가 중단 사유를 알리면 주황색과 안내 문구로 표시합니다.
