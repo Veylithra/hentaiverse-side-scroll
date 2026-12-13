@@ -96,8 +96,10 @@ html = html.replace('<link rel="stylesheet" href="style.css">', `<style>\n${css}
 // 캐릭터 그림은 직업별 파일로 나눠 dist/packs/hero/<스타일>/<직업>.json 에 쓴다(첫 실행에 전체 다운로드)
 const crypto = require('node:crypto');
 const heroIndex = {};
+let scriptIcon;
 for (const st of ['mob','hanrorong','subculture']) {
   const pack = JSON.parse(read(`assets/characters/packs/${st}.json`));
+  if (st === 'hanrorong') scriptIcon = pack.saint[0];
   heroIndex[st] = {};
   const dir = path.join(root, 'dist', 'packs', 'hero', st);
   fs.mkdirSync(dir, { recursive: true });
@@ -122,7 +124,9 @@ for (const [name, body] of Object.entries(packs)) {
   assetIndex[name] = { ...packMeta[name], h: crypto0.createHash('sha1').update(text).digest('hex').slice(0, 10), kb: Math.round(Buffer.byteLength(text) / 1024) };
 }
 const source = readSrc('src/HentaiVerse-Side-Scroll.user.js');
+if (!scriptIcon?.startsWith('data:image/webp;base64,')) throw new Error('Missing userscript icon');
 let built = source
+  .replace('__HVS_SCRIPT_ICON__', scriptIcon)
   .replace('__HVS_UI_DOCUMENT__', JSON.stringify(html))
   .replace('__HVS_HERO_INDEX__', JSON.stringify(heroIndex))
   .replace('__HVS_ASSET_INDEX__', JSON.stringify(assetIndex))
